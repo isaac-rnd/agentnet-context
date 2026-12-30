@@ -180,3 +180,39 @@ def python_edges(nodes):
                 targets = functions[destination].get(name, ())
             if len(targets) == 1 and key not in targets:
                 yield key, relation, next(iter(targets))
+
+
+def event_edges(nodes):
+    """Match literal qualified topics across Python repositories only."""
+    topics = defaultdict(lambda: (set(), set()))
+    for key, kind, _, body, origin in units(nodes):
+        if kind != "symbol" or not origin.endswith(".py"):
+            continue
+        try:
+            fn = ast.parse(dedent(body)).body[0]
+        except (IndexError, SyntaxError, ValueError, RecursionError):
+            continue
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        stack = list(fn.body)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                continue
+            stack.extend(ast.iter_child_nodes(node))
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            method = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            topic = node.args[0]
+            if (method in ("publish", "subscribe") and isinstance(topic, ast.Constant)
+                    and isinstance(topic.value, str)
+                    and re.fullmatch(r"[\w-]+(?:[./:][\w-]+)+", topic.value)
+                    and len(topic.value) <= 160):
+                topics[topic.value][method == "subscribe"].add(key)
+    for topic, (senders, readers) in topics.items():
+        if len(senders) * len(readers) > 256:
+            continue
+        for sender in senders:
+            for reader in readers:
+                if sender.partition("/")[0] != reader.partition("/")[0]:
+                    yield sender, "possible_event:" + topic, reader

@@ -32,6 +32,14 @@ def config(path):
     if file.is_relative_to(root):
         raise ValueError("Keep trusted config outside the indexed root")
     cfg.update(_base=str(file.parent), _root=str(root), _version=__version__)
+    roots = [root]
+    for alias, directory in cfg.get("repositories", {}).items():
+        other = (file.parent / directory).resolve()
+        if (not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}", alias) or alias == "main"
+                or file.is_relative_to(other) or any(other.is_relative_to(r)
+                or r.is_relative_to(other) for r in roots)):
+            raise ValueError("Use distinct non-overlapping roots and unique repository aliases")
+        roots.append(other)
     encoder_config(cfg)
     if not 1 <= cfg.get("fresh_seconds", 900) <= 86400:
         raise ValueError("fresh_seconds must be 1..86400")
@@ -57,6 +65,22 @@ def config(path):
         if not isinstance(r.get("scope",{}),dict) or not all(
                 isinstance(v,str) and v for v in r.get("scope",{}).values()):
             raise ValueError("Scope values must be nonempty strings")
+    if "access_file" in cfg:
+        grant_path = file.parent / cfg["access_file"]
+        if grant_path.is_symlink() or any(grant_path.resolve().is_relative_to(r) for r in roots):
+            raise ValueError("Keep access grants outside all indexed roots")
+        grant = json.loads(grant_path.read_text("utf-8"))
+        allowed = grant.get("sources")
+        deadline = grant.get("expires")
+        if (not isinstance(cfg.get("principal"), str) or not cfg["principal"]
+                or grant.get("principal") != cfg["principal"]
+                or not isinstance(allowed, list) or not ids.issubset(allowed)
+                or type(deadline) is not int or not time.time() < deadline <= 253402300799):
+            raise ValueError("Missing or expired operator grant")
+        cfg["_grant"] = digest(grant)
+        cfg["_expires"] = deadline
+    elif "principal" in cfg or "_expires" in cfg or "_grant" in cfg:
+        raise ValueError("Configure an access_file for this principal")
     return cfg
 
 
@@ -91,7 +115,7 @@ def require_fresh(db, cfg):
     return st
 
 
-def gather(cfg, files, getter):
+def gather(cfg, files, getter, db, old, validators):
     batch = {}
     for origin,path in files.items():
         raw = path.read_bytes()
@@ -103,7 +127,14 @@ def gather(cfg, files, getter):
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
         if "provider" in s:
-            text, rev = connectors.fetch(s, getter)
+            tag = old.get("validators", {}).get(s["id"])
+            previous = None
+            if tag and old.get("ready") and old.get("grant") == cfg.get("_grant"):
+                rows = db.execute("SELECT body,rev FROM node WHERE origin=? LIMIT 2",
+                                  ("src/" + s["id"],)).fetchall()
+                if len(rows) == 1 and digest(rows[0][0].encode()) == rows[0][1]:
+                    previous = [*tag, *rows[0]]
+            text, rev = connectors.fetch(s, getter, previous=previous, validators=validators)
             if SECRET.search(text):
                 raise ValueError("Remote record looks sensitive")
             batch["src/"+s["id"]] = (text,rev)
@@ -176,8 +207,9 @@ def sync(path, getter=None):
         cfg = config(path)
         started = time.time()
         head, files, stamp = inventory(cfg)
-        batch = gather(cfg, files, getter)
-        if head != "folder":
+        validators = {}
+        batch = gather(cfg, files, getter, db, old, validators)
+        if (head["main"] if isinstance(head, dict) else head) != "folder":
             batch.update(history(cfg, batch))
         versions = {k:v[1] for k,v in batch.items()}
         model = digest([__version__, cfg["provider"], cfg.get("_encoder_sha"),
@@ -191,13 +223,14 @@ def sync(path, getter=None):
             raise ValueError("Sources changed during sync. Retry.")
         expires = (started + cfg.get("fresh_seconds",900) if any(
             "provider" in s for s in cfg.get("sources",[])) else 1e20)
+        expires = min(expires, cfg.get("_expires", 1e20))
         if time.time() >= expires:
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
-        meta = dict(head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():

@@ -13,6 +13,7 @@ from agentnet import __version__
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
+    "requirements": "Rules across services",
     "clients": "Claude Code & Copilot",
     "connectors": "Sources & rules",
     "embeddings": "Local models",

@@ -21,7 +21,7 @@ class TestMCP(Fixture):
             self.assertTrue(info.protocolVersion)
             tools=(await client.list_tools()).tools
             self.assertEqual({t.name for t in tools},
-                             {"change_brief","inspect_evidence","find_context","change_impact"})
+                             {"change_brief","inspect_evidence","find_context","change_impact","discover_requirements"})
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             async def run(name,**args):
                 result=await client.call_tool(name,args)
@@ -34,5 +34,8 @@ class TestMCP(Fixture):
             self.assertIn("days <= 14",(await run("inspect_evidence",**ref))["record"]["body"])
             self.assertIn("RET-42",str(await run("change_impact",**ref)))
             self.assertIn("return_allowed",str(await run("find_context",query="returns")))
+            found = await run("discover_requirements", source="POL-9")
+            self.assertEqual(found["status"], "provisional")
+            self.assertTrue(found["evidence"])
             ref["snapshot"]="wrong"
             self.assertTrue((await client.call_tool("inspect_evidence",ref)).isError)

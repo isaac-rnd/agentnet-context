@@ -1,0 +1,48 @@
+{
+  "root": "orders",
+  "repositories": {
+    "alerts": "alerts"
+  },
+  "allow_folder": true,
+  "sources": [
+    {
+      "id": "OPS-12",
+      "kind": "ticket",
+      "path": "records/event.md"
+    },
+    {
+      "id": "SLA-3",
+      "kind": "policy",
+      "path": "records/event-rule.md"
+    },
+    {
+      "id": "OLD-1",
+      "kind": "policy",
+      "path": "records/event-legacy.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "SLA-3",
+      "tickets": [
+        "OPS-12"
+      ],
+      "owner": "Operations",
+      "field": "alert_time",
+      "from": "2026-01-01",
+      "until": "2035-01-01",
+      "sha256": "6d21199aa569a9844a9b4df996976dcf1739ddd27275774addb636cbc145cafd"
+    },
+    {
+      "source": "OLD-1",
+      "tickets": [
+        "OPS-12"
+      ],
+      "owner": "Operations",
+      "field": "legacy_threshold",
+      "from": "2026-01-01",
+      "until": "2035-01-01",
+      "sha256": "ca2502a9e2383ef682b4787ba405b5c8abf3e049def887604d448a58f5b6cb2a"
+    }
+  ]
+}

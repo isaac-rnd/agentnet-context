@@ -70,6 +70,10 @@ def endpoint(spec, cursor=None):
     return host, path + ("?" + urlencode(params) if params else "")
 
 
+class RemoteRecord(dict):
+    """Transport metadata stays separate from provider-controlled JSON fields."""
+
+
 def request(host, path, headers):
     for attempt in range(3):
         conn = http.client.HTTPSConnection(host, timeout=15)
@@ -81,12 +85,18 @@ def request(host, path, headers):
                 if delay.isdigit() and int(delay) <= 10:
                     time.sleep(int(delay))
                     continue
+            if res.status == 304 and "If-None-Match" in headers:
+                return None
             if res.status != 200:
                 raise ValueError(f"Remote HTTP {res.status}")
             body = res.read(4_000_001)
             if len(body) > 4_000_000:
                 raise ValueError("Oversize remote response")
-            return json.loads(body)
+            item = RemoteRecord(json.loads(body))
+            tag = res.getheader("ETag")
+            if isinstance(tag, str) and re.fullmatch(r'(?:W/)?"[!#-~]{0,240}"', tag):
+                item.etag = tag
+            return item
         finally:
             conn.close()
 
@@ -117,18 +127,30 @@ def normalize(spec, item):
     return (title + "\n" + text).strip()
 
 
-def fetch(spec, getter=None):
+def fetch(spec, getter=None, *, previous=None, validators=None):
     getter = getter or request
     p = spec["provider"]
-    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.2"}
+    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.3"}
     if spec.get("auth_env"):
         headers["Authorization"] = os.environ[spec["auth_env"]]
     elif p not in ("github", "github_pr", "gitlab", "bitbucket"):
         raise ValueError("Missing auth_env for private source")
+    # Only a complete single-response resource can be revalidated this way.
+    conditional = p != "slack" and validators is not None
+    binding = digest([spec, headers])
+    if conditional and previous and previous[0] == binding:
+        headers["If-None-Match"] = previous[1]
     chunks, cursor = [], None
     for _ in range(20):
         host, path = endpoint(spec, cursor)
         item = getter(host, path, headers)
+        if item is None:
+            if "If-None-Match" not in headers:
+                raise ValueError("Unexpected empty response")
+            validators[spec["id"]] = previous[:2]
+            return previous[2], previous[3]
+        if conditional and getattr(item, "etag", None):
+            validators[spec["id"]] = [binding, item.etag]
         if p != "slack":
             chunks.append(normalize(spec, item))
             break

@@ -36,4 +36,9 @@ def serve(path):
         """Follow references around a cited symbol or repo/path. No coverage guarantee."""
         return ask("impact",key,snapshot=snapshot,budget=budget)
 
+    @mcp.tool(annotations=hints, structured_output=False)
+    def discover_requirements(source: str, budget: int = 1500) -> str:
+        """Extract provisional requirements by configured source ID. Quotes never approve a rule."""
+        return ask("discover", source, budget=budget)
+
     mcp.run(transport="stdio")

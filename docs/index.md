@@ -28,6 +28,10 @@ Look for the 45-minute express threshold and the candidate symbol `delivery_over
 | clarify | Ask the rule owner to resolve missing or conflicting evidence. |
 | incomplete | Increase the budget or split a long source. |
 
+## Follow an event across services
+
+[Trace an alert from a policy to a publisher and its subscriber](requirements.md). Then activate a conflicting rule and see why the agent should stop.
+
 ## Connect a repository
 
 Create a private directory outside your checkout. Keep the resulting SQLite database accessible only to the operator. Use a project with at least one Git commit.

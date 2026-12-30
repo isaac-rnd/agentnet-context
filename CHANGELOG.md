@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 · Developer preview
+
+- Discover quoted requirements from configured records via CLI and MCP. Check active policies for possible conflicting durations and obligations.
+- Index multiple Git checkouts and trace possible Python event dependencies. Try the [two-service example](docs/requirements.md).
+- Revalidate eligible remote records with ETags and optionally enforce expiring local grants.
+- Publish the guides from Git on each push to main.
+
+### Migrating from 0.2
+
+Reinstall from source and sync once to rebuild. Existing single-root manifests remain valid. Add discover_requirements to a restricted client tool list to enable discovery. Review the [previous guides](https://github.com/isaac-rnd/agentnet-context/tree/ef5b3e7c073ed13d3fe44f8eae199acbbacc04cb/docs) for v0.2.
+
 ## 0.2.0 · 30 December 2026
 
 First public developer preview of AgentNet Context.

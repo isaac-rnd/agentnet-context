@@ -8,6 +8,7 @@ import threading
 import time
 
 from .features import canonical, count, digest, nearest, terms
+from .discovery import conflicts, discover
 from .store import config, connect, require_fresh, state
 
 FIELDS = "id,kind,name,body,origin,line,rev"
@@ -108,6 +109,7 @@ def resolve(db, cfg, st, ticket, scope, day):
             continue
         current[r["field"]] = dict(id=key,revision=r["sha256"][:16],owner=r["owner"],
                                     until=r["until"],rule=chunks[0][0])
+    problems.update(conflicts(current))
     if missing:
         problems.add("Specify " + ", ".join(sorted(missing)) + ".")
     if not current and not problems:
@@ -157,6 +159,9 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op == "discover":
+        out.update(status="provisional", warning="Review quotes and surrounding text before approval.")
+        return fit(cfg, out, discover(db, q), budget)
     if op == "inspect":
         row = node(db,q)
         if not row:

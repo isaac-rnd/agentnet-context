@@ -52,6 +52,22 @@ agentnet -c /private/project.json sync
 agentnet -c /private/project.json watch --interval 300
 ```
 
-Watch performs full selected-record reads with incremental reindexing. Stop with Ctrl+C. Use an interval of at least 30 seconds and a fresh_seconds window larger than the polling interval plus worst-case refresh time. The default window for remote records is 900 seconds. Respect provider limits. The client retries short 429, 502, 503 and 504 responses twice. Longer waits and incomplete threads fail closed. Stop polling and correct repeated failures. No redirects, webhook listener, OAuth flow, tenant-wide crawl, native permission mirror or write API is implemented.
+Watch checks each selected record and incrementally reindexes changes. Stop with Ctrl+C. Use an interval of at least 30 seconds and a fresh_seconds window larger than the polling interval plus worst-case refresh time. The default window for remote records is 900 seconds. Respect provider limits. The client retries short 429, 502, 503 and 504 responses twice. Longer waits and incomplete threads fail closed. Stop polling and correct repeated failures. No redirects, webhook listener, OAuth flow, tenant-wide crawl, native permission mirror or write API is implemented.
 
 To remove a record, remove the corresponding config entry and rule bindings, then sync. If a previously selected record returns forbidden or missing, reads stop until a valid sync succeeds. The operator must handle local retention and any data already sent to clients.
+
+## Conditional requests
+
+Sync still contacts every remote source. For a single-segment record with a valid ETag, the next sync can send If-None-Match. A 304 reuses the verified local text. A 200 normalizes a new version. Changed credentials, changed source settings, different grants, failed refreshes, multi-segment bodies and paginated Slack threads require full reads. The private database stores the validator and a fingerprint of the specification and request headers. Treat it as sensitive. Providers may ignore conditional requests.
+
+## Operator grants
+
+For a private, single-user index, optionally add `"principal": "dev-a", "access_file": "grant.json"` to the trusted manifest. Keep the grant outside all checkouts and writable only by the operator. Here is a grant for the network example. Replace the expiry with a suitable future Unix timestamp in seconds.
+
+```json
+{"principal":"dev-a","sources":["OPS-12","SLA-3","OLD-1"],"expires":1800000000}
+```
+
+The grant must cover **every configured record**. Sync and reads, including warm cache hits, stop on a missing grant, an expired deadline, a principal mismatch or a missing source. A changed grant requires sync. This prevents a hidden policy from being silently dropped from a decision. Remove inaccessible records and adjust the corresponding rules in the trusted manifest before rebuilding a smaller index.
+
+The principal is a fixed operator label. It does not authenticate a client. Git checkout access remains an OS responsibility. Use separate directories and OS accounts for different readers. There is no upstream ACL synchronization, and revocation cannot recall previous responses or exports.

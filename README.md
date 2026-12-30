@@ -10,7 +10,9 @@ A ticket says “handle parcel delay.” The policy says express orders get a no
 
 AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
 
-**v0.2.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+**v0.3.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+
+**New in v0.3** · [Trace a rule across services](docs/requirements.md) · [Conditional sync and operator grants](docs/connectors.md) · [How to contribute](docs/contributing.md)
 
 ## Try both demos
 

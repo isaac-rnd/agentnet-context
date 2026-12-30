@@ -21,7 +21,7 @@ For the [native Copilot harness](https://code.visualstudio.com/docs/agents/refer
       "type": "stdio",
       "command": "C:/path/to/.venv/Scripts/python.exe",
       "args": ["-m","agentnet","-c","C:/path/to/agentnet.json","serve"],
-      "tools": ["change_brief","find_context","inspect_evidence","change_impact"]
+      "tools": ["change_brief","discover_requirements","find_context","inspect_evidence","change_impact"]
     }
   }
 }
@@ -36,6 +36,7 @@ A cloud coding runner is separate from the local environment. This release provi
 | Tool | Input |
 |---|---|
 | change_brief | ticket, optional scope object and budget |
+| discover_requirements | source ID such as POL-9 and optional budget |
 | find_context | query and optional budget |
 | inspect_evidence | key, snapshot and optional budget |
 | change_impact | key, snapshot and optional budget |

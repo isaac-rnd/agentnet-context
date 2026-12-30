@@ -7,7 +7,7 @@ import subprocess
 import stat
 
 from .features import digest
-from .inference import primary, python_edges
+from .inference import primary, python_edges, event_edges
 
 EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".go", ".rs",
               ".yaml", ".yml", ".toml", ".properties", ".sql"}
@@ -23,6 +23,21 @@ def git(root, *args):
 
 
 def inventory(cfg):
+    head, files, stamp = scan_root(cfg)
+    if not cfg.get("repositories"):
+        return head, files, stamp
+    heads = {"main": head}
+    stamps = {"main": stamp}
+    for alias, directory in sorted(cfg["repositories"].items()):
+        child = dict(cfg, _root=str((Path(cfg["_base"]) / directory).resolve()))
+        heads[alias], extra, stamps[alias] = scan_root(child)
+        for key, path in extra.items():
+            if key.startswith("repo/"):
+                files[f"repo@{alias}/" + key[5:]] = path
+    return heads, files, digest(stamps)
+
+
+def scan_root(cfg):
     root = Path(cfg["_root"])
     if not root.is_dir():
         raise ValueError("Missing project folder")
@@ -126,7 +141,16 @@ def parse(path, text):
 
 
 def edges(nodes):
-    by_symbol, by_record, links, by_file = {}, {}, set(python_edges(nodes)), {}
+    by_symbol, by_record, links, by_file = {}, {}, set(), {}
+    groups = {}
+    for key, kind, name, body, origin in nodes:
+        if origin.startswith(("repo/", "repo@")):
+            alias, _, path = origin.partition("/")
+            groups.setdefault(alias, []).append((key, kind, name, body, "repo/" + path))
+    for group in groups.values():
+        links.update(python_edges(group))
+    if len(groups) > 1:
+        links.update(event_edges([row for group in groups.values() for row in group]))
     for key, kind, name, body, origin in nodes:
         if origin.startswith("repo/") and key == primary(key):
             by_file.setdefault(origin, []).append(key)
@@ -149,12 +173,14 @@ def edges(nodes):
         for ref in set(ref_pattern.findall(body)):
             if ref in by_record and by_record[ref] != origin:
                 links.add((key,"mentions",by_record[ref]))
-        if origin.startswith("repo/") and origin.endswith(".py"):
+        if origin.startswith(("repo/", "repo@")) and origin.endswith(".py"):
             continue
         for sym in set(re.findall(r"[A-Za-z_$][\w$]*",body)) & by_symbol.keys():
             if sym == name or len(by_symbol[sym]) != 1:
                 continue
             target = next(iter(by_symbol[sym]))
+            if origin.startswith(("repo/", "repo@")) and origin.partition("/")[0] != target.partition("/")[0]:
+                continue
             if re.search(r"\b"+re.escape(sym)+r"\s*\(",body) and kind in ("symbol","test"):
                 rel = "possible_call"
             else:
