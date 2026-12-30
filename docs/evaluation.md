@@ -2,6 +2,8 @@
 
 Start with a question you can grade independently. For example, can the agent move the express alert to minute 45, keep standard orders unchanged and avoid duplicate notifications? Record unsuccessful attempts and the total cost to obtain an accepted patch.
 
+[Review three coding tasks on public source releases](replay.md), including the search ranks and test results.
+
 ## Local retrieval check from v0.3
 
 ```sh

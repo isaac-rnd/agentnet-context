@@ -24,6 +24,7 @@ GUIDES = {
     "embeddings": "Local models",
     "architecture": "Design & validation",
     "evaluation": "Measure a task",
+    "replay": "Open-source trials",
     "contributing": "Contributing",
     "changelog": "Changelog",
 }

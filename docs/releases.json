@@ -1,0 +1,44 @@
+{
+  "runner": "Codex with AgentNet over stdio MCP",
+  "python": "3.12.16",
+  "paired": false,
+  "billed_usd": null,
+  "tasks": [
+    {
+      "project": "humanize-4.11.0",
+      "nodes": 120,
+      "calls": 3,
+      "response_bytes": 6729,
+      "rank": 1,
+      "symbol": "repo/src/humanize/filesize.py:34#naturalsize",
+      "baseline": "missing option",
+      "acceptance": true,
+      "upstream": "621 passed",
+      "upstream_passed": true
+    },
+    {
+      "project": "more-itertools-10.5.0",
+      "nodes": 993,
+      "calls": 2,
+      "response_bytes": 5673,
+      "rank": 4,
+      "symbol": "repo/more_itertools/more.py:162#chunked",
+      "baseline": "missing option",
+      "acceptance": true,
+      "upstream": "663 passed, 1 skipped, 8 warnings",
+      "upstream_passed": true
+    },
+    {
+      "project": "python-slugify-8.0.4",
+      "nodes": 26,
+      "calls": 4,
+      "response_bytes": 9122,
+      "rank": 3,
+      "symbol": "repo/slugify/slugify.py:75#slugify",
+      "baseline": "missing option",
+      "acceptance": true,
+      "upstream": "82 passed",
+      "upstream_passed": true
+    }
+  ]
+}
