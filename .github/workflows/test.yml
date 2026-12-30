@@ -17,4 +17,5 @@ jobs:
       - run: python -m unittest discover -v
       - run: python demo.py
       - run: python tools/eval_retrieval.py
+      - run: python tools/eval_context.py
       - run: python tools/benchmark.py --files 25 --repeats 1

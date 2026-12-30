@@ -2,14 +2,14 @@
 
 Start with a question you can grade independently. For example, can the agent move the express alert to minute 45, keep standard orders unchanged and avoid duplicate notifications? Record unsuccessful attempts and the total cost to obtain an accepted patch.
 
-## Local retrieval check
+## Local retrieval check from v0.3
 
 ```sh
 python tools/benchmark.py --files 1000 --repeats 5
 python -m unittest tests.test_self_index -v
 ```
 
-The [local benchmark](benchmark.json) uses a synthetic shop and 1,000 generated billing modules. One run on Python 3.12 produced the following medians with a 1,200-unit response budget.
+The v0.3 [local benchmark](benchmark.json) uses a synthetic shop and 1,000 generated billing modules. One run on Python 3.12 produced the following medians with a 1,200-unit response budget.
 
 | Method | First query | Memory hit | Disk hit | First two results |
 |---|---:|---:|---:|---|
@@ -43,3 +43,42 @@ python tools/trials.py report ../copilot-trial/trial.json
 ```
 
 The report keeps the two arms separate. It divides total observed spend, including rejected patches, by the number accepted. Missing cost data or zero accepted patches gives null. The tool prepares checkouts and validates operator-entered measurements. It does not launch either client or attest to the measurements. No live client cost comparison is available for this preview.
+
+## Compare returned context in v0.4
+
+```sh
+python tools/eval_context.py
+```
+
+The [raw results](context.json) compare three retrieval strategies on the [Java and TypeScript example](mapping.md). Each strategy has the same discovery budget. A fixed answer key checks that both functions and both test callers are identified by symbol ID. Successful strategies then make the same four inspection calls and check the source bodies. The table includes those inspections.
+
+| Strategy at a 3,000-unit discovery limit | Symbols found | Calls | Response bytes | AgentNet units |
+|---|---:|---:|---:|---:|
+| One graph search for the whole ticket | 4/4 | 5 | 3,580 | 2,538 |
+| One graph search per clause | 4/4 | 6 | 4,648 | 3,258 |
+| Map the ticket | 4/4 | 5 | 2,617 | 1,871 |
+
+Against the single search, mapping returned 26.3% fewer local units at the same call count. At an 800-unit discovery limit, both search strategies found two IDs and mapping found four. Search returns excerpts, while mapping returns compact proposed links. The fixture uses known training terminology. This regression test has a fixed answer key. It cannot establish client costs. It excludes request framing, model reasoning, tool selection, retries and generated patches.
+
+## Separate patch review from billing
+
+Use this alternative to manual scoring when you have real sessions, an independent reviewer and itemized USD costs. Keep the study outside the repository. Never commit customer patches, client session logs or receipts.
+
+1. Start with the prepared checkout pairs above. Finish all client runs under the same time and resource limits. Keep each checkout at the original HEAD. Leave text changes uncommitted and stage intended new files. Keep a record of charge IDs and amounts for every attempt.
+2. Freeze the patches with the following command. It creates a new private audit directory and a review subdirectory with randomized filenames.
+
+```sh
+python tools/audit_trials.py blind ../claude-trial
+```
+
+3. Only the authorized independent reviewer should receive the review bundle, the original task and the fixed acceptance rubric. Keep the assignment key and costs separate. Check that patches and their contents do not identify the client or arm. Apply each patch in an isolated checkout of the stated revision. Run the same hidden tests and business review. Mark rejected attempts false, including empty patches. Complete the reviewer label and the accepted fields in review/grades.json, leaving the labels and digests intact.
+4. Separately, the operator completes audit/charges.json with an operator label and a list of charges for each checkout. Each charge needs a unique receipt reference and a nonnegative decimal USD string. Include retries, setup costs and rejected attempts. Retain the underlying receipts for independent verification. An unallocated subscription fee or token estimate cannot establish a per-run charge.
+5. Return the grades to the review directory, then run the report.
+
+```sh
+python tools/audit_trials.py report ../claude-trial/audit
+```
+
+Cost per accepted change is total spend for an arm divided by accepted patches. Savings are the percentage reduction from the native rate. Negative values mean higher cost. The report withholds the percentage if either arm has no accepted changes or native spending is zero. Compare the acceptance counts before drawing conclusions. Repeat across representative tasks, repositories and models.
+
+The audit checks pairing, distinct operator and reviewer labels, patch digests and unique receipt references. It cannot authenticate a reviewer, detect every clue about the arm or verify that billing entries came from a provider. No independent live-client savings figure has been established.

@@ -16,6 +16,8 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 **Guides** · [Interactive graph](https://isaac-rnd.github.io/agentnet-context/graph.html) · [Trace a rule across services](docs/requirements.md) · [Conditional sync and operator grants](docs/connectors.md) · [Measure a task](docs/evaluation.md) · [How to contribute](docs/contributing.md)
 
+On the included two-clause example, mapping and one graph search each located both functions and tests in five calls including inspection. Mapping returned 26.3% fewer AgentNet units. [See the protocol and limits](docs/evaluation.md#compare-returned-context-in-v04) before interpreting the result. Live client costs remain unmeasured.
+
 ## Try both demos
 
 ```sh
@@ -117,6 +119,7 @@ See [architecture and limits](docs/architecture.md) for local models, permission
 ```sh
 python -m unittest discover -v
 python tools/eval_retrieval.py
+python tools/eval_context.py
 python tools/benchmark.py --files 1000 --repeats 5
 ```
 

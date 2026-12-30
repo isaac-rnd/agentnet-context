@@ -5,6 +5,7 @@
 - Map individual requirements to provisional implementations with scores, ambiguity checks and possible test callers. Try the [interactive example](docs/mapping.md).
 - Resolve selected Java static calls and TypeScript imports across files.
 - Optionally bind remote records to a delegated user, cap the access lifetime and clear indexed content on a failed upstream read.
+- Add a reproducible [response-size comparison](docs/evaluation.md#compare-returned-context-in-v04) and a separate review and billing workflow for real client trials.
 
 ### Migrating from 0.3
 

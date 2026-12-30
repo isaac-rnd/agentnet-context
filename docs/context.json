@@ -1,0 +1,97 @@
+{
+  "synthetic": true,
+  "client_runs": 0,
+  "billed_cost": null,
+  "results": [
+    {
+      "method": "one_search",
+      "discovery_budget": 800,
+      "symbols_found": 2,
+      "discovery_units": 685,
+      "complete": false,
+      "total_calls": null,
+      "total_units": null,
+      "total_bytes": null
+    },
+    {
+      "method": "split_search",
+      "discovery_budget": 800,
+      "symbols_found": 2,
+      "discovery_units": 658,
+      "complete": false,
+      "total_calls": null,
+      "total_units": null,
+      "total_bytes": null
+    },
+    {
+      "method": "map",
+      "discovery_budget": 800,
+      "symbols_found": 4,
+      "discovery_units": 674,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 1871,
+      "total_bytes": 2617
+    },
+    {
+      "method": "one_search",
+      "discovery_budget": 1500,
+      "symbols_found": 4,
+      "discovery_units": 1341,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 2538,
+      "total_bytes": 3580
+    },
+    {
+      "method": "split_search",
+      "discovery_budget": 1500,
+      "symbols_found": 3,
+      "discovery_units": 1354,
+      "complete": false,
+      "total_calls": null,
+      "total_units": null,
+      "total_bytes": null
+    },
+    {
+      "method": "map",
+      "discovery_budget": 1500,
+      "symbols_found": 4,
+      "discovery_units": 674,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 1871,
+      "total_bytes": 2617
+    },
+    {
+      "method": "one_search",
+      "discovery_budget": 3000,
+      "symbols_found": 4,
+      "discovery_units": 1341,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 2538,
+      "total_bytes": 3580
+    },
+    {
+      "method": "split_search",
+      "discovery_budget": 3000,
+      "symbols_found": 4,
+      "discovery_units": 2061,
+      "complete": true,
+      "total_calls": 6,
+      "total_units": 3258,
+      "total_bytes": 4648
+    },
+    {
+      "method": "map",
+      "discovery_budget": 3000,
+      "symbols_found": 4,
+      "discovery_units": 674,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 1871,
+      "total_bytes": 2617
+    }
+  ]
+}
