@@ -9,6 +9,7 @@ from contextlib import closing
 
 from . import __version__
 from . import connectors
+from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
@@ -192,6 +193,8 @@ def rebuild(db, cfg, batch, old, changed_model):
         db.execute("DELETE FROM edge")
         nodes = list(db.execute("SELECT id,kind,name,body,origin FROM node"))
         db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes))
+        symbols = db.execute("SELECT id,kind,name,body,origin,line FROM node")
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
     return len(changed),len(removed)
 
 

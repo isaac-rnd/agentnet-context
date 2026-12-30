@@ -25,6 +25,12 @@ def check():
             page.locator("#reset").click()
             page.locator("#filter").fill("SLA-3")
             assert "45 minutes" in page.locator("#body").inner_text()
+            page.goto((site / "links.html").as_uri())
+            page.locator("button.node", has_text="deliveryOverdue").click()
+            assert "testBoundary" in page.locator("#neighbors").inner_text()
+            page.locator("#reset").click()
+            page.locator("button.node", has_text="exponentialBackoff").click()
+            assert "testDelay" in page.locator("#neighbors").inner_text()
         assert not errors, errors
         browser.close()
 

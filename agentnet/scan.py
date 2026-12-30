@@ -7,6 +7,7 @@ import subprocess
 import stat
 
 from .features import digest
+from .jvm_ts import EXT, definitions
 from .inference import primary, python_edges, event_edges
 
 EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".go", ".rs",
@@ -117,7 +118,9 @@ def parse(path, text):
             for fn in ast.walk(tree):
                 if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     found.append((fn.lineno, fn.end_lineno, fn.name))
-    elif path.endswith((".java", ".ts", ".tsx", ".js", ".rs", ".go")):
+    elif path.endswith(EXT):
+        found = definitions(path, text)
+    elif path.endswith((".js", ".rs", ".go")):
         pat = (r"^\s*(?:(?:public|private|protected|static|final|async|export|override|abstract)\s+)*"
                r"(?:[\w<>\[\].,?]+\s+)([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*(?::[^=]+)?\s*(?:throws [^{]+)?\{")
         for n, line in enumerate(lines, 1):
@@ -173,7 +176,7 @@ def edges(nodes):
         for ref in set(ref_pattern.findall(body)):
             if ref in by_record and by_record[ref] != origin:
                 links.add((key,"mentions",by_record[ref]))
-        if origin.startswith(("repo/", "repo@")) and origin.endswith(".py"):
+        if origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT)):
             continue
         for sym in set(re.findall(r"[A-Za-z_$][\w$]*",body)) & by_symbol.keys():
             if sym == name or len(by_symbol[sym]) != 1:

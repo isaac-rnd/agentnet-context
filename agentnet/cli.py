@@ -20,13 +20,14 @@ def main(argv=None):
     train.add_argument("output",type=Path)
     commands.add_parser("init").add_argument("root")
     graph=commands.add_parser("graph", help="Export a private interactive HTML neighborhood")
+    graph.add_argument("--semantic", action="store_true")
     graph.add_argument("key")
     graph.add_argument("output",type=Path)
     for name in ("sync","status","serve"):
         commands.add_parser(name)
     commands.add_parser("watch").add_argument("--interval",type=int,default=300)
     commands.add_parser("count").add_argument("text")
-    for name in ("brief","search","impact","inspect","suggest","discover"):
+    for name in ("brief","search","impact","inspect","suggest","discover","map"):
         sub=commands.add_parser(name)
         sub.add_argument("query")
         sub.add_argument("--budget",type=int,default=3000 if name=="inspect" else 1500)
@@ -58,7 +59,7 @@ def main(argv=None):
             print("Created",path)
         elif a.op=="graph":
             from .graph import export
-            print(canonical(export(path,a.key,a.output)))
+            print(canonical(export(path,a.key,a.output,semantic=a.semantic)))
         elif a.op=="watch":
             if a.interval < 30:
                 raise ValueError("Choose an interval of at least 30 seconds")

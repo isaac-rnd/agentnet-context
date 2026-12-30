@@ -21,7 +21,7 @@ class TestMCP(Fixture):
             self.assertTrue(info.protocolVersion)
             tools=(await client.list_tools()).tools
             self.assertEqual({t.name for t in tools},
-                             {"change_brief","inspect_evidence","find_context","change_impact","discover_requirements"})
+                             {"change_brief","inspect_evidence","find_context","change_impact","discover_requirements","map_requirements"})
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             async def run(name,**args):
                 result=await client.call_tool(name,args)
@@ -37,5 +37,8 @@ class TestMCP(Fixture):
             found = await run("discover_requirements", source="POL-9")
             self.assertEqual(found["status"], "provisional")
             self.assertTrue(found["evidence"])
+            mapped = await run("map_requirements", source="POL-9")
+            self.assertEqual(mapped["status"], "provisional")
+            self.assertIn("compact", mapped["reason"])
             ref["snapshot"]="wrong"
             self.assertTrue((await client.call_tool("inspect_evidence",ref)).isError)

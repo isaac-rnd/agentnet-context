@@ -8,6 +8,7 @@ import threading
 import time
 
 from .features import canonical, count, digest, nearest, terms
+from .mapping import infer
 from .discovery import conflicts, discover
 from .store import config, connect, require_fresh, state
 
@@ -159,6 +160,10 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op == "map":
+        info, mappings = infer(db, cfg, q)
+        out.update(status="provisional", warning="Similarity is not approval or test coverage.", **info)
+        return fit(cfg, out, mappings, budget)
     if op == "discover":
         out.update(status="provisional", warning="Review quotes and surrounding text before approval.")
         return fit(cfg, out, discover(db, q), budget)
@@ -231,7 +236,23 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
     paths=walk(db,roots) if mode=="graph" else {}
     ranked,signals=rank(db,cfg,ticket["body"]+" "+" ".join(r["rule"] for r in rules.values()),mode)
     linked=any(node(db,k)["kind"]=="symbol" for k in paths)
-    pairs=candidate_pairs(db,ranked,signals,paths) if mode=="graph" and not linked else {}
+    pairs = {}
+    if mode == "graph" and cfg["provider"] != "hash":
+        for root in dict.fromkeys(roots[:4]):
+            _, suggestions = infer(db, cfg, root[4:])
+            for item in suggestions:
+                if item["decision"] != "candidate" or item["id"] in paths:
+                    continue
+                target = item["id"]
+                pairs.setdefault(target, dict(basis="similarity", relation="may_implement",
+                                 source=item["requirement"]["id"], quote=item["requirement"]["quote"],
+                                 cosine=item["cosine"]))
+                for caller in item["possible_test_callers"][:1]:
+                    if caller not in paths:
+                        pairs.setdefault(caller, dict(basis="candidate caller", via=[[caller,"possible_call",target]]))
+    if mode == "graph" and not linked:
+        for k, candidate in candidate_pairs(db,ranked,signals,paths).items():
+            pairs.setdefault(k, candidate)
     keys=list(dict.fromkeys(list(paths)+list(pairs)+ranked))
     rows=[node(db,k) for k in keys]
     items=[r for r in rows if r["kind"] in ("symbol","test","change","file","doc") and r["id"] not in roots]

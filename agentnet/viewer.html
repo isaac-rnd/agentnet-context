@@ -32,7 +32,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="layout"><section aria-label="Connected records"><div id="summary"></div><div id="plot"></div><div id="pager"></div></section>
 <article aria-live="polite"><span class="label" id="kind"></span><h2 id="name"></h2><code id="origin"></code>
 <h3>Source excerpt</h3><pre id="body"></pre><h3>Relationships</h3><div id="neighbors"></div></article></div>
-<footer>Explore a node to see its direct neighbors. Arrows show the stored direction. A configured rule still requires scope, date and revision checks. Run a fresh brief before editing. This static snapshot is limited to four hops and 60 nodes.</footer></main>
+<footer>Explore a node to see its direct neighbors. Arrows show the stored direction. Similarity suggests a candidate for review. A configured rule still requires scope, date and revision checks. Run a fresh brief before editing. This static snapshot is limited to four hops per seed and 60 nodes.</footer></main>
 <script type="application/json" id="data">@GRAPH@</script>
 <script>
 const data=JSON.parse(document.getElementById("data").textContent);

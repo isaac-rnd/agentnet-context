@@ -2,6 +2,8 @@
 
 AgentNet Context helps Claude Code and GitHub Copilot find the business rule, implementation and tests behind a change. Explore a working example on your machine with Python 3.11+, SQLite FTS5 and Git.
 
+[Explore the Java and TypeScript graph](https://isaac-rnd.github.io/agentnet-context/links.html) or [follow its walkthrough](mapping.md).
+
 ## Run the offline demo
 
 ```sh

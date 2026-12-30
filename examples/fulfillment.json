@@ -1,0 +1,6 @@
+{
+  "root": "fulfillment",
+  "allow_folder": true,
+  "provider": "compact",
+  "sources": [{"id": "OPS-24", "kind": "ticket", "path": "records/fulfillment.md"}]
+}

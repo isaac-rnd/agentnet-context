@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 · Developer preview
+
+- Map individual requirements to provisional implementations with scores, ambiguity checks and possible test callers. Try the [interactive example](docs/mapping.md).
+- Resolve selected Java static calls and TypeScript imports across files.
+
+### Migrating from 0.3
+
+Reinstall and sync every index once. Review Java and TypeScript paths because symbol boundaries and import matching have changed. Add map_requirements to restricted client tool lists. The [v0.3 guides](https://github.com/isaac-rnd/agentnet-context/tree/c9d3222be2cff4322868c073656858fd460c0f41/docs) remain available.
+
 ## 0.3.0 · Developer preview
 
 - Discover quoted requirements from configured records via CLI and MCP. Check active policies for possible conflicting durations and obligations.

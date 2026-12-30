@@ -16,6 +16,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
+    "mapping": "Business to code",
     "requirements": "Rules across services",
     "clients": "Claude Code & Copilot",
     "connectors": "Sources & rules",
@@ -54,23 +55,31 @@ def build():
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     # Copy only the designated public example, never a database or a user export.
     with tempfile.TemporaryDirectory() as folder:
-        for rel in ("network.json", "orders/dispatch.py", "alerts/worker.py",
+        for rel in ("fulfillment.json", "fulfillment/java/Dispatch.java", "fulfillment/java/DispatchTest.java",
+                    "fulfillment/web/retry.ts", "fulfillment/web/retry.test.ts", "records/fulfillment.md",
+                    "network.json", "orders/dispatch.py", "alerts/worker.py",
                     "records/event.md", "records/event-rule.md", "records/event-legacy.md"):
             target = Path(folder) / rel
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "examples" / rel, target)
         manifest = Path(folder) / "network.json"
         sync(manifest)
         result = export(manifest, "src/OPS-12", OUTPUT / "graph.html")
         if result["nodes"] != 4:
             raise ValueError("Unexpected demo graph")
+        manifest = Path(folder) / "fulfillment.json"
+        sync(manifest)
+        result = export(manifest, "src/OPS-24", OUTPUT / "links.html", semantic=True)
+        if result["nodes"] != 5 or result["edges"] != 4:
+            raise ValueError("Missing implementation or caller in the semantic graph")
     for key, body in pages.items():
         source = SOURCES[key]
 
         def link(match):
             dest = unescape(match[1])
-            if dest == "https://isaac-rnd.github.io/agentnet-context/graph.html" and (OUTPUT / "graph.html").exists():
-                return 'href="graph.html"'
+            for asset in ("graph.html", "links.html"):
+                if dest == "https://isaac-rnd.github.io/agentnet-context/" + asset and (OUTPUT / asset).exists():
+                    return f'href="{asset}"'
             if dest.startswith("https://"):
                 return match[0]
             rel, _, fragment = dest.partition("#")

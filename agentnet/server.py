@@ -41,4 +41,9 @@ def serve(path):
         """Extract provisional requirements by configured source ID. Quotes never approve a rule."""
         return ask("discover", source, budget=budget)
 
+    @mcp.tool(annotations=hints, structured_output=False)
+    def map_requirements(source: str, budget: int = 1500) -> str:
+        """Find provisional implementations and test callers for requirements in a configured source."""
+        return ask("map", source, budget=budget)
+
     mcp.run(transport="stdio")
