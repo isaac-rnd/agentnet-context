@@ -160,6 +160,14 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op == "recall":
+        from .memory import recall
+        out.update(status="untrusted", ticket=q, warning="Operator notes. Recheck evidence and policy.")
+        return fit(cfg,out,recall(db,cfg,st,q),budget)
+    if op == "explore":
+        from .relevance import explore
+        out.update(status="review", warning="Relative scores and groups apply only to this neighborhood.")
+        return fit(cfg,out,explore(db,cfg,q),budget)
     if op == "timeline":
         from .temporal import events
         if not cfg.get("decision_history"):
@@ -306,7 +314,7 @@ class Engine:
                 raise ValueError("Index unavailable or stale. Operator must run sync.")
             if (op=="inspect" or snapshot is not None) and snapshot!=st["snapshot"]:
                 raise ValueError("Refresh the snapshot before inspection")
-            k=digest([st["snapshot"],st["writer"] if op == "timeline" else None,op,q,scope,mode,budget,day.isoformat()])
+            k=digest([st["snapshot"],st.get("memory_generation") if op=="recall" else None,st["writer"] if op == "timeline" else None,op,q,scope,mode,budget,day.isoformat()])
             now=time.time()
             expiry, raw=self.memory.get(k,(0,None))
             self.last_cache="memory"
@@ -323,6 +331,8 @@ class Engine:
             db.commit()
             db.execute("BEGIN IMMEDIATE")
             after=require_fresh(db,config(self.path))
+            if op == "recall" and after.get("memory_generation") != st.get("memory_generation"):
+                raise ValueError("Notes changed. Retry.")
             if after["writer"]!=st["writer"] or expiry<=time.time() or cfg!=config(self.path):
                 raise ValueError("Source generation changed during request")
             db.execute("INSERT OR REPLACE INTO cache VALUES(?,?,?,?)",(k,raw,expiry,time.time()))

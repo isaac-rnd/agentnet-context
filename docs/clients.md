@@ -21,7 +21,7 @@ For the [native Copilot harness](https://code.visualstudio.com/docs/agents/refer
       "type": "stdio",
       "command": "C:/path/to/.venv/Scripts/python.exe",
       "args": ["-m","agentnet","-c","C:/path/to/agentnet.json","serve"],
-      "tools": ["change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact"]
+      "tools": ["change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact","explore_graph","recall_handover"]
     }
   }
 }
@@ -43,6 +43,8 @@ A cloud coding runner is separate from the local environment. This release provi
 | find_context | query and optional budget |
 | inspect_evidence | key, snapshot and optional budget |
 | change_impact | key, snapshot and optional budget |
+| explore_graph | query or source ID and optional budget for ranked paths |
+| recall_handover | ticket and optional budget for [local notes](workspace.md) |
 
 All tools return one compact text block containing JSON. The Python SDK 1.29.0 client/server test uses stdio and the 2025-11-25 protocol. A nonfatal Pydantic settings warning for lifespan appeared in the test environment. Client behavior can differ across versions. Neither branded host was used for the local smoke test.
 

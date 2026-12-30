@@ -29,11 +29,15 @@ def main(argv=None):
     watch.add_argument("--interval",type=int,default=300)
     watch.add_argument("--events",action="store_true")
     watch.add_argument("--github-port",type=int)
+    save=commands.add_parser("remember")
+    save.add_argument("ticket")
+    save.add_argument("--kind",choices=["handover","lesson"],default="handover")
+    commands.add_parser("forget").add_argument("ticket")
     commands.add_parser("count").add_argument("text")
-    for name in ("brief","search","impact","inspect","suggest","discover","map","timeline","extract"):
+    for name in ("brief","search","impact","inspect","suggest","discover","map","timeline","extract","explore","recall"):
         sub=commands.add_parser(name)
         sub.add_argument("query")
-        sub.add_argument("--budget",type=int,default=3000 if name in ("inspect","timeline","extract") else 1500)
+        sub.add_argument("--budget",type=int,default=3000 if name in ("inspect","timeline","extract","explore","recall") else 1500)
         sub.add_argument("--snapshot",required=name=="inspect")
         sub.add_argument("--metrics",action="store_true")
         if name=="brief":
@@ -60,6 +64,13 @@ def main(argv=None):
             with path.open("x",encoding="utf-8") as f:
                 json.dump({"root":str(root),"sources":[],"rules":[]},f,indent=2)
             print("Created",path)
+        elif a.op in ("remember","forget"):
+            from .memory import edit
+            if a.op == "remember":
+                edit(path,a.ticket,sys.stdin.read(1201),a.kind)
+            else:
+                edit(path,a.ticket)
+            print(canonical(dict(operation=a.op,ticket=a.ticket)))
         elif a.op=="graph":
             from .graph import export
             print(canonical(export(path,a.key,a.output,semantic=a.semantic)))

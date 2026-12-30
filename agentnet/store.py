@@ -8,12 +8,14 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import connectors, syntax, temporal, assisted, feeds
+from . import connectors, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS memory(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
+ kind TEXT, body TEXT, snapshot TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS decisions(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
  observed TEXT, snapshot TEXT, data TEXT);
 CREATE INDEX IF NOT EXISTS decision_ticket ON decisions(ticket,seq);
@@ -62,6 +64,7 @@ def config(path):
             raise ValueError("Chat cannot govern policy")
         feeds.validate(x)
         ids.add(x["id"])
+    memory.validate(cfg)
     temporal.validate(cfg)
     assisted.validate(cfg)
     connectors.validate_readers(cfg)
@@ -252,7 +255,7 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions"):
+                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
                 db.commit()
@@ -288,7 +291,11 @@ def sync(path, getter=None):
             expires = min(expires, min(v["full_at"] for v in checkpoints.values()) + cfg.get("fresh_seconds",900))
             if time.time() >= expires:
                 raise ValueError("Reconciliation deadline reached. Run sync again.")
-        meta = dict(feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        domain_memory = memory.scope(cfg)
+        if not domain_memory or domain_memory != old.get("memory_scope"):
+            db.execute("DELETE FROM memory")
+            put(db,"memory_generation",str(writer_id))
+        meta = dict(memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():

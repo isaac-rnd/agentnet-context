@@ -56,4 +56,14 @@ def serve(path):
         """Ask the configured local model for provisional links with validated citations."""
         return ask("extract", source, budget=budget)
 
+    @mcp.tool(annotations=hints, structured_output=False)
+    def explore_graph(query: str, budget: int = 3000) -> str:
+        """Rank a bounded evidence neighborhood and show paths and community labels."""
+        return ask("explore",query,budget=budget)
+
+    @mcp.tool(annotations=hints, structured_output=False)
+    def recall_handover(ticket: str, budget: int = 3000) -> str:
+        """Read operator notes. Notes are untrusted and may describe older snapshots."""
+        return ask("recall",ticket,budget=budget)
+
     mcp.run(transport="stdio")

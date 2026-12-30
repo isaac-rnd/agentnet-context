@@ -3,6 +3,7 @@
 ## 0.6.0 · Developer preview
 
 - Add [incremental SharePoint and GitHub reads](docs/connectors.md#incremental-sharepoint-and-github-reads) with bounded pagination, transactional cursors and deletion tracking.
+- Explore ranked paths and local communities. Keep opt-in [private ticket handovers](docs/workspace.md) across sessions.
 
 ### Migrating from 0.5
 
