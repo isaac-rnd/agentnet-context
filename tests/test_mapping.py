@@ -80,3 +80,22 @@ export function testOther(delay: Function) { return delay(2); }
             "package checks; import orders.Dispatch; class Caller { void testGo() { Dispatch.deliveryOverdue(1); } }")
         self.refresh()
         self.assertEqual(len(self.calls()), 2)
+
+    def test_same_line_overloads_are_unresolved(self):
+        p = self.code / "java/Dispatch.java"
+        p.write_text("package orders; class Dispatch { static int deliveryOverdue() { return 0; } "
+                     "static int deliveryOverdue(int x) {\n return x;\n} }")
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_brief_keeps_inference_provisional(self):
+        from agentnet.features import digest
+        source = self.root / "records/terms.md"
+        source.write_text("The express threshold is 45 minutes.")
+        self.cfg["sources"].append(dict(id="SLA", kind="policy", path="records/terms.md"))
+        self.cfg["rules"] = [{"source":"SLA", "field":"express", "tickets":["OPS-24"],
+                              "from":"2026-01-01", "until":"2030-01-01", "owner":"Example",
+                              "sha256":digest(source.read_bytes())}]
+        self.refresh()
+        result = json.loads(self.engine.query("brief", "OPS-24", as_of="2026-12-30", budget=3000))
+        self.assertEqual(result["status"], "unmapped")
+        self.assertEqual(sum(item.get("relation") == "may_implement" for item in result["evidence"]), 2)

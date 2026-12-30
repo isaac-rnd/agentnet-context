@@ -1,6 +1,6 @@
 """Bounded source-level call resolution for Java and TypeScript. No compilation."""
 from bisect import bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 import posixpath
@@ -74,7 +74,7 @@ class Unit:
                 i = start = end
                 continue
             if w[i] == "(" and i in self.matches:
-                before = w[start:i]
+                before = w[start:i] if i - start <= 256 else []
                 after = self.matches[i] + 1
                 if after < len(w) and w[after] in ("throws", ":"):
                     while after < len(w) and w[after] not in ("{", ";", "=>", "}"):
@@ -128,7 +128,10 @@ class Unit:
 
 
 def definitions(path, text):
-    return [(f.start, f.end, f.name) for f in Unit(path, text).functions]
+    functions = Unit(path, text).functions
+    # IDs are line-based. Leave indistinguishable overloads as file evidence.
+    counts = Counter((f.start, f.name) for f in functions)
+    return [(f.start, f.end, f.name) for f in functions if counts[f.start, f.name] == 1]
 
 
 def dependencies(batch, nodes):
@@ -162,7 +165,10 @@ def dependencies(batch, nodes):
                     continue
                 qualified = i >= 2 and body[i-1] == "."
                 ref = body[i-2] if qualified else word
-                if ref in shadowed or (qualified and (not unit.java or i >= 3 and body[i-3] == ".")):
+                if (ref in shadowed or (qualified and (not unit.java or i >= 3 and body[i-3] == "."))
+                        or (ref in names and (path, ref) in methods)):
+                    continue
+                if not qualified and i and body[i-1] in ("new", "."):
                     continue
                 if ref in names:
                     targets, imported = names[ref]

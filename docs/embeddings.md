@@ -1,6 +1,6 @@
 # Choosing a local encoder
 
-AgentNet Context 0.2 keeps four choices behind the same CLI and MCP tools. Edit a trusted operator JSON file, then run `python -m agentnet -c /path/to/config.json sync`. A change to the provider, model, embedding port, document prefix or compact model digest causes a full vector rebuild. A query prefix change invalidates results without rebuilding document vectors. Keep one project per config and one user per index.
+AgentNet Context offers four choices behind the same CLI and MCP tools. Edit a trusted operator JSON file, then run `python -m agentnet -c /path/to/config.json sync`. A change to the provider, model, embedding port, document prefix or compact model digest causes a full vector rebuild. A query prefix change invalidates results without rebuilding document vectors. Keep one project per config and one user per index.
 
 | provider | Where it runs | Use when |
 |---|---|---|
@@ -15,7 +15,7 @@ Try `python -m agentnet -c examples/semantic.json sync` followed by `python -m a
 
 The bundled model in agentnet/compact.json was trained from [20 groups of four original example phrases](../examples/terminology.json). It knows 176 terms. The encoder uses a shared, learned projection of binary word features, length normalization and a tanh activation. Training uses supervised contrastive loss, matched phrases in the same group, negatives from other groups, input dropout, seed 17 and 200 steps. Projection weights are stored as signed integer values in JSON. The SQLite index stores a separately quantized int8 vector per evidence unit.
 
-This small bag-of-words model loses word order, ignores unknown terms and cannot reason about negation. It is a vocabulary demonstration. Pure out-of-vocabulary queries fall back to full-text results. The compact similarity cutoff is 0.45. Other providers use a 0.05 candidate cutoff. Neither threshold is a confidence probability. Validate retrieval on your own task distribution before choosing a default.
+This small bag-of-words model loses word order, ignores unknown terms and cannot reason about negation. It is a vocabulary demonstration. Pure out-of-vocabulary queries fall back to full-text results. For ranked search the compact similarity cutoff is 0.45. Other providers use a 0.05 candidate cutoff. [Requirement mapping](mapping.md) uses a separate score and margin check. Neither threshold is a confidence probability. Validate retrieval on your own task distribution before choosing a default.
 
 ### Train on terminology you control
 
