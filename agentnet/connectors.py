@@ -137,7 +137,10 @@ def request(host, path, headers):
             body = res.read(4_000_001)
             if len(body) > 4_000_000:
                 raise ValueError("Oversize remote response")
-            item = RemoteRecord(json.loads(body))
+            payload = json.loads(body)
+            if isinstance(payload, list) and host == "api.github.com" and path.split("?")[0].endswith("/issues"):
+                return payload
+            item = RemoteRecord(payload)
             tag = res.getheader("ETag")
             if isinstance(tag, str) and re.fullmatch(r'(?:W/)?"[!#-~]{0,240}"', tag):
                 item.etag = tag
@@ -175,7 +178,7 @@ def normalize(spec, item):
 def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
     getter = getter or request
     p = spec["provider"]
-    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.5"}
+    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.6"}
     if spec.get("auth_env"):
         headers["Authorization"] = os.environ[spec["auth_env"]]
     elif p not in ("github", "github_pr", "gitlab", "bitbucket"):

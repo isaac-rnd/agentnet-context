@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 · Developer preview
+
+- Add [incremental SharePoint and GitHub reads](docs/connectors.md#incremental-sharepoint-and-github-reads) with bounded pagination, transactional cursors and deletion tracking.
+
+### Migrating from 0.5
+
+Reinstall and sync once. Existing configurations retain direct reads. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/a0e32798962a490bd85a1a1133790e9483fce9bc/docs).
+
 ## 0.5.0 · Developer preview
 
 - Add optional Tree-sitter analysis for Java, JavaScript, TypeScript, TSX and Go with reusable syntax summaries.

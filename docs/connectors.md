@@ -143,3 +143,21 @@ agentnet -c /private/project.json watch --events --github-port 8743 --interval 1
 The listener binds only to `127.0.0.1`. For hosted GitHub deliveries an operator must provide an authenticated HTTPS forwarding route to `POST /hooks/github` that preserves the original body and headers. Configure JSON delivery and the [GitHub webhook signature](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). No tunnel is created automatically.
 
 The worker validates the SHA-256 signature over the raw request, accepts up to 1 MB, and schedules a refresh for issues, pull_request and push events. The last 256 accepted body signatures are deduplicated in memory. A 202 response acknowledges scheduling. A 204 means ignored or duplicate. The worker reads only the trusted manifest and never imports webhook content. A push does not pull Git changes. Update the checkout independently. Other providers use periodic refresh. Stop with Ctrl+C.
+
+## Incremental SharePoint and GitHub reads
+
+For selected supporting records, add `"incremental": true`. These example entries belong in the trusted manifest's sources array. Keep tickets and approved policies on direct reads.
+
+```json
+[
+  {"id":"SP-2","kind":"doc","provider":"sharepoint","site":"site-id","list":"list-id","item":"2","fields":["Title","Summary"],"auth_env":"MS_AUTH","incremental":true},
+  {"id":"GH-8","kind":"change","provider":"github_pr","owner":"example","repo":"shop","number":8,"auth_env":"GH_AUTH","incremental":true}
+]
+```
+
+The first refresh enumerates the containing list or repository. Grant access only where reading that collection is authorized. The engine discards unselected content and fetches selected records through their normal endpoints. It groups requests by host, collection and credential binding. Individual ETags are disabled on these reads.
+
+- [Microsoft Graph list changes](https://learn.microsoft.com/en-us/graph/api/listitem-delta) are consumed through the final delta link. Deleted items leave the index. Continuation links must stay on the configured list and Graph host.
+- [GitHub issues and pull requests](https://docs.github.com/en/rest/issues/issues#list-repository-issues) use pages of 100 and an updated-time cursor with one second of overlap. Disappearance is detected on the next full reconciliation. A forbidden direct read blocks the refresh.
+
+Only a successful sync commits the next cursor, index and snapshot together. The CLI reports feed_pages and deleted_records. Broken pagination, loops and more than 100 pages fail closed. A retry after failure enumerates the collection again. Credential or selection changes also force reconciliation. Multi-segment records are reread to preserve exact bytes. The freshness deadline bounds reuse across polls. If it expires, sync again. Delegated permission mode revalidates the collection and live records on every refresh. The provider contracts have been tested with fixtures only.

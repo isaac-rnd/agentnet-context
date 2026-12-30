@@ -8,7 +8,7 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import connectors, syntax, temporal, assisted
+from . import connectors, syntax, temporal, assisted, feeds
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
@@ -60,6 +60,7 @@ def config(path):
             raise ValueError("Invalid or duplicate source")
         if x.get("provider") in ("slack","teams") and x["kind"] == "policy":
             raise ValueError("Chat cannot govern policy")
+        feeds.validate(x)
         ids.add(x["id"])
     temporal.validate(cfg)
     assisted.validate(cfg)
@@ -127,9 +128,10 @@ def require_fresh(db, cfg):
     return st
 
 
-def gather(cfg, files, getter, db, old, validators):
+def gather(cfg, files, getter, db, old, validators, checkpoints, started):
     batch = {}
     verified = set()
+    actions = feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
     for origin,path in files.items():
         raw = path.read_bytes()
         text = raw.decode("utf-8", errors="replace")
@@ -140,7 +142,16 @@ def gather(cfg, files, getter, db, old, validators):
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
         if "provider" in s:
-            tag = old.get("validators", {}).get(s["id"])
+            action = actions.get(s["id"])
+            if action == "deleted":
+                continue
+            if action == "reuse":
+                key = "src/" + s["id"]
+                prior = db.execute("SELECT body FROM node WHERE origin=? LIMIT 2", (key,)).fetchall()
+                if len(prior) == 1 and digest(prior[0][0].encode()) == old["versions"][key]:
+                    batch[key] = (prior[0][0], old["versions"][key])
+                    continue
+            tag = old.get("validators", {}).get(s["id"]) if not action else None
             previous = None
             if tag and old.get("ready") and old.get("grant") == cfg.get("_grant"):
                 rows = db.execute("SELECT body,rev FROM node WHERE origin=? LIMIT 2",
@@ -233,9 +244,9 @@ def sync(path, getter=None):
         cfg = config(path)
         started = time.time()
         head, files, stamp = inventory(cfg)
-        validators = {}
+        validators, checkpoints = {}, {}
         try:
-            batch = gather(cfg, files, getter, db, old, validators)
+            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started)
         except Exception:
             if "permission_seconds" in cfg:
                 # Do not leave searchable records or cached answers after authorization fails.
@@ -273,13 +284,19 @@ def sync(path, getter=None):
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
         domain = temporal.record(db, cfg, snapshot, versions, started, old.get("decision_scope"))
-        meta = dict(decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        if checkpoints and "permission_seconds" not in cfg:
+            expires = min(expires, min(v["full_at"] for v in checkpoints.values()) + cfg.get("fresh_seconds",900))
+            if time.time() >= expires:
+                raise ValueError("Reconciliation deadline reached. Run sync again.")
+        meta = dict(feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
-        return dict(access=access,snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
+        return dict(feed_pages=sum(c["pages"] for c in checkpoints.values()),
+                    deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions),
+                    access=access,snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
                     edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
                     records={k:v for k,v in versions.items() if k.startswith("src/")})
