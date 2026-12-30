@@ -19,6 +19,12 @@ def main(argv=None):
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
     commands.add_parser("init").add_argument("root")
+    dash=commands.add_parser("dashboard",help="Export a private ticket review")
+    dash.add_argument("ticket")
+    dash.add_argument("output",type=Path)
+    review=commands.add_parser("approve",help="Accept a reviewed revision in a new manifest")
+    review.add_argument("receipt",type=Path)
+    review.add_argument("--output",type=Path,required=True)
     graph=commands.add_parser("graph", help="Export a private interactive HTML neighborhood")
     graph.add_argument("--semantic", action="store_true")
     graph.add_argument("key")
@@ -71,6 +77,12 @@ def main(argv=None):
             else:
                 edit(path,a.ticket)
             print(canonical(dict(operation=a.op,ticket=a.ticket)))
+        elif a.op=="dashboard":
+            from .dashboard import export
+            print(canonical(export(path,a.ticket,a.output)))
+        elif a.op=="approve":
+            from .dashboard import approve
+            print(canonical(approve(path,a.receipt,a.output)))
         elif a.op=="graph":
             from .graph import export
             print(canonical(export(path,a.key,a.output,semantic=a.semantic)))

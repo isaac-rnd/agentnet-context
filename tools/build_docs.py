@@ -11,12 +11,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agentnet import __version__
 from agentnet.graph import export
+from agentnet.dashboard import export as dashboard
 from agentnet.store import sync
 
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
-    "workspace": "Graph & handovers",
+    "workspace": "Dashboard & memory",
     "mapping": "Business to code",
     "decisions": "Decision history",
     "requirements": "Rules across services",
@@ -59,13 +60,23 @@ def build():
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     # Copy only the designated public example, never a database or a user export.
     with tempfile.TemporaryDirectory() as folder:
-        for rel in ("fulfillment.json", "fulfillment/java/Dispatch.java", "fulfillment/java/DispatchTest.java",
+        for rel in ("agentnet.json", "shop/returns.py", "shop/test_returns.py", "shop/README.md",
+                    "records/request.md", "records/change.md", "records/policy.md", "records/thread.md",
+                    "fulfillment.json", "fulfillment/java/Dispatch.java", "fulfillment/java/DispatchTest.java",
                     "fulfillment/web/retry.ts", "fulfillment/web/retry.test.ts", "records/fulfillment.md",
                     "network.json", "orders/dispatch.py", "alerts/worker.py",
                     "records/event.md", "records/event-rule.md", "records/event-legacy.md"):
             target = Path(folder) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "examples" / rel, target)
+        policy = Path(folder) / "records/policy.md"
+        policy.write_text(policy.read_text().replace("North","South"))
+        manifest = Path(folder) / "agentnet.json"
+        sync(manifest)
+        dashboard(manifest, "RET-42", OUTPUT / "dashboard.html")
+        demo = OUTPUT / "dashboard.html"
+        demo.write_text(demo.read_text(encoding="utf8").replace(">Developer workspace<",
+                        ">Example workspace · Synthetic data<"),encoding="utf8")
         manifest = Path(folder) / "network.json"
         sync(manifest)
         result = export(manifest, "src/OPS-12", OUTPUT / "graph.html")
@@ -81,7 +92,7 @@ def build():
 
         def link(match):
             dest = unescape(match[1])
-            for asset in ("graph.html", "links.html"):
+            for asset in ("graph.html", "links.html", "dashboard.html"):
                 if dest == "https://isaac-rnd.github.io/agentnet-context/" + asset and (OUTPUT / asset).exists():
                     return f'href="{asset}"'
             if dest.startswith("https://"):

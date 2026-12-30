@@ -1,4 +1,5 @@
 """Run against the isolated local Pages artifact in CI before deployment."""
+import json
 from pathlib import Path
 import shutil
 
@@ -17,6 +18,23 @@ def check():
             for path in sorted(site.glob("*.html")):
                 page.goto(path.as_uri())
                 assert page.evaluate("document.body.scrollWidth") <= width, (width, path)
+            page.goto((site / "dashboard.html").as_uri())
+            page.locator(".node",has_text="return_allowed").click()
+            assert "test_standard" in page.locator("#detail").inner_text()
+            page.locator("#filter").fill("POL-9")
+            page.locator("#matches button",has_text="src/POL-9").click()
+            assert "South" in page.locator("#detail pre").inner_text()
+            page.locator("#diagTab").click()
+            assert page.locator("#ranking tr").count()==7
+            page.locator("#ranking button",has_text="test_standard").click()
+            assert "test_standard" in page.locator("#detail h2").inner_text()
+            page.locator("#policyTab").click()
+            assert page.locator(".primary").is_disabled()
+            page.locator("input[type=checkbox]").check()
+            with page.expect_download() as download:
+                page.locator(".primary").click()
+            receipt=json.loads(download.value.path().read_text())
+            assert receipt["ticket"]=="RET-42" and receipt["before"]!=receipt["after"]
             page.goto((site / "graph.html").as_uri())
             page.locator("button.node", has_text="signal_delay").click()
             assert "possible_event:orders.delay.v1" in page.locator("#neighbors").inner_text()

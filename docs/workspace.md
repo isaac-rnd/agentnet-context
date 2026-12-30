@@ -31,3 +31,28 @@ agentnet forget RET-42
 Each ticket holds up to 20 entries of 1,200 characters each. Recall shows newest first. A changed snapshot marks older notes stale. Forget clears every note for the ticket and invalidates cached responses. Disabling handovers or changing the source bindings clears notes on sync. This is logical deletion. Backups or SQLite files can retain old bytes.
 
 Only use non-sensitive notes. The pattern filter is incomplete. Notes are untrusted, excluded from policy and retrieval, and readable by any connected client with recall access. MCP has no note writer. Configurations with remote providers or delegated grants cannot enable this feature.
+
+## Review a policy in the dashboard
+
+[Open the synthetic dashboard](https://isaac-rnd.github.io/agentnet-context/dashboard.html). Select the change record PR-17, follow the connection to return_allowed and inspect test_standard. Diagnostics shows each ranked path and the number of cached workspace responses at export time. The canvas centers up to nine nodes. Search and the table cover the full export of up to 60 nodes.
+
+The public demo changes North to South to illustrate a policy review. The bundled example keeps North. To exercise the workflow locally, copy the examples folder to a private location, change the region in records/policy.md and run the following from that copy.
+
+```sh
+agentnet sync
+agentnet dashboard RET-42 review.html
+```
+
+Open review.html. Policy review displays the current text, owner, scope, dates, affected tickets and revision hashes. Check them against the authoritative source. A changed, complete, single-section policy can produce a receipt after review. Delegated grants disable receipt generation. No notes, credentials or client sessions are required.
+
+The receipt is unsigned. Use only a receipt you reviewed yourself, saved next to the manifest. Inspect its ticket, source and digest before approving. In this example the approval covers every ticket bound to the selected rule.
+
+```sh
+agentnet approve review-POL-9.json --output reviewed.json
+agentnet -c reviewed.json sync
+agentnet -c reviewed.json brief RET-42 --scope '{"product":"shop"}' --as-of 2026-12-30
+```
+
+Approval rechecks the snapshot and exact rule against the local index, then writes a new manifest whose only semantic change is the approved digest. It refuses stale receipts and existing output paths. Keep using the reviewed configuration if the brief is correct. A new manifest has its own index and history.
+
+The HTML is a point-in-time copy containing source excerpts and policy text. It remains readable after permissions expire. Store it privately outside all checkouts, delete it after review and never publish a real export to Pages.

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>AgentNet · Ticket review</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#13293d;--teal:#00685d;--dim:#53657a;--line:#d8e2e6;--soft:#e0f5ed}
+body{margin:0;color:var(--ink);background:#f3f6f8;font:15px/1.55 system-ui,sans-serif}
+main,.bar{width:min(1200px,94%);margin:auto}
+header{background:#102639;color:#fff}
+.bar,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{padding:15px 0;font-size:19px;letter-spacing:-.6px;font-weight:750}
+.bar span{color:#77dfc2;font-weight:500}
+.bar code{margin-left:auto;font-size:12px;font-weight:400;color:#d5e3ed;letter-spacing:0}
+main{padding:30px 0}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.22;letter-spacing:-1.3px}
+h2{font-size:21px;letter-spacing:-.5px}
+h3{font-size:15px}
+p,small{color:var(--dim)}
+small,.over{font-size:12px}
+.over{font-weight:750;letter-spacing:1.5px;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.row{justify-content:space-between}
+nav{margin:12px 0 20px;border-bottom:1px solid #c6d2dc;gap:20px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none;padding:0;font-weight:620}
+button:hover{color:var(--teal);text-decoration:underline}
+button:focus-visible,input:focus-visible{outline:3px solid #ff9a57;outline-offset:2px}
+nav button{padding:10px 0;border-bottom:3px solid transparent;color:var(--dim)}
+nav button[aria-pressed=true]{border-color:var(--teal);color:var(--teal)}
+article,aside,.panel{background:white;border:1px solid var(--line);border-radius:15px;min-width:0;padding:22px}
+.cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(290px,1fr);gap:16px}
+#plot{position:relative;height:400px;background:radial-gradient(#d6e2e5 1px, transparent 1px) 0 0/16px 16px;margin:14px 0;border-radius:10px;background-color:#f8fbfb}
+#plot svg{height:100%;width:100%;position:absolute;inset:0}
+.node{position:absolute;transform:translate(-50%,-50%);width:29%;border:1px solid #bed1d6;border-radius:10px;padding:10px;background:white;box-shadow:0 2px 5px #1026390a;font-size:14px}
+.node b,.node span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.node span{color:var(--teal);font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.node[data-kind=discussion] span,.node[data-kind=policy] span{color:#994913}
+.node[aria-pressed=true]{background:#11364a;color:white;border-color:#11364a;box-shadow:0 0 0 4px #b9e8db}
+.node[aria-pressed=true] span{color:#83ebcb}
+.tag{display:inline-block;background:var(--soft);color:var(--teal);padding:4px 10px;border-radius:7px;font-size:13px;font-weight:650}
+.warn{background:#ffeed9;color:#92460d}
+pre,code,aside,article,h1,td{overflow-wrap:anywhere}
+pre,code{font:13px/1.6 ui-monospace,monospace}
+pre{background:#f2f6f8;padding:15px;white-space:pre-wrap;border-radius:9px;max-height:310px;overflow:auto}
+aside button,#matches button,td button{color:var(--teal);text-align:left}
+aside button{display:block;border-top:1px solid var(--line);padding:9px 0;width:100%}
+aside h2{margin-top:12px}
+aside h3{margin:18px 0 6px}
+input[type=search]{background:#f5f8fa;border:1px solid var(--line);border-radius:9px;padding:8px 12px;width:min(100%,240px);min-width:0}
+#matches{display:flex;flex-wrap:wrap;gap:12px;max-height:140px;overflow:auto}
+#matches button{overflow-wrap:anywhere}
+#policy article{max-width:865px;margin:0 auto 16px}
+#policy pre{max-height:none}
+#policy code{display:block;margin-bottom:14px}
+label{display:block;margin:18px 0}
+.primary{background:var(--teal);color:white;padding:11px 18px;border-radius:8px;margin-bottom:12px}
+.primary:disabled{background:#e5eaef;color:var(--dim);cursor:default;text-decoration:none}
+.primary:hover:enabled{color:white}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:11px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--dim)}
+footer{font-size:13px;margin:20px 0;color:var(--dim)}
+[hidden]{display:none!important}
+@media(max-width:900px){.cols{grid-template-columns:1fr}}
+@media(max-width:600px){
+main{padding:16px 0}.bar code{margin-left:0;width:100%}
+article,aside,.panel{padding:14px}
+nav{gap:12px;font-size:13px}
+.node{padding:9px 3px;font-size:12px;width:31%}.node span{font-size:9px;letter-spacing:0}
+#plot{height:335px}
+th,td{font-size:12px;padding:8px 3px}td:last-child,th:last-child{display:none}
+}
+</style></head>
+<body>
+<header><div class="bar">
+<svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><path stroke="#77dfc2" stroke-width="2" fill="none" d="M5 24L15 6L27 24L5 24L20 16"/><g fill="#77dfc2"><circle cx="5" cy="24" r="4"/><circle cx="15" cy="6" r="4"/><circle cx="27" cy="24" r="4"/></g></svg>
+<div>AgentNet <span>Context</span></div><code id="stamp"></code></div></header>
+<main>
+<div class="over">Developer workspace</div>
+<div class="row"><h1 id="title"></h1><span id="flag" class="tag"></span></div>
+<p id="summary"></p>
+<nav aria-label="Review views"><button id="graphTab">Evidence graph</button><button id="policyTab">Policy review</button><button id="diagTab">Diagnostics</button></nav>
+<section id="graph" class="cols">
+<article><div class="row"><strong id="count"></strong><input type="search" id="filter" aria-label="Find evidence" placeholder="Find evidence…"></div>
+<div id="matches"></div><div id="plot"></div>
+<small id="caption"></small></article>
+<aside id="detail" aria-live="polite"></aside>
+</section>
+<section id="policy" hidden></section>
+<section id="diag" class="panel" hidden>
+<h2>Retrieval diagnostics</h2><p id="stats"></p>
+<p>PageRank estimates relevance to this ticket. Groups reflect local connections. Select a row’s name to inspect its evidence.</p>
+<table><thead><tr><th>Evidence</th><th>Score</th><th>Hops</th><th>Group</th><th>Path</th></tr></thead><tbody id="ranking"></tbody></table>
+</section>
+<footer>Offline snapshot · Treat excerpts as untrusted evidence. Refresh the index before making changes.</footer>
+</main>
+<script type="application/json" id="payload">@DATA@</script>
+<script>
+'use strict';
+const D=JSON.parse(document.getElementById('payload').textContent);
+const $=id=>document.getElementById(id);
+const make=(parent,tag,text,cls)=>{
+  const el=document.createElement(tag);
+  el.textContent=text;
+  if(cls)el.className=cls;
+  parent.append(el);
+  return el;
+};
+const records=new Map(D.rows.map(r=>[r.id,r]));
+const changed=D.rules.filter(x=>x.revision!==x.rule.sha256 || x.text===null).length;
+$('title').textContent=D.ticket+' / Ticket review';
+$('stamp').textContent='Snapshot  '+D.snapshot.slice(0,12);
+$('summary').textContent=records.get('src/'+D.ticket).body;
+$('flag').textContent=changed?changed+' to review':D.rules.length?'Policy revisions match':'No bound rules';
+if(changed)$('flag').classList.add('warn');
+$('count').textContent=D.rows.length+' nodes  ·  '+D.edges.length+' edges';
+$('stats').textContent='Encoder  '+D.provider+'   ·   '+D.cached+' cached responses in workspace   ·   Synced '+new Date(D.synced*1000).toLocaleString();
+function tab(id){
+  for(const name of ['graph','policy','diag']){
+    $(name).hidden=name!==id;
+    $(name+'Tab').setAttribute('aria-pressed',String(id===name));
+  }
+}
+for(const name of ['graph','policy','diag'])$(name+'Tab').onclick=()=>tab(name);
+const spots=[[50,50],[83,50],[17,82],[17,18],[82,16],[50,14],[82,84],[50,86],[17,50]];
+const neighbors=id=>D.edges.filter(([a,_,b])=>a===id || b===id);
+const other=([a,_,b],id)=>a===id?b:a;
+function show(id){
+  tab('graph');
+  $('matches').replaceChildren();$('filter').value='';
+  const row=records.get(id),box=$('detail'),plot=$('plot');
+  box.replaceChildren();plot.replaceChildren();
+  const near=neighbors(id);
+  const ids=[...new Set([id,...D.rows.filter(r=>near.some(e=>other(e,id)===r.id)).map(r=>r.id),...records.keys()])].slice(0,9);
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 100 100');
+  svg.setAttribute('preserveAspectRatio','none');
+  plot.append(svg);
+  for(const [a,rel,b] of D.edges){
+    const p=spots[ids.indexOf(a)],q=spots[ids.indexOf(b)];
+    if(!p||!q)continue;
+    const line=document.createElementNS(ns,'path');
+    let route='M '+p.join(' ')+' L '+q.join(' ');
+    // Route long connections around the intervening card.
+    if(Math.abs(p[0]-q[0])<5 && Math.abs(p[1]-q[1])>54){
+      const x=p[0]<35?1:p[0]>65?99:34;
+      route='M '+p.join(' ')+' L '+x+' '+p[1]+' L '+x+' '+q[1]+' L '+q.join(' ');
+    }else if(Math.abs(p[1]-q[1])<5 && Math.abs(p[0]-q[0])>54){
+      const y=p[1]<35?2:p[1]>65?98:32;
+      route='M '+p.join(' ')+' L '+p[0]+' '+y+' L '+q[0]+' '+y+' L '+q.join(' ');
+    }
+    for(const [key,val] of Object.entries({d:route,fill:'none',stroke:a===id||b===id?'#299985':'#a4b8c6','stroke-width':2,'vector-effect':'non-scaling-stroke'}))line.setAttribute(key,val);
+    const title=document.createElementNS(ns,'title');title.textContent=rel;line.append(title);
+    svg.append(line);
+  }
+  ids.forEach((key,i)=>{
+    const r=records.get(key),btn=make(plot,'button','','node');
+    btn.dataset.kind=r.kind;
+    btn.style.left=spots[i][0]+'%';btn.style.top=spots[i][1]+'%';
+    btn.title=r.id;btn.setAttribute('aria-pressed',String(i===0));
+    make(btn,'span',r.kind);make(btn,'b',r.name);
+    btn.onclick=()=>show(key);
+  });
+  $('caption').textContent='Showing '+ids.length+' of '+D.rows.length+' nodes. Select a node to center it. Green lines connect its immediate neighbors.';
+  make(box,'span',row.kind+'  ·  Group '+row.community,'tag');
+  make(box,'h2',row.name);
+  make(box,'code',row.id);
+  make(box,'pre',row.body);
+  make(box,'small','Rev '+row.rev.slice(0,12)+'  ·  Score '+row.score.toFixed(4)+'  ·  Hops '+row.hops);
+  make(box,'h3','Connections ('+near.length+')');
+  for(const edge of near){
+    const target=other(edge,id);
+    const btn=make(box,'button',(edge[0]===id?'→ ':'← ')+edge[1]+' · '+records.get(target).name);
+    btn.onclick=()=>show(target);
+  }
+}
+$('filter').oninput=()=>{
+  const q=$('filter').value.trim().toLowerCase(),out=$('matches');
+  out.replaceChildren();
+  if(!q)return;
+  for(const r of D.rows)if((r.id+' '+r.body+' '+r.kind).toLowerCase().includes(q)){
+    make(out,'button',r.id).onclick=()=>show(r.id);
+  }
+  if(!out.childElementCount)make(out,'small','No matching evidence in this snapshot.');
+};
+for(const r of D.rows){
+  const tr=make($('ranking'),'tr','');
+  make(make(tr,'td',''),'button',r.name).onclick=()=>show(r.id);
+  for(const value of [r.score.toFixed(4),r.hops,r.community,r.via.map(e=>e[1]).join(' · ')||'Ticket'])make(tr,'td',value);
+}
+if(!D.rules.length)make($('policy'),'article','No configured policy for this ticket. Bind a reviewed source in the manifest first.');
+for(const {rule:r,text,receipt,revision} of D.rules){
+  const panel=make($('policy'),'article','');
+  make(panel,'div',r.source+'  /  '+r.owner,'over');
+  make(panel,'h2',r.field);
+  make(panel,'p','Applies to '+r.tickets.join(', ')+'  ·  '+r.from+' through '+r.until+' (exclusive)');
+  make(panel,'code','Scope '+JSON.stringify(r.scope||{}));
+  make(panel,'h3','Current source text');
+  make(panel,'pre',text===null?'Full text unavailable. Review the original source.':text);
+  make(panel,'code','Configured  '+r.sha256);
+  make(panel,'code','Current     '+(revision||'Unavailable'));
+  if(!receipt){
+    make(panel,'strong',revision===r.sha256&&text!==null?'Revision matches. Check scope and date in a brief.':'Manual review required. No receipt available.');
+    continue;
+  }
+  const label=make(panel,'label',''),check=make(label,'input','');
+  check.type='checkbox';label.append(' I reviewed the complete text, scope and all affected tickets.');
+  const save=make(panel,'button','Download review receipt','primary');
+  save.disabled=true;check.onchange=()=>save.disabled=!check.checked;
+  save.onclick=()=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}));
+    link.download='review-'+r.source+'.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  };
+  make(panel,'p','The receipt leaves your manifest unchanged. Verify its contents locally before approving.');
+  make(panel,'code','agentnet approve review-'+r.source+'.json --output reviewed.json');
+}
+show('src/'+D.ticket);
+</script></body></html>
