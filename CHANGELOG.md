@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 · Developer preview
+
+- Add optional Tree-sitter analysis for Java, JavaScript, TypeScript, TSX and Go with reusable syntax summaries.
+- Keep bounded local decision history and inspect cited relationship proposals from an optional local Ollama model. See [the guide](docs/decisions.md).
+
+### Migrating from 0.4
+
+Reinstall and run sync. Existing manifests keep the built-in parser, with history and local chat disabled. Add decision_timeline and extract_links to restricted MCP tool lists only where needed. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/89cbb3d4e3cf23f1719d38b78813a8d46bf6ab89/docs).
+
 ## 0.4.0 · Developer preview
 
 - Map individual requirements to provisional implementations with scores, ambiguity checks and possible test callers. Try the [interactive example](docs/mapping.md).

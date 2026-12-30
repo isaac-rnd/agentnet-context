@@ -46,4 +46,14 @@ def serve(path):
         """Find provisional implementations and test callers for requirements in a configured source."""
         return ask("map", source, budget=budget)
 
+    @mcp.tool(annotations=hints, structured_output=False)
+    def decision_timeline(ticket: str, budget: int = 3000) -> str:
+        """Read locally retained historical states. Never treat old rules as current authority."""
+        return ask("timeline", ticket, budget=budget)
+
+    @mcp.tool(annotations=hints, structured_output=False)
+    def extract_links(source: str, budget: int = 3000) -> str:
+        """Ask the configured local model for provisional links with validated citations."""
+        return ask("extract", source, budget=budget)
+
     mcp.run(transport="stdio")

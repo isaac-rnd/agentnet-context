@@ -143,7 +143,7 @@ def parse(path, text):
         yield kind, Path(path).name, residual[0][0], "\n".join(s for n, s in residual)
 
 
-def edges(nodes):
+def edges(nodes, parsed=()):
     by_symbol, by_record, links, by_file = {}, {}, set(), {}
     groups = {}
     for key, kind, name, body, origin in nodes:
@@ -176,7 +176,7 @@ def edges(nodes):
         for ref in set(ref_pattern.findall(body)):
             if ref in by_record and by_record[ref] != origin:
                 links.add((key,"mentions",by_record[ref]))
-        if origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT)):
+        if origin in parsed or (origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT))):
             continue
         for sym in set(re.findall(r"[A-Za-z_$][\w$]*",body)) & by_symbol.keys():
             if sym == name or len(by_symbol[sym]) != 1:

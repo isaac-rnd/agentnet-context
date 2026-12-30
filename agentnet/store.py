@@ -8,12 +8,16 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import connectors
+from . import connectors, syntax, temporal, assisted
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS decisions(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
+ observed TEXT, snapshot TEXT, data TEXT);
+CREATE INDEX IF NOT EXISTS decision_ticket ON decisions(ticket,seq);
+CREATE TABLE IF NOT EXISTS syntax_unit(origin TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS node(
  id TEXT PRIMARY KEY, kind TEXT, name TEXT, body TEXT, origin TEXT,
@@ -41,6 +45,10 @@ def config(path):
                 or r.is_relative_to(other) for r in roots)):
             raise ValueError("Use distinct non-overlapping roots and unique repository aliases")
         roots.append(other)
+    if cfg.get("parser", "builtin") not in ("builtin", "tree-sitter"):
+        raise ValueError("Select builtin or tree-sitter")
+    if cfg.get("parser") == "tree-sitter":
+        syntax.languages()
     encoder_config(cfg)
     if not 1 <= cfg.get("fresh_seconds", 900) <= 86400:
         raise ValueError("fresh_seconds must be 1..86400")
@@ -53,6 +61,8 @@ def config(path):
         if x.get("provider") in ("slack","teams") and x["kind"] == "policy":
             raise ValueError("Chat cannot govern policy")
         ids.add(x["id"])
+    temporal.validate(cfg)
+    assisted.validate(cfg)
     connectors.validate_readers(cfg)
     ticket_ids = {x["id"] for x in cfg.get("sources", []) if x["kind"] == "ticket"}
     for r in cfg.get("rules", []):
@@ -153,6 +163,7 @@ def rebuild(db, cfg, batch, old, changed_model):
         for key, in db.execute("SELECT id FROM node WHERE origin=?", (origin,)).fetchall():
             db.execute("DELETE FROM ft WHERE id=?", (key,))
         db.execute("DELETE FROM node WHERE origin=?", (origin,))
+        db.execute("DELETE FROM syntax_unit WHERE origin=?", (origin,))
     # Validate dimensions against retained vectors as well as newly inserted batches.
     existing = db.execute("SELECT length(vec) FROM node LIMIT 1").fetchone()
     dim = existing[0] if existing else None
@@ -183,7 +194,11 @@ def rebuild(db, cfg, batch, old, changed_model):
             spec = records[origin]
             parts = [(spec["kind"], spec["id"], 1, text)]
         else:
-            parts = parse(origin, text)
+            if cfg.get("parser") == "tree-sitter" and origin.endswith(syntax.EXTENSIONS):
+                parts, unit = syntax.extract(origin, text)
+                db.execute("INSERT INTO syntax_unit VALUES(?,?)", (origin, canonical(unit)))
+            else:
+                parts = parse(origin, text)
         for kind, name, line, content in parts:
             key = origin if origin in records else f"{origin}:{line}#{name}"
             for j, chunk in enumerate(split_text(content)):
@@ -195,9 +210,14 @@ def rebuild(db, cfg, batch, old, changed_model):
     if changed or removed:
         db.execute("DELETE FROM edge")
         nodes = list(db.execute("SELECT id,kind,name,body,origin FROM node"))
-        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes))
+        parsed = {p: json.loads(data) for p, data in db.execute("SELECT * FROM syntax_unit")}
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes, parsed))
         symbols = db.execute("SELECT id,kind,name,body,origin,line FROM node")
-        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
+        if cfg.get("parser") == "tree-sitter":
+            keys = {(p, line, name): key for key, _, name, _, p, line in symbols if not key.endswith("~part")}
+            db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", syntax.resolve(parsed, keys))
+        else:
+            db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
     return len(changed),len(removed)
 
 
@@ -221,7 +241,7 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache"):
+                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
                 db.commit()
@@ -229,7 +249,7 @@ def sync(path, getter=None):
         if (head["main"] if isinstance(head, dict) else head) != "folder":
             batch.update(history(cfg, batch))
         versions = {k:v[1] for k,v in batch.items()}
-        model = digest([__version__, cfg["provider"], cfg.get("_encoder_sha"),
+        model = digest([__version__, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])]])
         db.execute("BEGIN IMMEDIATE")
@@ -252,7 +272,8 @@ def sync(path, getter=None):
                            head, versions])[:24]
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
-        meta = dict(access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        domain = temporal.record(db, cfg, snapshot, versions, started, old.get("decision_scope"))
+        meta = dict(decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():

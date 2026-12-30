@@ -17,6 +17,7 @@ REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
     "mapping": "Business to code",
+    "decisions": "Decision history",
     "requirements": "Rules across services",
     "clients": "Claude Code & Copilot",
     "connectors": "Sources & rules",

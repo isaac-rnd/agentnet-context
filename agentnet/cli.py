@@ -27,10 +27,10 @@ def main(argv=None):
         commands.add_parser(name)
     commands.add_parser("watch").add_argument("--interval",type=int,default=300)
     commands.add_parser("count").add_argument("text")
-    for name in ("brief","search","impact","inspect","suggest","discover","map"):
+    for name in ("brief","search","impact","inspect","suggest","discover","map","timeline","extract"):
         sub=commands.add_parser(name)
         sub.add_argument("query")
-        sub.add_argument("--budget",type=int,default=3000 if name=="inspect" else 1500)
+        sub.add_argument("--budget",type=int,default=3000 if name in ("inspect","timeline","extract") else 1500)
         sub.add_argument("--snapshot",required=name=="inspect")
         sub.add_argument("--metrics",action="store_true")
         if name=="brief":

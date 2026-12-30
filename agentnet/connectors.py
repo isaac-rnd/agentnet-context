@@ -175,7 +175,7 @@ def normalize(spec, item):
 def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
     getter = getter or request
     p = spec["provider"]
-    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.4"}
+    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.5"}
     if spec.get("auth_env"):
         headers["Authorization"] = os.environ[spec["auth_env"]]
     elif p not in ("github", "github_pr", "gitlab", "bitbucket"):

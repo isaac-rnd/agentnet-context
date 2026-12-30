@@ -4,6 +4,8 @@ AgentNet Context helps Claude Code and GitHub Copilot find the business rule, im
 
 [Explore the Java and TypeScript graph](https://isaac-rnd.github.io/agentnet-context/links.html) or [follow its walkthrough](mapping.md).
 
+[Follow a policy change](decisions.md) and review cited links from a local model.
+
 ## Run the offline demo
 
 ```sh

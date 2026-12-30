@@ -160,6 +160,18 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op == "timeline":
+        from .temporal import events
+        if not cfg.get("decision_history"):
+            raise ValueError("Enable decision_history in a private local workspace")
+        out.update(status="historical", ticket=q, warning="Observed states only. Run a current brief for authority.")
+        return fit(cfg, out, events(db,q), budget)
+    if op == "extract":
+        from .assisted import extract
+        items = extract(db, cfg, q)
+        out.update(status="provisional", model=cfg["local_llm"]["model"],
+                   warning="Verified quotations do not prove the proposed relationship.")
+        return fit(cfg, out, items, budget)
     if op == "map":
         info, mappings = infer(db, cfg, q)
         out.update(status="provisional", warning="Similarity is not approval or test coverage.", **info)
@@ -294,7 +306,7 @@ class Engine:
                 raise ValueError("Index unavailable or stale. Operator must run sync.")
             if (op=="inspect" or snapshot is not None) and snapshot!=st["snapshot"]:
                 raise ValueError("Refresh the snapshot before inspection")
-            k=digest([st["snapshot"],op,q,scope,mode,budget,day.isoformat()])
+            k=digest([st["snapshot"],st["writer"] if op == "timeline" else None,op,q,scope,mode,budget,day.isoformat()])
             now=time.time()
             expiry, raw=self.memory.get(k,(0,None))
             self.last_cache="memory"
