@@ -77,7 +77,7 @@ def main(argv=None):
         elif a.op=="status":
             with closing(connect(path)) as db:
                 st=require_fresh(db,config(path))
-                result={k:st[k] for k in ("head","snapshot","synced","provider","encoder_digest")}
+                result={k:st[k] for k in ("head","snapshot","synced","provider","encoder_digest","access")}
                 result.update(nodes=db.execute("SELECT count(*) FROM node").fetchone()[0],
                               edges=db.execute("SELECT count(*) FROM edge").fetchone()[0],
                               vector_bytes=db.execute("SELECT sum(length(vec)) FROM node").fetchone()[0] or 0,

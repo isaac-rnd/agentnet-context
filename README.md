@@ -12,7 +12,7 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 **v0.4.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
-**New in v0.4** · [Business to code](docs/mapping.md) · [Java and TypeScript graph](https://isaac-rnd.github.io/agentnet-context/links.html)
+**New in v0.4** · [Business to code](docs/mapping.md) · [Upstream access checks](docs/connectors.md#synchronize-a-readers-upstream-access) · [Java and TypeScript graph](https://isaac-rnd.github.io/agentnet-context/links.html)
 
 **Guides** · [Interactive graph](https://isaac-rnd.github.io/agentnet-context/graph.html) · [Trace a rule across services](docs/requirements.md) · [Conditional sync and operator grants](docs/connectors.md) · [Measure a task](docs/evaluation.md) · [How to contribute](docs/contributing.md)
 

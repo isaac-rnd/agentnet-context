@@ -36,7 +36,7 @@ Use one private operator directory per user and project. The config controls aut
 
 The index, source text and disk cache are not encrypted by AgentNet. Restrict filesystem access and use encrypted storage where appropriate. To discard local data, stop all clients and remove that project's private .agentnet directory including SQLite sidecars. Deletion from the logical index does not guarantee secure erasure of old storage or backups. No telemetry is sent. A hosted coding assistant may receive any response returned to it.
 
-Only index data approved for the entire effective audience. The service has no per-user identity, source ACL replication, tenant isolation, destination enforcement or immediate revocation. Remote data can remain readable until the next refresh or freshness deadline. Use synthetic or explicitly authorized sandbox data. Do not expose this server as a shared web service. Verify all source text independently before acting.
+Only index data approved for the entire effective audience. [Delegated reader checks](connectors.md#synchronize-a-readers-upstream-access) can verify a pinned upstream identity on refresh. The service has no per-client identity, source ACL replication, tenant isolation, destination enforcement or immediate revocation. Remote data can remain readable until the next refresh or freshness deadline. Use synthetic or explicitly authorized sandbox data. Do not expose this server as a shared web service. Verify all source text independently before acting.
 
 ## Reproducible performance exercise
 

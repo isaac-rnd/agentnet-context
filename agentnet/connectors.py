@@ -26,6 +26,51 @@ ROUTES = {
 }
 
 
+# Bind a private index to delegated readers. Hosts always come from endpoint().
+IDENTITY = {
+    "github": ("/user", "id"),
+    "github_pr": ("/user", "id"),
+    "jira": ("/rest/api/3/myself", "accountId"),
+    "confluence": ("/wiki/rest/api/user/current", "accountId"),
+    "sharepoint": ("/v1.0/me?$select=id", "id"),
+    "teams": ("/v1.0/me?$select=id", "id"),
+    "bitbucket": ("/2.0/user", "uuid"),
+    "gitlab": ("/api/v4/user", "id"),
+}
+
+
+def validate_readers(cfg):
+    remote = [s for s in cfg.get("sources", []) if "provider" in s]
+    if "permission_seconds" not in cfg:
+        if any("upstream_id" in s for s in cfg.get("sources", [])):
+            raise ValueError("Set permission_seconds to enable upstream checks")
+        return
+    seconds = cfg["permission_seconds"]
+    if type(seconds) is not int or not 1 <= seconds <= 900 or not remote:
+        raise ValueError("Set permission_seconds to 1..900 with at least one remote record")
+    readers = {}
+    for s in remote:
+        expected = s.get("upstream_id")
+        if (s["provider"] not in IDENTITY or not s.get("auth_env") or
+                not isinstance(expected, str) or not expected.strip()):
+            raise ValueError("Every remote record needs an identity-capable provider, upstream_id and auth_env")
+        host = endpoint(s)[0]
+        if readers.setdefault(host, expected) != expected:
+            raise ValueError("Use a single delegated reader per host")
+
+
+def verify_reader(spec, getter, headers, verified):
+    host = endpoint(spec)[0]
+    route, field = IDENTITY[spec["provider"]]
+    key = (host, route, spec["upstream_id"], digest(headers))
+    if key not in verified:
+        info = getter(host, route, dict(headers))
+        if (not isinstance(info, dict) or type(info.get(field)) not in (str, int)
+                or str(info[field]) != spec["upstream_id"] or info.get("active") is False):
+            raise ValueError("Delegated reader could not be verified")
+        verified.add(key)
+
+
 class Plain(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -127,14 +172,20 @@ def normalize(spec, item):
     return (title + "\n" + text).strip()
 
 
-def fetch(spec, getter=None, *, previous=None, validators=None):
+def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
     getter = getter or request
     p = spec["provider"]
-    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.3"}
+    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.4"}
     if spec.get("auth_env"):
         headers["Authorization"] = os.environ[spec["auth_env"]]
     elif p not in ("github", "github_pr", "gitlab", "bitbucket"):
         raise ValueError("Missing auth_env for private source")
+    if "upstream_id" in spec:
+        if not headers.get("Authorization", "").strip():
+            raise ValueError("Delegated credentials are required")
+        verify_reader(spec, getter, headers, verified if verified is not None else set())
+        # A successful full read under the pinned identity renews this record's access.
+        validators = None
     # Only a complete single-response resource can be revalidated this way.
     conditional = p != "slack" and validators is not None
     binding = digest([spec, headers])

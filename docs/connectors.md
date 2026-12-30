@@ -71,3 +71,52 @@ For a private, single-user index, optionally add `"principal": "dev-a", "access_
 The grant must cover **every configured record**. Sync and reads, including warm cache hits, stop on a missing grant, an expired deadline, a principal mismatch or a missing source. A changed grant requires sync. This prevents a hidden policy from being silently dropped from a decision. Remove inaccessible records and adjust the corresponding rules in the trusted manifest before rebuilding a smaller index.
 
 The principal is a fixed operator label. It does not authenticate a client. Git checkout access remains an OS responsibility. Use separate directories and OS accounts for different readers. There is no upstream ACL synchronization, and revocation cannot recall previous responses or exports.
+
+## Synchronize a reader's upstream access
+
+For one operator and one private index, opt into delegated access checks with `permission_seconds`. Use a user credential for each configured service. The operator pins the upstream user ID from a trusted account. A service-wide credential can expose more than an individual should see. Never use a shared index to serve multiple users.
+
+```json
+{
+  "root": "../shop",
+  "permission_seconds": 180,
+  "sources": [
+    {"id": "GH-9", "kind": "ticket", "provider": "github",
+     "owner": "example", "repo": "shop", "number": 9,
+     "auth_env": "GH_AUTH", "upstream_id": "123456"}
+  ]
+}
+```
+
+Replace the synthetic values. Set the authorization header only in the operator's refresh environment. Start a private refresh process and run the read-only server separately without credentials.
+
+```sh
+agentnet -c /private/project.json watch --interval 60
+```
+
+In another terminal, check the verified record count and the Unix timestamps under `access` before connecting a client.
+
+```sh
+agentnet -c /private/project.json status
+```
+
+Each refresh fetches the current account from a fixed provider endpoint. The response must match the configured string ID. AgentNet then makes a full read of each selected record using the same authorization header. This mode disables conditional requests. All remote sources must support the check, and each host must use a single reader.
+
+| Provider | Current account | Pin this field |
+|---|---|---|
+| GitHub issues and PRs | [Authenticated user](https://docs.github.com/en/rest/users/users#get-the-authenticated-user) | id |
+| Jira Cloud | [Myself](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-myself/) | accountId |
+| Confluence Cloud | [Current user](https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-users/) | accountId |
+| Teams and SharePoint | [Microsoft Graph delegated user](https://learn.microsoft.com/en-us/graph/api/user-get) | id |
+| Bitbucket Cloud | [Current user](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-users/) | uuid including braces |
+| GitLab.com | [Authenticated user](https://docs.gitlab.com/api/users/) | id |
+
+Slack and Guru are unsupported in this mode. Keep them in a separate operator-approved index. API behavior has been tested with synthetic responses only.
+
+### Expiry and revocation
+
+The access lifetime is 1–900 seconds from refresh start. The shortest of this lifetime, the remote freshness limit and the optional local grant deadline wins. Allow enough time for polling plus a full refresh. Offline reads can continue until that deadline or a failed refresh, whichever comes first.
+
+A failed account check or record read blocks the whole snapshot and clears the index tables and disk result cache. This also applies to transient read failures. Restore the correct grants and run a successful sync to rebuild. Other failures such as invalid configuration also block reads but may leave old data on disk. Exports, prior client responses, OS caches and backups remain outside the revocation boundary.
+
+This verifies effective read access to selected records on a schedule. It does not replicate group membership, authorize each MCP caller, revoke a Git checkout or provide an instantaneous revocation guarantee.

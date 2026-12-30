@@ -53,6 +53,7 @@ def config(path):
         if x.get("provider") in ("slack","teams") and x["kind"] == "policy":
             raise ValueError("Chat cannot govern policy")
         ids.add(x["id"])
+    connectors.validate_readers(cfg)
     ticket_ids = {x["id"] for x in cfg.get("sources", []) if x["kind"] == "ticket"}
     for r in cfg.get("rules", []):
         if not isinstance(r.get("tickets"), list) or any(t not in ticket_ids for t in r["tickets"]):
@@ -118,6 +119,7 @@ def require_fresh(db, cfg):
 
 def gather(cfg, files, getter, db, old, validators):
     batch = {}
+    verified = set()
     for origin,path in files.items():
         raw = path.read_bytes()
         text = raw.decode("utf-8", errors="replace")
@@ -135,7 +137,8 @@ def gather(cfg, files, getter, db, old, validators):
                                   ("src/" + s["id"],)).fetchall()
                 if len(rows) == 1 and digest(rows[0][0].encode()) == rows[0][1]:
                     previous = [*tag, *rows[0]]
-            text, rev = connectors.fetch(s, getter, previous=previous, validators=validators)
+            text, rev = connectors.fetch(s, getter, previous=previous, validators=validators,
+                                         verified=verified)
             if SENSITIVE_PATTERN.search(text):
                 raise ValueError("Remote record looks sensitive")
             batch["src/"+s["id"]] = (text,rev)
@@ -211,7 +214,18 @@ def sync(path, getter=None):
         started = time.time()
         head, files, stamp = inventory(cfg)
         validators = {}
-        batch = gather(cfg, files, getter, db, old, validators)
+        try:
+            batch = gather(cfg, files, getter, db, old, validators)
+        except Exception:
+            if "permission_seconds" in cfg:
+                # Do not leave searchable records or cached answers after authorization fails.
+                db.execute("BEGIN IMMEDIATE")
+                if state(db)["writer"] == writer_id:
+                    for table in ("ft", "node", "edge", "cache"):
+                        db.execute("DELETE FROM " + table)
+                    db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
+                db.commit()
+            raise
         if (head["main"] if isinstance(head, dict) else head) != "folder":
             batch.update(history(cfg, batch))
         versions = {k:v[1] for k,v in batch.items()}
@@ -227,19 +241,24 @@ def sync(path, getter=None):
         expires = (started + cfg.get("fresh_seconds",900) if any(
             "provider" in s for s in cfg.get("sources",[])) else 1e20)
         expires = min(expires, cfg.get("_expires", 1e20))
+        access = None
+        if "permission_seconds" in cfg:
+            expires = min(expires, started + cfg["permission_seconds"])
+            access = dict(checked_at=started, expires=expires,
+                          verified_records=sum("provider" in s for s in cfg["sources"]))
         if time.time() >= expires:
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
-        meta = dict(validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
-        return dict(snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
+        return dict(access=access,snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
                     edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
                     records={k:v for k,v in versions.items() if k.startswith("src/")})
