@@ -10,7 +10,7 @@ from contextlib import closing
 from . import __version__
 from . import connectors
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
-from .scan import inventory, parse, edges, SECRET, split_text, history
+from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -120,7 +120,7 @@ def gather(cfg, files, getter, db, old, validators):
     for origin,path in files.items():
         raw = path.read_bytes()
         text = raw.decode("utf-8", errors="replace")
-        if SECRET.search(text) or "\x00" in text:
+        if SENSITIVE_PATTERN.search(text) or "\x00" in text:
             if origin.startswith("src/"):
                 raise ValueError("Record looks sensitive or binary")
             continue
@@ -135,7 +135,7 @@ def gather(cfg, files, getter, db, old, validators):
                 if len(rows) == 1 and digest(rows[0][0].encode()) == rows[0][1]:
                     previous = [*tag, *rows[0]]
             text, rev = connectors.fetch(s, getter, previous=previous, validators=validators)
-            if SECRET.search(text):
+            if SENSITIVE_PATTERN.search(text):
                 raise ValueError("Remote record looks sensitive")
             batch["src/"+s["id"]] = (text,rev)
     return batch
@@ -200,9 +200,9 @@ def sync(path, getter=None):
         db.execute("BEGIN IMMEDIATE")
         old = state(db)
         # Mark invalid before any external reads. A crash requires a new sync.
-        token = time.time_ns()
+        writer_id = time.time_ns()
         put(db,"ready",False)
-        put(db,"writer",token)
+        put(db,"writer",writer_id)
         db.commit()
         cfg = config(path)
         started = time.time()
@@ -216,7 +216,7 @@ def sync(path, getter=None):
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])]])
         db.execute("BEGIN IMMEDIATE")
-        if state(db)["writer"] != token:
+        if state(db)["writer"] != writer_id:
             raise ValueError("Another refresh took precedence")
         changed,removed = rebuild(db,cfg,batch,old.get("versions",{}),model!=old.get("model"))
         if inventory(config(path))[2] != stamp:

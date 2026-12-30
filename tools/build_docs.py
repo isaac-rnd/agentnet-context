@@ -21,6 +21,7 @@ GUIDES = {
     "connectors": "Sources & rules",
     "embeddings": "Local models",
     "architecture": "Design & validation",
+    "evaluation": "Measure a task",
     "contributing": "Contributing",
     "changelog": "Changelog",
 }

@@ -6,6 +6,8 @@
 - Index multiple Git checkouts and trace possible Python event dependencies. Try the [two-service example](docs/requirements.md).
 - Revalidate eligible remote records with ETags and optionally enforce expiring local grants.
 - Export an offline interactive graph from one evidence ID. Browse the synthetic example on GitHub Pages.
+- Prepare matched local Git checkouts for Claude Code and Copilot trials and [score the results](docs/evaluation.md).
+- Keep the scanner and store discoverable when indexing AgentNet itself.
 - Publish the guides from Git on each push to main.
 
 ### Migrating from 0.2

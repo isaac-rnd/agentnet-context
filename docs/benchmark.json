@@ -3,16 +3,16 @@
   "git_files": 1003,
   "nodes": 2008,
   "edges": 1006,
-  "initial_sync_ms": 799.3,
-  "one_file_sync_ms": 222.2,
+  "initial_sync_ms": 828.6,
+  "one_file_sync_ms": 184.1,
   "int8_payload_bytes": 1542144,
   "lexical": {
     "median_ms": {
-      "miss": 77.27,
-      "memory": 25.55,
-      "disk": 26.38
+      "miss": 83.47,
+      "memory": 27.36,
+      "disk": 26.85
     },
-    "tokens_agentnet": 1161,
+    "tokens_agentnet": 1162,
     "top_two": [
       "repo/returns.py:1#return_allowed",
       "repo/README.md:1#README.md"
@@ -21,11 +21,11 @@
   },
   "flat": {
     "median_ms": {
-      "miss": 105.22,
-      "memory": 31.95,
-      "disk": 35.42
+      "miss": 114.1,
+      "memory": 28.91,
+      "disk": 35.92
     },
-    "tokens_agentnet": 1184,
+    "tokens_agentnet": 1185,
     "top_two": [
       "repo/returns.py:1#return_allowed",
       "repo/README.md:1#README.md"
@@ -34,11 +34,11 @@
   },
   "graph": {
     "median_ms": {
-      "miss": 99.68,
-      "memory": 31.8,
-      "disk": 33.86
+      "miss": 112.75,
+      "memory": 31.93,
+      "disk": 32.44
     },
-    "tokens_agentnet": 1190,
+    "tokens_agentnet": 1191,
     "top_two": [
       "repo/returns.py:1#return_allowed",
       "repo/test_returns.py:4#test_standard"

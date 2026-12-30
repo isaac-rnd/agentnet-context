@@ -41,3 +41,5 @@ Only index data approved for the entire effective audience. The service has no p
 ## Reproducible performance exercise
 
 The [included measurements](benchmark.json) use a temporary Git repository, 1,000 synthetic billing modules, three shop files, four source records and five repetitions per mode. Each run queries one known ticket with a 1,200-unit budget. The first call uses an empty result cache. Two more calls use the same process and a fresh engine over the populated SQLite cache. OS caches remain warm. The graph path links the implementation and test. Flat and lexical modes can also find these files without a path. This single fixture cannot measure general recall, business correctness or token savings. Include setup, retries, review time, client costs and failed attempts in any real evaluation.
+
+See [Measure a coding task](evaluation.md) for the recorded medians and the protocol for client-level trials.

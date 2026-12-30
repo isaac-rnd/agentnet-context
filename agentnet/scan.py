@@ -13,7 +13,7 @@ EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".go", ".rs",
               ".yaml", ".yml", ".toml", ".properties", ".sql"}
 SKIP = {".git", ".venv", ".agentnet", ".private", "node_modules", "dist",
         "__pycache__", "vendor", "build", "target", "secrets", ".github"}
-SECRET = re.compile(r"(?im)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|token|secret)\s*[:=]\s*['\"]?[^\s]{8,}|gh[pousr]_[A-Za-z0-9]{25,})")
+SENSITIVE_PATTERN = re.compile(r"(?im)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|token|secret)\s*[:=]\s*['\"]?[^\s]{8,}|gh[pousr]_[A-Za-z0-9]{25,})")
 
 
 def git(root, *args):
@@ -205,7 +205,7 @@ def history(cfg, available):
         if len(fields) < 2 or not re.fullmatch("[0-9a-f]{40,64}",fields[0]):
             continue
         sha, subject = fields[:2]
-        if not tickets.intersection(re.findall(r"[\w]+(?:-[\w]+)*",subject)) or SECRET.search(subject):
+        if not tickets.intersection(re.findall(r"[\w]+(?:-[\w]+)*",subject)) or SENSITIVE_PATTERN.search(subject):
             continue
         paths = ["repo/"+f.lstrip("\n") for f in fields[2:]]
         paths = [p for p in paths if p in available and "\n" not in p][:30]
