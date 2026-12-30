@@ -8,3 +8,4 @@ dist/
 .env*
 .agentnet/
 .private/
+site/

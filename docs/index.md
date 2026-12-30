@@ -1,0 +1,41 @@
+# From a ticket to the code that matters
+
+AgentNet Context helps Claude Code and GitHub Copilot find the business rule, implementation and tests behind a change. Explore a working example on your machine with Python 3.11+, SQLite FTS5 and Git.
+
+## Run the offline demo
+
+```sh
+git clone https://github.com/isaac-rnd/agentnet-context.git
+cd agentnet-context
+python demo.py
+```
+
+The demo runs on temporary files. Watch what happens when the approved returns policy changes. The same request now needs human review. In the shipping example, the engine also finds a likely function even when the ticket uses different words.
+
+## Ask for a specific change
+
+```sh
+python -m agentnet -c examples/semantic.json sync
+python -m agentnet -c examples/semantic.json brief SHP-8 --as-of 2026-12-30
+```
+
+Look for the 45-minute express threshold and the candidate symbol `delivery_overdue`. A semantic match is a lead to investigate. An approved policy needs an owner, a reviewed digest, a matching scope and an effective date.
+
+| Response | Next step |
+|---|---|
+| inspect | Read the evidence, implement the change and run tests. |
+| unmapped | Verify the candidate or search for another implementation. |
+| clarify | Ask the rule owner to resolve missing or conflicting evidence. |
+| incomplete | Increase the budget or split a long source. |
+
+## Connect a repository
+
+Create a private directory outside your checkout. Keep the resulting SQLite database accessible only to the operator. Use a project with at least one Git commit.
+
+```sh
+python -m agentnet -c ../private/project.json init /absolute/path/to/repository
+python -m agentnet -c ../private/project.json sync
+python -m agentnet -c ../private/project.json search "retry timeout"
+```
+
+Add [business records and rules](connectors.md), then [connect your coding client](clients.md). Read the [trust model](architecture.md#trust-and-privacy) before indexing sensitive information.
