@@ -1,0 +1,209 @@
+"""Single-operator durable snapshot and vector index. A failed refresh closes reads."""
+import datetime as dt
+import json
+from pathlib import Path
+import re
+import sqlite3
+import time
+from contextlib import closing
+
+from . import __version__
+from . import connectors
+from .features import canonical, digest, quantize, terms, vectors, encoder_config
+from .scan import inventory, parse, edges, SECRET, split_text, history
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS node(
+ id TEXT PRIMARY KEY, kind TEXT, name TEXT, body TEXT, origin TEXT,
+ line INTEGER, rev TEXT, vec BLOB, scale REAL, norm REAL);
+CREATE INDEX IF NOT EXISTS origin_idx ON node(origin);
+CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
+CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
+CREATE INDEX IF NOT EXISTS incoming ON edge(dst);
+CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY,payload TEXT,expires REAL,used REAL);
+"""
+
+
+def config(path):
+    file = Path(path).resolve()
+    cfg = json.loads(file.read_text("utf-8"))
+    root = (file.parent / cfg["root"]).resolve()
+    if file.is_relative_to(root):
+        raise ValueError("Keep trusted config outside the indexed root")
+    cfg.update(_base=str(file.parent), _root=str(root), _version=__version__)
+    encoder_config(cfg)
+    if not 1 <= cfg.get("fresh_seconds", 900) <= 86400:
+        raise ValueError("fresh_seconds must be 1..86400")
+    ids = set()
+    for x in cfg.get("sources", []):
+        if (not re.fullmatch(r"[\w]+(?:-[\w]+)*",x["id"]) or x["id"] in ids
+                or x["kind"] not in ("ticket","policy","change","discussion","doc")
+                or ("provider" in x) == ("path" in x)):
+            raise ValueError("Invalid or duplicate source")
+        if x.get("provider") in ("slack","teams") and x["kind"] == "policy":
+            raise ValueError("Chat cannot govern policy")
+        ids.add(x["id"])
+    ticket_ids = {x["id"] for x in cfg.get("sources", []) if x["kind"] == "ticket"}
+    for r in cfg.get("rules", []):
+        if not isinstance(r.get("tickets"), list) or any(t not in ticket_ids for t in r["tickets"]):
+            raise ValueError("Rules must bind to an explicit list of configured ticket IDs")
+        if r["source"] not in {x["id"] for x in cfg["sources"] if x["kind"] == "policy"}:
+            raise ValueError("Unknown policy source")
+        if not (r["field"] and r["owner"] and r["tickets"] and
+                re.fullmatch("[0-9a-f]{64}", r["sha256"]) and
+                dt.date.fromisoformat(r["from"]) < dt.date.fromisoformat(r["until"])):
+            raise ValueError("Rule needs an owner, digest, field, scope and valid interval")
+        if not isinstance(r.get("scope",{}),dict) or not all(
+                isinstance(v,str) and v for v in r.get("scope",{}).values()):
+            raise ValueError("Scope values must be nonempty strings")
+    return cfg
+
+
+def connect(path):
+    folder = Path(path).resolve().parent / ".agentnet"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError("Refusing symlinked state directory")
+    file = folder / (digest(str(Path(path).resolve()))[:16]+".sqlite")
+    if file.is_symlink():
+        raise ValueError("Refusing symlinked database")
+    db = sqlite3.connect(file, timeout=15, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA secure_delete=ON")
+    db.executescript(SCHEMA)
+    return db
+
+
+def state(db):
+    return {k:json.loads(v) for k,v in db.execute("SELECT k,v FROM state")}
+
+
+def put(db, k, value):
+    db.execute("INSERT OR REPLACE INTO state VALUES(?,?)", (k,canonical(value)))
+
+
+def require_fresh(db, cfg):
+    st = state(db)
+    if not st.get("ready") or time.time() >= st["expires"] or st["stamp"] != inventory(cfg)[2]:
+        raise ValueError("Index unavailable or stale. Operator must run sync.")
+    return st
+
+
+def gather(cfg, files, getter):
+    batch = {}
+    for origin,path in files.items():
+        raw = path.read_bytes()
+        text = raw.decode("utf-8", errors="replace")
+        if SECRET.search(text) or "\x00" in text:
+            if origin.startswith("src/"):
+                raise ValueError("Record looks sensitive or binary")
+            continue
+        batch[origin] = (text, digest(raw))
+    for s in cfg.get("sources", []):
+        if "provider" in s:
+            text, rev = connectors.fetch(s, getter)
+            if SECRET.search(text):
+                raise ValueError("Remote record looks sensitive")
+            batch["src/"+s["id"]] = (text,rev)
+    return batch
+
+
+def rebuild(db, cfg, batch, old, changed_model):
+    records = {"src/"+s["id"]:s for s in cfg.get("sources",[])}
+    changed = {k for k in batch if changed_model or batch[k][1] != old.get(k)}
+    removed = old.keys() - batch.keys()
+    for origin in sorted(changed | removed):
+        for key, in db.execute("SELECT id FROM node WHERE origin=?", (origin,)).fetchall():
+            db.execute("DELETE FROM ft WHERE id=?", (key,))
+        db.execute("DELETE FROM node WHERE origin=?", (origin,))
+    # Validate dimensions against retained vectors as well as newly inserted batches.
+    existing = db.execute("SELECT length(vec) FROM node LIMIT 1").fetchone()
+    dim = existing[0] if existing else None
+    pending = []
+
+    def flush():
+        nonlocal dim
+        if not pending:
+            return
+        texts = [record[2] + " " + record[3] for record in pending]
+        for record, value in zip(pending, vectors(texts, cfg), strict=True):
+            if dim is None:
+                dim = len(value)
+            if len(value) != dim:
+                raise ValueError("Inconsistent embedding dimensions. Pin a new model revision.")
+            node_id, _, name, chunk, *_ = record
+            db.execute("INSERT INTO node VALUES(?,?,?,?,?,?,?,?,?,?)",
+                       (*record, *quantize(value)))
+            db.execute("INSERT INTO ft VALUES(?,?,?)",
+                       (node_id, " ".join(terms(name)), " ".join(terms(chunk))))
+        pending.clear()
+
+    for origin in sorted(changed):
+        text, rev = batch[origin]
+        if origin.startswith("git/"):
+            parts = [("change",origin[4:16],1,text)]
+        elif origin in records:
+            spec = records[origin]
+            parts = [(spec["kind"], spec["id"], 1, text)]
+        else:
+            parts = parse(origin, text)
+        for kind, name, line, content in parts:
+            key = origin if origin in records else f"{origin}:{line}#{name}"
+            for j, chunk in enumerate(split_text(content)):
+                node_id = key if not j else f"{key}/{j}~part"
+                pending.append((node_id,kind,name,chunk,origin,line,rev))
+                if len(pending) == 32:
+                    flush()
+    flush()
+    if changed or removed:
+        db.execute("DELETE FROM edge")
+        nodes = list(db.execute("SELECT id,kind,name,body,origin FROM node"))
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes))
+    return len(changed),len(removed)
+
+
+def sync(path, getter=None):
+    with closing(connect(path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        old = state(db)
+        # Mark invalid before any external reads. A crash requires a new sync.
+        token = time.time_ns()
+        put(db,"ready",False)
+        put(db,"writer",token)
+        db.commit()
+        cfg = config(path)
+        started = time.time()
+        head, files, stamp = inventory(cfg)
+        batch = gather(cfg, files, getter)
+        if head != "folder":
+            batch.update(history(cfg, batch))
+        versions = {k:v[1] for k,v in batch.items()}
+        model = digest([__version__, cfg["provider"], cfg.get("_encoder_sha"),
+                        cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
+                        [(s["id"],s["kind"]) for s in cfg.get("sources",[])]])
+        db.execute("BEGIN IMMEDIATE")
+        if state(db)["writer"] != token:
+            raise ValueError("Another refresh took precedence")
+        changed,removed = rebuild(db,cfg,batch,old.get("versions",{}),model!=old.get("model"))
+        if inventory(config(path))[2] != stamp:
+            raise ValueError("Sources changed during sync. Retry.")
+        expires = (started + cfg.get("fresh_seconds",900) if any(
+            "provider" in s for s in cfg.get("sources",[])) else 1e20)
+        if time.time() >= expires:
+            raise ValueError("Remote freshness window expired before sync completed")
+        snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
+                           head, versions])[:24]
+        if old.get("snapshot") != snapshot:
+            db.execute("DELETE FROM cache")
+        meta = dict(head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+                    provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
+                    model=model, expires=expires, ready=True, synced=started)
+        for k,v in meta.items():
+            put(db,k,v)
+        db.commit()
+        return dict(snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
+                    indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
+                    edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
+                    records={k:v for k,v in versions.items() if k.startswith("src/")})

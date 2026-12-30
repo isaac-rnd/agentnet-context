@@ -1,2 +1,121 @@
-# agentnet-context
-Local context for coding agents. Connect business rules to code and tests with hybrid graph retrieval, local embeddings and a read-only MCP server.
+# AgentNet Context
+
+[![Validation](https://github.com/isaac-rnd/agentnet-context/actions/workflows/test.yml/badge.svg)](https://github.com/isaac-rnd/agentnet-context/actions/workflows/test.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+
+**Help your coding agent change the right behavior for the right customers.**
+
+A ticket says “handle parcel delay.” The policy says express orders get a notification at 45 minutes. The repository has a function called `delivery_overdue`, an environment setting, and a test that only checks minute 61. AgentNet Context puts those facts in one brief and tells the agent which links still need review.
+
+AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
+
+**v0.2.0 developer preview** · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+
+## Try both demos
+
+```sh
+git clone https://github.com/isaac-rnd/agentnet-context.git
+cd agentnet-context
+python demo.py
+```
+
+If you have the ZIP, extract it and run the last command inside the project. On Windows, use `py -3.12` if needed. No API key, model download or running service is required. The demo operates on a temporary copy.
+
+1. **Returns.** Change an approved pilot from North to South without changing the ticket or code. AgentNet stops until the new policy digest is reviewed. A chat suggestion never becomes policy.
+2. **Shipping.** Find a function by business terminology, follow an aliased import to its test and identify the setting it reads. Similarity leaves the result marked `unmapped` until a supporting path exists.
+
+| Evidence in the shipping example | What it establishes |
+|---|---|
+| SHP-8 and approved SLA-2 | Express only. Include minute 45. Preserve standard behavior. |
+| parcel delay → delivery_overdue | Learned candidate from the small example vocabulary. |
+| test_dispatch_clock → delivery_overdue | A static Python call through an imported alias. |
+| delivery_overdue → OVERDUE_MINUTES | A literal configuration read. Actual runtime values still need verification. |
+
+The tool supplies evidence. The coding agent writes the change and runs the tests. Similarity is never a source of policy approval.
+
+## Explore the index
+
+```sh
+python -m agentnet -c examples/semantic.json sync
+python -m agentnet -c examples/semantic.json brief SHP-8 --as-of 2026-12-30
+python -m agentnet -c examples/agentnet.json sync
+python -m agentnet -c examples/agentnet.json status
+python -m agentnet -c examples/agentnet.json search "return window"
+python -m agentnet -c examples/agentnet.json suggest RET-42
+python -m agentnet -c examples/agentnet.json brief RET-42 --scope '{"product":"shop"}' --as-of 2026-12-30 --metrics
+python -m agentnet -c examples/agentnet.json impact repo/returns.py
+```
+
+The JSON example uses Bash or PowerShell 7.3+ quoting. On older Windows PowerShell, use `python demo.py` or pass the JSON through Python. Read the scope from the task and approved context. Omitting it is a useful check that the agent asks for clarification.
+
+For source details, pass a returned evidence ID and its current snapshot. The optional next_in_source field points to the next indexed segment. Use an appropriate budget for long chunks.
+
+```sh
+python -m agentnet -c examples/agentnet.json inspect 'repo/returns.py:1#return_allowed' --snapshot REPLACE_WITH_SNAPSHOT
+```
+
+## Index your own project
+
+Keep a **private operator directory outside the repository**. Use only trusted repositories and sources you are permitted to store and share with the chosen agent. Start with a Git repository that has at least one commit.
+
+```sh
+python -m agentnet -c ../agentnet-private/project.json init /absolute/path/to/repository
+python -m agentnet -c ../agentnet-private/project.json sync
+python -m agentnet -c ../agentnet-private/project.json search "retry timeout"
+```
+
+The new project can search code and Markdown immediately. Add records and reviewed rules to the config to enable ticket briefs. See [business knowledge and connectors](docs/connectors.md). A Git project uses tracked working-tree files and selected commit subjects, including uncommitted edits to tracked files. Untracked source files are excluded. Explicitly configured records are independent of Git. Folder mode is opt-in for small trusted directories.
+
+## How to use a result
+
+| Status | Recommended action |
+|---|---|
+| inspect | Read cited symbols, confirm relevant tests, then implement and verify. |
+| unmapped | There is a governing rule but no direct graph path to a symbol. Search more widely. |
+| clarify | Resolve missing scope, expired evidence or a conflicting rule. |
+| incomplete | Increase the budget or split an oversized ticket or policy. |
+| provisional | Review the association. Suggestions cannot approve themselves. |
+| review | Inspect possible downstream effects. A symbol reference cannot prove test coverage. |
+
+The search and inspection tools serve **data**. The coding client remains responsible for generation and verification. An MCP error or a missing graph path cannot establish that an edit is safe. When truncated is true, inspect sources or increase the budget.
+
+## Install and integrate
+
+Install from the cloned source in a virtual environment. The separately packaged ZIP includes an offline wheel in dist.
+
+```sh
+python -m pip install .
+agentnet --version
+```
+
+For MCP, install the extra in an isolated environment with access to your approved Python package source. The SDK is pinned to the version used during the smoke test. Its transitive packages are not bundled.
+
+```sh
+python -m pip install ".[mcp]"
+agentnet -c /absolute/path/to/project.json serve
+```
+
+The server waits for an MCP client on stdin. Use [the client guide](docs/clients.md) for Claude Code and Copilot. Run sync first. There is no MCP operation for approving a rule, changing files, issuing arbitrary queries or fetching a caller-supplied URL.
+
+## What is implemented
+
+- Hybrid graph retrieval over SQLite FTS5 BM25, signed feature vectors, reciprocal rank fusion and bounded reference paths. Flat and lexical controls use the same approved policy resolver.
+- Per-vector symmetric int8 quantization with scale and norm. An optional in-process contrastive encoder with a 176-term demo vocabulary, batched Ollama and llama.cpp adapters, and model tokenization over loopback. The default tokenizer uses a small deterministic vocabulary with byte fallback.
+- Working-tree change detection, incremental extraction, persistent vectors, snapshot-scoped memory and disk result caches, TTL and a polling command.
+- Local and remote record adapters for GitHub, Jira, Confluence, Bitbucket, GitLab, SharePoint, Guru, Teams and Slack. Remote formats are fixture-tested only.
+- An auditable policy registry with effective dates, exact-match scope, owner, field, ticket bindings and reviewed content hashes. Only a human-controlled configuration establishes authority.
+
+See [architecture and limits](docs/architecture.md) for local models, permissions, cache semantics, benchmarks and failure modes. This is a single-user preview. Keep it out of production or shared-tenant deployments.
+
+## Validate and contribute
+
+```sh
+python -m unittest discover -v
+python tools/eval_retrieval.py
+python tools/benchmark.py --files 1000 --repeats 5
+```
+
+Tests create temporary fixtures and use Git. The vocabulary probe reuses training examples. Treat it as a regression check, not a general-purpose retrieval benchmark. The stdio integration test skips when the MCP package is absent. CI configuration is supplied for Python 3.11–3.13. New connectors should include representative success, missing-access, pagination and deletion cases. Do not contribute real customer content, tokens or private configuration.
+
+AgentNet is the project's working name. It is independent of other projects using similar names. Original code and example records are licensed under [Apache-2.0](LICENSE).

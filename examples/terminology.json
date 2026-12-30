@@ -1,0 +1,22 @@
+[
+  ["money back after purchase", "reverse original charge", "refund transaction", "reimburse customer payment"],
+  ["return merchandise", "item reverse logistics", "send goods back", "return allowed window"],
+  ["late shipment", "parcel delay", "delivery overdue", "dispatch missed deadline"],
+  ["attempt operation again", "retry policy", "exponential backoff", "repeat failed request"],
+  ["service deadline exceeded", "timeout seconds", "maximum wait duration", "response time limit"],
+  ["access denied", "forbidden permission", "authorization check", "role privileges"],
+  ["login session", "sign in identity", "authenticate account", "user authentication"],
+  ["duplicate notification", "message deduplication", "idempotency key", "prevent repeated events"],
+  ["feature flag", "pilot enabled", "rollout toggle", "experiment switch"],
+  ["turn off changes", "rollback deployment", "restore previous version", "revert release"],
+  ["member pricing", "subscriber discount", "loyalty benefit", "reduced price"],
+  ["inventory levels", "stock quantity", "warehouse availability", "available units"],
+  ["sales tax", "vat rate", "indirect levy", "gst calculation"],
+  ["stale results", "invalidate cache", "expired entries", "refresh stored data"],
+  ["storage period", "retention days", "purge old records", "delete aged history"],
+  ["cancel subscription", "stop recurring billing", "terminate plan", "end membership"],
+  ["throughput quota", "rate limiting", "throttle requests", "traffic cap"],
+  ["fraud risk", "suspicious transactions", "anomaly detection", "unusual activity"],
+  ["location boundaries", "geographic area", "region scope", "market eligibility"],
+  ["precision threshold", "confidence score", "minimum likelihood", "prediction certainty"]
+]

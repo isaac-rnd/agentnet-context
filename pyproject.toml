@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentnet-context"
+version = "0.2.0"
+description = "Local business rules and code evidence for coding agents"
+requires-python = ">=3.11"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+train = ["numpy>=1.26,<3"]
+mcp = ["mcp==1.29.0"]
+
+[project.scripts]
+agentnet = "agentnet.cli:main"
+
+[tool.setuptools]
+packages = ["agentnet"]
+
+[tool.setuptools.package-data]
+agentnet = ["compact.json"]

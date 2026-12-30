@@ -1,0 +1,42 @@
+{
+  "root": "shop",
+  "allow_folder": true,
+  "sources": [
+    {
+      "id": "RET-42",
+      "kind": "ticket",
+      "path": "records/request.md"
+    },
+    {
+      "id": "POL-9",
+      "kind": "policy",
+      "path": "records/policy.md"
+    },
+    {
+      "id": "PR-17",
+      "kind": "change",
+      "path": "records/change.md"
+    },
+    {
+      "id": "CHAT-71",
+      "kind": "discussion",
+      "path": "records/thread.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "POL-9",
+      "tickets": [
+        "RET-42"
+      ],
+      "field": "return_window",
+      "owner": "Returns operations",
+      "scope": {
+        "product": "shop"
+      },
+      "sha256": "48b7c2687ba483e5dcd81039d47a04e2d9c02e60731d5297aa0553a64e3cbacf",
+      "until": "2035-01-01",
+      "from": "2026-01-01"
+    }
+  ]
+}

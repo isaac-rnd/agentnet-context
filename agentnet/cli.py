@@ -1,0 +1,99 @@
+import argparse
+import json
+from pathlib import Path
+import sys
+import time
+from contextlib import closing
+from . import __version__
+from .features import canonical, count
+from .engine import Engine
+from .store import config, connect, sync, require_fresh
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(prog="agentnet")
+    parser.add_argument("--version",action="version",version=__version__)
+    parser.add_argument("-c","--config",default="agentnet.json")
+    commands=parser.add_subparsers(dest="op",required=True)
+    train=commands.add_parser("train",help="Train a compact encoder on groups of related phrases")
+    train.add_argument("phrases",type=Path)
+    train.add_argument("output",type=Path)
+    commands.add_parser("init").add_argument("root")
+    for name in ("sync","status","serve"):
+        commands.add_parser(name)
+    commands.add_parser("watch").add_argument("--interval",type=int,default=300)
+    commands.add_parser("count").add_argument("text")
+    for name in ("brief","search","impact","inspect","suggest"):
+        sub=commands.add_parser(name)
+        sub.add_argument("query")
+        sub.add_argument("--budget",type=int,default=3000 if name=="inspect" else 1500)
+        sub.add_argument("--snapshot",required=name=="inspect")
+        sub.add_argument("--metrics",action="store_true")
+        if name=="brief":
+            sub.add_argument("--scope",type=json.loads,default={})
+            sub.add_argument("--as-of")
+        if name in ("brief","search"):
+            sub.add_argument("--mode",choices=["graph","flat","lexical"],default="graph")
+    a=parser.parse_args(argv)
+    path=Path(a.config)
+    try:
+        if a.op=="train":
+            from .compact import train
+            groups=json.loads(a.phrases.read_text(encoding="utf-8"))
+            model=train(groups)
+            with a.output.open("x", encoding="utf-8", newline="\n") as f:
+                f.write(canonical(model)+"\n")
+            print(canonical(dict(output=str(a.output),terms=len(model["weights"]),
+                                 training_digest=model["training_digest"])))
+        elif a.op=="init":
+            root=Path(a.root).resolve()
+            if path.resolve().is_relative_to(root) or not (root/".git").exists():
+                raise ValueError("Use a Git root and a separate private config directory")
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with path.open("x",encoding="utf-8") as f:
+                json.dump({"root":str(root),"sources":[],"rules":[]},f,indent=2)
+            print("Created",path)
+        elif a.op=="watch":
+            if a.interval < 30:
+                raise ValueError("Choose an interval of at least 30 seconds")
+            while True:
+                try:
+                    print(canonical(sync(path)),flush=True)
+                except Exception as e:
+                    print("Refresh failed:",type(e).__name__,file=sys.stderr)
+                time.sleep(a.interval)
+        elif a.op=="sync":
+            print(canonical(sync(path)))
+        elif a.op=="serve":
+            from .server import serve
+            serve(path)
+        elif a.op=="status":
+            with closing(connect(path)) as db:
+                st=require_fresh(db,config(path))
+                result={k:st[k] for k in ("head","snapshot","synced","provider","encoder_digest")}
+                result.update(nodes=db.execute("SELECT count(*) FROM node").fetchone()[0],
+                              edges=db.execute("SELECT count(*) FROM edge").fetchone()[0],
+                              vector_bytes=db.execute("SELECT sum(length(vec)) FROM node").fetchone()[0] or 0,
+                              cached=db.execute("SELECT count(*) FROM cache WHERE expires>?",(time.time(),)).fetchone()[0])
+                print(canonical(result))
+        elif a.op=="count":
+            print(count(a.text,config(path)))
+        else:
+            engine=Engine(path)
+            start=time.perf_counter()
+            raw=engine.query(a.op,a.query,**{k:v for k,v in vars(a).items()
+                              if k in ("budget","scope","as_of","snapshot","mode")})
+            print(raw)
+            if a.metrics:
+                ms=round((time.perf_counter()-start)*1000,2)
+                print(canonical(dict(cache=engine.last_cache,elapsed_ms=ms,
+                                     tokens=count(raw,config(path)))),file=sys.stderr)
+    except KeyboardInterrupt:
+        return 130
+    except (ValueError,FileExistsError,ModuleNotFoundError) as e:
+        print("AgentNet:",e,file=sys.stderr)
+        return 2
+    except Exception as e:
+        print("AgentNet:",type(e).__name__,"Check config, source permissions and credentials.",file=sys.stderr)
+        return 2
+    return 0

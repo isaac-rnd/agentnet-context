@@ -1,0 +1,148 @@
+"""Read-only, operator-selected records. No URLs or credentials from repository text."""
+import http.client
+import json
+import os
+import re
+import time
+from html.parser import HTMLParser
+from urllib.parse import quote, urlencode
+
+from .features import digest
+
+# Provider, required path parameters, and optional fixed query. Wildcard crawling
+# is deliberately excluded. One config entry identifies one record or thread.
+ROUTES = {
+    "github": ("api.github.com", "/repos/{owner}/{repo}/issues/{number}", {}),
+    "github_pr": ("api.github.com", "/repos/{owner}/{repo}/pulls/{number}", {}),
+    "jira": ("", "/rest/api/3/issue/{issue}", {"fields": "summary,description,updated,status"}),
+    "confluence": ("", "/wiki/api/v2/pages/{page}", {"body-format": "storage"}),
+    "bitbucket": ("api.bitbucket.org", "/2.0/repositories/{owner}/{repo}/pullrequests/{number}", {}),
+    "gitlab": ("gitlab.com", "/api/v4/projects/{project}/merge_requests/{number}", {}),
+    "guru": ("api.getguru.com", "/api/v1/cards/{card}", {}),
+    "sharepoint": ("graph.microsoft.com", "/v1.0/sites/{site}/lists/{list}/items/{item}",
+                   {"$expand": "fields"}),
+    "teams": ("graph.microsoft.com", "/v1.0/teams/{team}/channels/{channel}/messages/{message}", {}),
+    "slack": ("slack.com", "/api/conversations.replies", {"limit": "15"}),
+}
+
+
+class Plain(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.out = []
+
+    def handle_data(self, data):
+        self.out.append(data)
+
+
+def plain(html):
+    parser = Plain()
+    parser.feed(html or "")
+    return " ".join(parser.out)
+
+
+def adf(obj):
+    if isinstance(obj, str):
+        return obj
+    if not isinstance(obj, dict):
+        return ""
+    return " ".join([obj.get("text", "")] + [adf(child) for child in obj.get("content", [])]).strip()
+
+
+def endpoint(spec, cursor=None):
+    provider = spec["provider"]
+    host, path, params = ROUTES[provider]
+    params = dict(params)
+    if not host:
+        tenant = spec["tenant"]
+        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", tenant):
+            raise ValueError("Invalid Atlassian tenant")
+        host = tenant + ".atlassian.net"
+    for key in re.findall(r"{(\w+)}", path):
+        value = str(spec[key])
+        if not value or value in (".", "..") or "/" in value or "\\" in value:
+            raise ValueError("Invalid record identifier")
+        path = path.replace("{"+key+"}", quote(value, safe=""))
+    if provider == "slack":
+        params.update(channel=spec["channel"], ts=spec["ts"])
+        if cursor:
+            params["cursor"] = cursor
+    return host, path + ("?" + urlencode(params) if params else "")
+
+
+def request(host, path, headers):
+    for attempt in range(3):
+        conn = http.client.HTTPSConnection(host, timeout=15)
+        try:
+            conn.request("GET", path, headers=headers)
+            res = conn.getresponse()
+            if res.status in (429, 502, 503, 504) and attempt < 2:
+                delay = res.getheader("Retry-After") or str(2**attempt)
+                if delay.isdigit() and int(delay) <= 10:
+                    time.sleep(int(delay))
+                    continue
+            if res.status != 200:
+                raise ValueError(f"Remote HTTP {res.status}")
+            body = res.read(4_000_001)
+            if len(body) > 4_000_000:
+                raise ValueError("Oversize remote response")
+            return json.loads(body)
+        finally:
+            conn.close()
+
+
+def normalize(spec, item):
+    p = spec["provider"]
+    title = item.get("title", "")
+    if p in ("github", "github_pr"):
+        text = item["body"] or ""
+    elif p in ("gitlab", "bitbucket"):
+        text = item["description"] or ""
+    elif p == "jira":
+        fields = item["fields"]
+        title = item["key"] + " " + fields["summary"]
+        text = adf(fields["description"])
+    elif p == "confluence":
+        text = plain(item["body"]["storage"]["value"])
+    elif p == "teams":
+        if item.get("deletedDateTime"):
+            raise ValueError("Deleted message")
+        text = plain(item["body"]["content"])
+    elif p == "sharepoint":
+        text = " ".join(plain(str(item["fields"][k])) for k in spec["fields"])
+    elif p == "guru":
+        text = plain(item["content"])
+    else:
+        raise ValueError("Unsupported record")
+    return (title + "\n" + text).strip()
+
+
+def fetch(spec, getter=None):
+    getter = getter or request
+    p = spec["provider"]
+    headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.2"}
+    if spec.get("auth_env"):
+        headers["Authorization"] = os.environ[spec["auth_env"]]
+    elif p not in ("github", "github_pr", "gitlab", "bitbucket"):
+        raise ValueError("Missing auth_env for private source")
+    chunks, cursor = [], None
+    for _ in range(20):
+        host, path = endpoint(spec, cursor)
+        item = getter(host, path, headers)
+        if p != "slack":
+            chunks.append(normalize(spec, item))
+            break
+        if not item.get("ok"):
+            raise ValueError("Slack API error")
+        chunks.extend(m["text"] for m in item["messages"])
+        cursor = item.get("response_metadata", {}).get("next_cursor")
+        if not cursor:
+            if item.get("has_more"):
+                raise ValueError("Incomplete thread")
+            break
+    else:
+        raise ValueError("Slack thread exceeds page limit")
+    text = "\n".join(chunks).strip()
+    if not text or len(text) > 120_000:
+        raise ValueError("Missing or oversize source content")
+    return text, digest(text.encode())

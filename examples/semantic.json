@@ -1,0 +1,30 @@
+{
+  "provider": "compact",
+  "root": "logistics",
+  "allow_folder": true,
+  "sources": [
+    {
+      "kind": "ticket",
+      "id": "SHP-8",
+      "path": "records/logistics.md"
+    },
+    {
+      "kind": "policy",
+      "id": "SLA-2",
+      "path": "records/logistics-rule.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "SLA-2",
+      "tickets": [
+        "SHP-8"
+      ],
+      "field": "notification_threshold",
+      "owner": "Shipping operations",
+      "until": "2035-01-01",
+      "sha256": "cd5fdab25093f1d1d9d63de4cd3db455c516ef7682fc8e82cb44138f8034ee6c",
+      "from": "2026-01-01"
+    }
+  ]
+}

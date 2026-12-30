@@ -1,0 +1,57 @@
+# Business knowledge and selected records
+
+## Start with local files
+
+See [the complete example](../examples/agentnet.json). Keep the trusted manifest outside the indexed repository. Paths are relative to the manifest. Each source has an operator-assigned unique id and one kind from ticket, policy, change, discussion or doc. Use letters, digits, underscores and hyphens. Use the same IDs that appear in real documents and commit subjects.
+
+1. Add the ticket and policy records with an empty rules list. Run sync. Note the SHA-256 of each normalized record in the records output.
+2. Run suggest with the ticket ID. Review the policy, effective dates, scope, owner and code references. Verify the current source with its owner independently. A policy label alone confers no authority.
+3. Add one rule per approved field with the reviewed sha256, owner, tickets, source, field, from and until. Run sync again. Keep the local registry under human change control. A digest pins content but does not authenticate an approver.
+4. Run brief. Supply exact scope values as JSON strings. A rule without scope is global to its linked tickets. A missing scope value or overlapping rules for the same field triggers clarification. Distinct fields are included together. Contradictions within prose or across unrelated fields need human review.
+5. An edited policy will stop resolving until its new digest is reviewed. Effective intervals include the first date and exclude the last. CLI --as-of selects a policy date against the current index. It does not reconstruct a historical repository. MCP uses the server's local calendar date.
+
+## Remote adapters
+
+The following are sample entries in the sources array. Replace all placeholders with your own authorized resources. Start with one. A local config can combine both local and remote entries. An unreachable selected record invalidates the refresh for the entire workspace.
+
+```json
+[
+  {"id":"RET-42","kind":"ticket","provider":"jira","tenant":"example","issue":"RET-42","auth_env":"ATLAS_AUTH"},
+  {"id":"POL-9","kind":"policy","provider":"confluence","tenant":"example","page":"12345","auth_env":"ATLAS_AUTH"},
+  {"id":"GH-9","kind":"ticket","provider":"github","owner":"example","repo":"shop","number":9,"auth_env":"GH_AUTH"},
+  {"id":"PR-17","kind":"change","provider":"github_pr","owner":"example","repo":"shop","number":17,"auth_env":"GH_AUTH"},
+  {"id":"BB-8","kind":"change","provider":"bitbucket","owner":"example","repo":"shop","number":8,"auth_env":"BB_AUTH"},
+  {"id":"MR-2","kind":"change","provider":"gitlab","project":1234,"number":2,"auth_env":"GL_AUTH"},
+  {"id":"SP-1","kind":"doc","provider":"sharepoint","site":"site-id","list":"list-id","item":"1","fields":["Title","Description"],"auth_env":"MS_AUTH"},
+  {"id":"GC-5","kind":"doc","provider":"guru","card":"card-id","auth_env":"GURU_AUTH"},
+  {"id":"TM-3","kind":"discussion","provider":"teams","team":"team-id","channel":"channel-id","message":"message-id","auth_env":"MS_AUTH"},
+  {"id":"SL-7","kind":"discussion","provider":"slack","channel":"C1234","ts":"1234567890.000001","auth_env":"SLACK_AUTH"}
+]
+```
+
+auth_env is the **name** of an environment variable holding the entire Authorization header value, including its scheme, such as Bearer or Basic. Use the correct scheme for the provider and the minimum read access. Inject credentials into the sync process only. Never put secrets into the JSON, commands, examples or repository. Public GitHub, GitLab and Bitbucket resources may omit auth_env. Token acquisition and renewal are external.
+
+| Adapter | Selected content and upstream reference |
+|---|---|
+| GitHub | [Issue](https://docs.github.com/en/rest/issues/issues) or [PR](https://docs.github.com/en/rest/pulls/pulls) title and body. Git checkout provides code. |
+| Jira Cloud | [One issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), key, summary and text within ADF description. |
+| Confluence Cloud | [One page](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/), title and storage HTML flattened to text. |
+| Bitbucket Cloud | [PR title and description](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pullrequests/). |
+| GitLab.com | [Merge request](https://docs.gitlab.com/api/merge_requests/) using numeric project ID and project-local IID. |
+| SharePoint | [List item](https://learn.microsoft.com/en-us/graph/api/listitem-get) via Microsoft Graph, selected fields only. No binary document extraction. |
+| Guru | [Single card](https://developer.getguru.com/docs/getting-started) title and content. |
+| Teams | [Channel message](https://learn.microsoft.com/en-us/graph/api/chatmessage-get) via Microsoft Graph. |
+| Slack | [Selected thread](https://docs.slack.dev/reference/methods/conversations.replies/) including replies. Up to 20 pages of 15 messages. |
+
+The connector contracts were tested with synthetic JSON. No sandbox credentials or live end-to-end verification are included. Some providers require particular account types and grants. Check the actual returned text before approving any rule. HTML normalization may lose structure and tables. Chat providers cannot be designated as policy.
+
+## Refresh
+
+```sh
+agentnet -c /private/project.json sync
+agentnet -c /private/project.json watch --interval 300
+```
+
+Watch performs full selected-record reads with incremental reindexing. Stop with Ctrl+C. Use an interval of at least 30 seconds and a fresh_seconds window larger than the polling interval plus worst-case refresh time. The default window for remote records is 900 seconds. Respect provider limits. The client retries short 429, 502, 503 and 504 responses twice. Longer waits and incomplete threads fail closed. Stop polling and correct repeated failures. No redirects, webhook listener, OAuth flow, tenant-wide crawl, native permission mirror or write API is implemented.
+
+To remove a record, remove the corresponding config entry and rule bindings, then sync. If a previously selected record returns forbidden or missing, reads stop until a valid sync succeeds. The operator must handle local retention and any data already sent to clients.
