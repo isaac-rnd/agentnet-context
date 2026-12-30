@@ -24,6 +24,7 @@ GUIDES = {
     "connectors": "Sources & rules",
     "embeddings": "Local models",
     "architecture": "Design & validation",
+    "comparison": "Evaluation results",
     "evaluation": "Measure a task",
     "replay": "Open-source trials",
     "contributing": "Contributing",

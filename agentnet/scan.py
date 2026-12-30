@@ -132,9 +132,12 @@ def parse(path, text):
                     if depth <= 0:
                         break
                 found.append((n, end, m[1]))
+    parts = Path(path.lower()).parts
+    testing = (bool({"tests", "test", "__tests__"}.intersection(parts[:-1]))
+               or bool(re.search(r"(^test[_.-]|[_.-](test|spec)[_.-]|test(s)?\.java$)", parts[-1])))
     taken = set()
     for start, end, name in sorted(set(found)):
-        kind = "test" if "test" in path.lower() or name.lower().startswith("test") else "symbol"
+        kind = "test" if testing or name.startswith("test_") or bool(re.match(r"test[A-Z]",name)) else "symbol"
         yield kind, name, start, "\n".join(lines[start-1:end])
         taken.update(range(start, end+1))
     residual = [(n, s) for n, s in enumerate(lines, 1) if n not in taken and s.strip()]

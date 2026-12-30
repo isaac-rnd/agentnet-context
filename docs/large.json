@@ -1,0 +1,149 @@
+{
+  "flask-3.1.1": {
+    "sha256": "284c7b8f2f58cb737f0cf1c30fd7eaf0ccfcde196099d24ecede3fc2005aa59e",
+    "files": 25,
+    "nodes": 458,
+    "edges": 72,
+    "hits": {
+      "lexical": 1,
+      "graph": 1,
+      "explore": 1
+    },
+    "tasks": [
+      {
+        "query": "Route an incoming request to the matching view function",
+        "target": "flask/app.py:879#dispatch_request",
+        "rank_at_10": {
+          "lexical": null,
+          "graph": null,
+          "explore": null
+        }
+      },
+      {
+        "query": "Read the signed cookie and restore the session",
+        "target": "flask/sessions.py:337#open_session",
+        "rank_at_10": {
+          "lexical": null,
+          "graph": null,
+          "explore": null
+        }
+      },
+      {
+        "query": "Default cache lifetime for serving static files in the application",
+        "target": "flask/app.py:281#get_send_file_max_age",
+        "rank_at_10": {
+          "lexical": null,
+          "graph": null,
+          "explore": null
+        }
+      },
+      {
+        "query": "Find a registered handler for an HTTP exception",
+        "target": "flask/app.py:744#handle_http_exception",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 2,
+          "explore": 2
+        }
+      }
+    ]
+  },
+  "jinja2-3.1.6": {
+    "sha256": "0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d",
+    "files": 22,
+    "nodes": 724,
+    "edges": 63,
+    "hits": {
+      "lexical": 4,
+      "graph": 4,
+      "explore": 4
+    },
+    "tasks": [
+      {
+        "query": "Enable HTML autoescaping based on filename extension",
+        "target": "jinja2/utils.py:581#select_autoescape",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      },
+      {
+        "query": "Look up a variable in context and return a sentinel when missing",
+        "target": "jinja2/runtime.py:229#resolve_or_missing",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      },
+      {
+        "query": "Compile a template directly from a source string",
+        "target": "jinja2/environment.py:1092#from_string",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 3
+        }
+      },
+      {
+        "query": "How are template paths relative to the parent resolved",
+        "target": "jinja2/environment.py:944#join_path",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 2
+        }
+      }
+    ]
+  },
+  "pytest-8.4.2": {
+    "sha256": "86c0d0b93306b961d58d62a4db4879f27fe25513d4b969df351abdddb3c30e01",
+    "files": 71,
+    "nodes": 2200,
+    "edges": 229,
+    "hits": {
+      "lexical": 4,
+      "graph": 4,
+      "explore": 4
+    },
+    "tasks": [
+      {
+        "query": "Parse a warning filter into action message category module and line",
+        "target": "_pytest/config/__init__.py:1919#parse_warning_filter",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      },
+      {
+        "query": "Bind the fixture function to the request instance",
+        "target": "_pytest/fixtures.py:1142#resolve_fixture_function",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      },
+      {
+        "query": "Import a module from a file using importlib mode",
+        "target": "_pytest/pathlib.py:489#import_path",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      },
+      {
+        "query": "Hide internal frames in a traceback",
+        "target": "_pytest/_code/code.py:1529#filter_traceback",
+        "rank_at_10": {
+          "lexical": 1,
+          "graph": 1,
+          "explore": 1
+        }
+      }
+    ]
+  }
+}

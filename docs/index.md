@@ -7,6 +7,7 @@ AgentNet Context helps Claude Code and GitHub Copilot find the business rule, im
 [Follow a policy change](decisions.md) and review cited links from a local model.
 
 [See the results of three open-source coding tasks](replay.md) and replay the checks.
+[Compare search modes and 500 archived agent tasks](comparison.md).
 
 ## Run the offline demo
 

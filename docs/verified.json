@@ -1,0 +1,145 @@
+{
+  "upstream": "https://github.com/SWE-bench/experiments/tree/958de2dd2178acf9abb85b9ec70146de16119ac8",
+  "submissions": {
+    "OpenHands": "20251127_openhands_claude-opus-4-5",
+    "mini-SWE-agent": "20251124_mini-v1.16.0_claude-opus-4-5-20251101",
+    "live-SWE-agent": "20251215_livesweagent_claude-opus-4-5"
+  },
+  "total": {
+    "tasks": 500,
+    "resolved": {
+      "OpenHands": 388,
+      "mini-SWE-agent": 372,
+      "live-SWE-agent": 396
+    }
+  },
+  "missing": {
+    "OpenHands": 0,
+    "mini-SWE-agent": 0,
+    "live-SWE-agent": 0
+  },
+  "pairs": [
+    {
+      "a": "OpenHands",
+      "b": "mini-SWE-agent",
+      "both": 354,
+      "only_a": 34,
+      "only_b": 18,
+      "neither": 94
+    },
+    {
+      "a": "OpenHands",
+      "b": "live-SWE-agent",
+      "both": 378,
+      "only_a": 10,
+      "only_b": 18,
+      "neither": 94
+    },
+    {
+      "a": "mini-SWE-agent",
+      "b": "live-SWE-agent",
+      "both": 361,
+      "only_a": 11,
+      "only_b": 35,
+      "neither": 93
+    }
+  ],
+  "repositories": {
+    "astropy/astropy": {
+      "tasks": 22,
+      "resolved": {
+        "OpenHands": 12,
+        "mini-SWE-agent": 11,
+        "live-SWE-agent": 11
+      }
+    },
+    "django/django": {
+      "tasks": 231,
+      "resolved": {
+        "OpenHands": 185,
+        "mini-SWE-agent": 182,
+        "live-SWE-agent": 190
+      }
+    },
+    "matplotlib/matplotlib": {
+      "tasks": 34,
+      "resolved": {
+        "OpenHands": 26,
+        "mini-SWE-agent": 25,
+        "live-SWE-agent": 25
+      }
+    },
+    "mwaskom/seaborn": {
+      "tasks": 2,
+      "resolved": {
+        "OpenHands": 1,
+        "mini-SWE-agent": 1,
+        "live-SWE-agent": 1
+      }
+    },
+    "pallets/flask": {
+      "tasks": 1,
+      "resolved": {
+        "OpenHands": 1,
+        "mini-SWE-agent": 1,
+        "live-SWE-agent": 1
+      }
+    },
+    "psf/requests": {
+      "tasks": 8,
+      "resolved": {
+        "OpenHands": 6,
+        "mini-SWE-agent": 4,
+        "live-SWE-agent": 7
+      }
+    },
+    "pydata/xarray": {
+      "tasks": 22,
+      "resolved": {
+        "OpenHands": 18,
+        "mini-SWE-agent": 18,
+        "live-SWE-agent": 19
+      }
+    },
+    "pylint-dev/pylint": {
+      "tasks": 10,
+      "resolved": {
+        "OpenHands": 5,
+        "mini-SWE-agent": 1,
+        "live-SWE-agent": 6
+      }
+    },
+    "pytest-dev/pytest": {
+      "tasks": 19,
+      "resolved": {
+        "OpenHands": 17,
+        "mini-SWE-agent": 15,
+        "live-SWE-agent": 17
+      }
+    },
+    "scikit-learn/scikit-learn": {
+      "tasks": 32,
+      "resolved": {
+        "OpenHands": 30,
+        "mini-SWE-agent": 28,
+        "live-SWE-agent": 30
+      }
+    },
+    "sphinx-doc/sphinx": {
+      "tasks": 44,
+      "resolved": {
+        "OpenHands": 30,
+        "mini-SWE-agent": 32,
+        "live-SWE-agent": 32
+      }
+    },
+    "sympy/sympy": {
+      "tasks": 75,
+      "resolved": {
+        "OpenHands": 57,
+        "mini-SWE-agent": 54,
+        "live-SWE-agent": 57
+      }
+    }
+  }
+}
