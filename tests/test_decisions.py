@@ -58,3 +58,42 @@ class Decisions(Fixture):
             data = json.loads(self.engine.query("extract","RET-42"))
             self.assertEqual(data["status"], "provisional")
             self.assertEqual(data["evidence"][0]["target"]["quote"], "return_allowed")
+
+    def test_loopback_transport(self):
+        from http.server import HTTPServer, BaseHTTPRequestHandler
+        from threading import Thread
+        received = []
+
+        class Model(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                received.append((self.path, body))
+                raw = json.dumps({"done": True, "message":{"content":'{"links":[]}'}}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        with HTTPServer(("127.0.0.1", 0), Model) as server:
+            self.cfg["local_llm"] = {"model":"fixture","port":server.server_port}
+            self.refresh()
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                response = self.engine.query("extract", "RET-42")
+                self.assertFalse(json.loads(response)["evidence"])
+                self.assertEqual(self.engine.query("extract","RET-42"), response)
+                self.assertEqual(len(received), 1)
+                path, body = received[0]
+                self.assertEqual(path, "/api/chat")
+                fields = body["format"]["properties"]["links"]["items"]["properties"]
+                self.assertEqual(fields["source"]["enum"], ["src/RET-42"])
+                self.assertIn("repo/returns.py:1#return_allowed", fields["target"]["enum"])
+                self.assertNotIn("repo/returns.py", body["messages"][0]["content"])
+                self.assertFalse(body["stream"])
+            finally:
+                server.shutdown()
+                thread.join()
