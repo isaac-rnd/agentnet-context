@@ -20,7 +20,7 @@ python tools/build_docs.py
 python -m http.server 8000 --bind 127.0.0.1 --directory site
 ```
 
-Open the local site at port 8000. A system installation of Pandoc also works. The builder validates local Markdown targets and heading links. It only publishes the listed guides and their designated assets. Keep credentials, real customer examples, local databases and logs out of the repository.
+Open the local site at port 8000. A system installation of Pandoc also works. The builder validates local Markdown targets and heading links. CI also opens every page at phone and desktop widths and exercises graph navigation in Chrome using Playwright. It only publishes the listed guides and their designated assets. Keep credentials, real customer examples, local databases and logs out of the repository.
 
 ## After merging
 

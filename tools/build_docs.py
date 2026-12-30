@@ -5,10 +5,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agentnet import __version__
+from agentnet.graph import export
+from agentnet.store import sync
 
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
@@ -48,11 +51,25 @@ def build():
     (OUTPUT / ".agentnet-docs").touch()
     for asset in ("guide.css", "guide.js"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
+    # Copy only the designated public example, never a database or a user export.
+    with tempfile.TemporaryDirectory() as folder:
+        for rel in ("network.json", "orders/dispatch.py", "alerts/worker.py",
+                    "records/event.md", "records/event-rule.md", "records/event-legacy.md"):
+            target = Path(folder) / rel
+            target.parent.mkdir(exist_ok=True)
+            shutil.copy(ROOT / "examples" / rel, target)
+        manifest = Path(folder) / "network.json"
+        sync(manifest)
+        result = export(manifest, "src/OPS-12", OUTPUT / "graph.html")
+        if result["nodes"] != 4:
+            raise ValueError("Unexpected demo graph")
     for key, body in pages.items():
         source = SOURCES[key]
 
         def link(match):
             dest = unescape(match[1])
+            if dest == "https://isaac-rnd.github.io/agentnet-context/graph.html" and (OUTPUT / "graph.html").exists():
+                return 'href="graph.html"'
             if dest.startswith("https://"):
                 return match[0]
             rel, _, fragment = dest.partition("#")

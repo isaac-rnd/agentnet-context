@@ -30,7 +30,7 @@ Look for the 45-minute express threshold and the candidate symbol `delivery_over
 
 ## Follow an event across services
 
-[Trace an alert from a policy to a publisher and its subscriber](requirements.md). Then activate a conflicting rule and see why the agent should stop.
+[Open the interactive graph](https://isaac-rnd.github.io/agentnet-context/graph.html) or [trace an alert from a policy to a publisher and its subscriber](requirements.md). Then activate a conflicting rule and see why the agent should stop.
 
 ## Connect a repository
 

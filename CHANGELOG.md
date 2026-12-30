@@ -5,6 +5,7 @@
 - Discover quoted requirements from configured records via CLI and MCP. Check active policies for possible conflicting durations and obligations.
 - Index multiple Git checkouts and trace possible Python event dependencies. Try the [two-service example](docs/requirements.md).
 - Revalidate eligible remote records with ETags and optionally enforce expiring local grants.
+- Export an offline interactive graph from one evidence ID. Browse the synthetic example on GitHub Pages.
 - Publish the guides from Git on each push to main.
 
 ### Migrating from 0.2

@@ -23,4 +23,4 @@ agentnet = "agentnet.cli:main"
 packages = ["agentnet"]
 
 [tool.setuptools.package-data]
-agentnet = ["compact.json"]
+agentnet = ["compact.json", "viewer.html"]

@@ -34,3 +34,18 @@ Python import resolution stays inside a checkout. A cross-service edge requires 
 ```sh
 python -m agentnet -c examples/network.json impact repo/dispatch.py
 ```
+
+## Explore an interactive graph
+
+[Open the sample evidence graph](https://isaac-rnd.github.io/agentnet-context/graph.html). Select `signal_delay`, then `register_alerts`. The relationship list shows the direction and topic. Search for SLA-3 to return to the business requirement.
+
+To export the same view locally, choose a new HTML file in a private location outside the indexed checkouts.
+
+```sh
+python -m agentnet -c examples/network.json sync
+python -m agentnet -c examples/network.json graph src/OPS-12 ../evidence.html
+```
+
+Open the file in a browser. It runs offline. The view includes up to 60 nodes within four hops, the first 600 characters of each node and configured bindings between included records. A binding may be expired or out of scope. Always run a fresh brief before making a decision.
+
+Treat the HTML as a copy of the underlying data. It can contain confidential source code, IDs and record text. An export cannot expire or be revoked when permissions change. Keep it out of Git and delete it when finished. The public demo is built from synthetic sources in a temporary directory.

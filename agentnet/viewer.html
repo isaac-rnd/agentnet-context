@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Evidence graph · AgentNet Context</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:#122d40;font:15px/1.5 system-ui,sans-serif}
+header{padding:16px 5%;background:#10293b;color:white;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header strong{font-size:20px;letter-spacing:-.6px}header span{color:#92ead3}header small{margin-left:auto;font:13px monospace}
+main{max-width:1440px;margin:28px auto;padding:0 5%}.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
+h1{letter-spacing:-1px;font-size:30px;margin:0 auto 0 0}input,button,select{font:inherit;border:1px solid #bed2d7;border-radius:8px;background:white;padding:9px 14px;color:inherit;max-width:100%}
+button,select{cursor:pointer}button:hover,button:focus-visible{background:#dcfcf5;border-color:#007861}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px}section,article{background:white;border:1px solid #d9e4e7;border-radius:14px;overflow:hidden}
+section{background-image:radial-gradient(#dde7ea 1px,transparent 1px);background-size:16px 16px}
+article{padding:26px;overflow-wrap:anywhere}h2{font-size:23px;margin:6px 0}h3,.label{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:#436379}
+h3{margin-top:26px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:#eef4f6;border-radius:9px;font:14px/1.65 ui-monospace,monospace}
+#neighbors button{display:block;text-align:left;width:100%;margin:8px 0;font-size:14px;overflow-wrap:anywhere}
+#neighbors small{display:block;color:#037963;font-family:monospace;font-size:12px}
+#plot{position:relative;margin:26px 0;min-height:320px}svg{width:100%;height:100%;position:absolute;pointer-events:none}
+.node{position:absolute;transform:translate(-50%,-50%);width:43%;height:68px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:620;box-shadow:0 3px 10px #1237470b}
+.node small{display:block;font:11px monospace;text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+.node.focus{background:#123349;color:white;border-color:#12445d}.node.focus small{color:#6ff2d1}
+.node[data-kind=policy]:not(.focus){background:#fff5df;border-color:#d9ae54}.node[data-kind=symbol]:not(.focus){background:#e4faf4;border-color:#65bca8}
+#summary{padding:14px 18px;border-bottom:1px solid #e0ebed;background:white;font-size:14px}
+footer{margin:18px 0;color:#436379;font-size:14px}#pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:18px}
+button:disabled{opacity:.45;cursor:default}
+@media(max-width:860px){.layout{grid-template-columns:1fr}header small{display:none}main{margin-top:16px}h1{font-size:25px}.node{padding:6px;font-size:13px}article{padding:16px}}
+</style></head>
+<body><header><strong>AgentNet</strong><span>Context</span><small id="snapshot"></small></header>
+<main><div class="bar"><h1>Evidence graph</h1><input type="search" id="filter" aria-label="Find evidence" placeholder="Find a record or symbol">
+<select id="jump" aria-label="Focus a node"></select><button id="reset">Reset</button></div>
+<div class="layout"><section aria-label="Connected records"><div id="summary"></div><div id="plot"></div><div id="pager"></div></section>
+<article aria-live="polite"><span class="label" id="kind"></span><h2 id="name"></h2><code id="origin"></code>
+<h3>Source excerpt</h3><pre id="body"></pre><h3>Relationships</h3><div id="neighbors"></div></article></div>
+<footer>Explore a node to see its direct neighbors. Arrows show the stored direction. A configured rule still requires scope, date and revision checks. Run a fresh brief before editing. This static snapshot is limited to four hops and 60 nodes.</footer></main>
+<script type="application/json" id="data">@GRAPH@</script>
+<script>
+const data=JSON.parse(document.getElementById("data").textContent);
+const $=id=>document.getElementById(id);
+const nodes=new Map(data.nodes.map(n=>[n.id,n]));
+const root=data.nodes[0].id;
+$("snapshot").textContent="Snapshot  /  "+data.snapshot;
+function button(text, action){
+  const b=document.createElement("button");b.textContent=text;b.onclick=action;return b;
+}
+function populate(){
+  const s=$("filter").value.toLowerCase();
+  const hits=data.nodes.filter(n=>(n.name+" "+n.id).toLowerCase().includes(s));
+  $("jump").replaceChildren(...hits.map(n=>new Option(n.name,n.id)));
+  if(hits.length) show(hits[0].id);
+  else $("jump").append(new Option("No matching nodes",""));
+}
+function focusNode(id){
+  if(!id)return;
+  $("filter").value="";
+  $("jump").replaceChildren(...data.nodes.map(n=>new Option(n.name,n.id)));
+  show(id);
+}
+function show(id,page=0){
+  const n=nodes.get(id), plot=$("plot");
+  $("jump").value=id;
+  for(const k of ["name","kind","body"])$(k).textContent=n[k];
+  $("origin").textContent=n.id+" · "+n.rev.slice(0,12);
+  const edges=data.edges.filter(([a,r,b])=>a===id||b===id);
+  const other=([a,r,b])=>a===id?b:a;
+  const adjacent=[...new Set(edges.map(other))];
+  const visible=adjacent.slice(page*5,page*5+5);
+  $("summary").textContent=data.nodes.length+" nodes in snapshot  /  "+adjacent.length+" direct neighbors";
+  $("neighbors").replaceChildren();
+  for(const edge of edges){
+    const target=other(edge), b=button(nodes.get(target).name,()=>focusNode(target));
+    const caption=document.createElement("small");
+    caption.textContent=(edge[0]===id?"→ ":"← ")+edge[1];
+    b.prepend(caption);$("neighbors").append(b);
+  }
+  const heights=Math.max(320,visible.length*94);
+  plot.style.height=heights+"px";
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+  plot.replaceChildren(svg);
+  function card(key,x,y){
+    const record=nodes.get(key), b=button(record.name,()=>focusNode(key));
+    b.className="node"+(key===id?" focus":"");b.dataset.kind=record.kind;
+    b.style.left=x+"%";b.style.top=y+"%";b.title=record.id;
+    const t=document.createElement("small");t.textContent=record.kind;b.prepend(t);plot.append(b);
+  }
+  card(id,visible.length?26:50,50);
+  visible.forEach((key,i)=>{
+    const y=(i+.5)*100/visible.length;
+    const line=document.createElementNS(ns,"line");
+    Object.entries({x1:"26%",y1:"50%",x2:"74%",y2:y+"%",stroke:"#6699a8","stroke-width":2}).forEach(([k,v])=>line.setAttribute(k,v));
+    svg.append(line);card(key,74,y);
+  });
+  const pager=$("pager");pager.replaceChildren();
+  if(adjacent.length>5){
+    const prev=button("Previous",()=>show(id,page-1)),next=button("Next",()=>show(id,page+1));
+    prev.disabled=!page;next.disabled=(page+1)*5>=adjacent.length;
+    pager.append(prev,String(page+1)+" / "+Math.ceil(adjacent.length/5),next);
+  }
+}
+$("jump").onchange=e=>focusNode(e.target.value);
+$("reset").onclick=()=>focusNode(root);
+$("filter").oninput=populate;
+focusNode(root);
+</script></body></html>

@@ -19,6 +19,9 @@ def main(argv=None):
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
     commands.add_parser("init").add_argument("root")
+    graph=commands.add_parser("graph", help="Export a private interactive HTML neighborhood")
+    graph.add_argument("key")
+    graph.add_argument("output",type=Path)
     for name in ("sync","status","serve"):
         commands.add_parser(name)
     commands.add_parser("watch").add_argument("--interval",type=int,default=300)
@@ -53,6 +56,9 @@ def main(argv=None):
             with path.open("x",encoding="utf-8") as f:
                 json.dump({"root":str(root),"sources":[],"rules":[]},f,indent=2)
             print("Created",path)
+        elif a.op=="graph":
+            from .graph import export
+            print(canonical(export(path,a.key,a.output)))
         elif a.op=="watch":
             if a.interval < 30:
                 raise ValueError("Choose an interval of at least 30 seconds")
