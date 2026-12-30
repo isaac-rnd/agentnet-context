@@ -52,7 +52,7 @@ agentnet -c /private/project.json sync
 agentnet -c /private/project.json watch --interval 300
 ```
 
-Watch checks each selected record and incrementally reindexes changes. Stop with Ctrl+C. Use an interval of at least 30 seconds and a fresh_seconds window larger than the polling interval plus worst-case refresh time. The default window for remote records is 900 seconds. Respect provider limits. The client retries short 429, 502, 503 and 504 responses twice. Longer waits and incomplete threads fail closed. Stop polling and correct repeated failures. No redirects, webhook listener, OAuth flow, tenant-wide crawl, native permission mirror or write API is implemented.
+Watch checks each selected record and incrementally reindexes changes. Stop with Ctrl+C. Use an interval of at least 30 seconds and a fresh_seconds window larger than the polling interval plus worst-case refresh time. The default window for remote records is 900 seconds. Respect provider limits. The client retries short 429, 502, 503 and 504 responses twice. Longer waits and incomplete threads fail closed. Stop polling and correct repeated failures. No redirects, OAuth flow, tenant-wide crawl, native permission mirror or write API is implemented.
 
 To remove a record, remove the corresponding config entry and rule bindings, then sync. If a previously selected record returns forbidden or missing, reads stop until a valid sync succeeds. The operator must handle local retention and any data already sent to clients.
 
@@ -120,3 +120,26 @@ The access lifetime is 1–900 seconds from refresh start. The shortest of this 
 A failed account check or record read blocks the whole snapshot and clears the index tables and disk result cache. This also applies to transient read failures. Restore the correct grants and run a successful sync to rebuild. Other failures such as invalid configuration also block reads but may leave old data on disk. Exports, prior client responses, OS caches and backups remain outside the revocation boundary.
 
 This verifies effective read access to selected records on a schedule. It does not replicate group membership, authorize each MCP caller, revoke a Git checkout or provide an instantaneous revocation guarantee.
+
+## Background refresh
+
+The operator can run one foreground worker under a service manager. The read-only MCP server stays separate. Start with the synthetic shop and edit a source record in a temporary copy to see a refresh.
+
+```sh
+python -m pip install '.[events]'
+python -m agentnet -c examples/agentnet.json watch --events --interval 300
+```
+
+The worker runs sync at startup, coalesces bursts of local file events and periodically reconciles the full inventory. It watches checkout roots and the parent directories of the manifest, selected files, grant and custom encoder. Use dedicated directories. Restart the watcher after changing root or source paths. Every sync still checks configured remote records and reads local bytes. Extraction and vector updates apply only to changed inputs. Graph edges are recomputed on content changes. Use a shorter interval for stricter permission deadlines.
+
+### Signed GitHub notifications
+
+Use a separate, high-entropy webhook secret per workspace. Set `AGENTNET_WEBHOOK_SECRET` through the operator environment with at least 32 random bytes. Keep it out of the manifest and MCP environment. The webhook listener is off until you specify a port.
+
+```sh
+agentnet -c /private/project.json watch --events --github-port 8743 --interval 120
+```
+
+The listener binds only to `127.0.0.1`. For hosted GitHub deliveries an operator must provide an authenticated HTTPS forwarding route to `POST /hooks/github` that preserves the original body and headers. Configure JSON delivery and the [GitHub webhook signature](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). No tunnel is created automatically.
+
+The worker validates the SHA-256 signature over the raw request, accepts up to 1 MB, and schedules a refresh for issues, pull_request and push events. The last 256 accepted body signatures are deduplicated in memory. A 202 response acknowledges scheduling. A 204 means ignored or duplicate. The worker reads only the trusted manifest and never imports webhook content. A push does not pull Git changes. Update the checkout independently. Other providers use periodic refresh. Stop with Ctrl+C.

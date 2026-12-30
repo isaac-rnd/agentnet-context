@@ -25,7 +25,10 @@ def main(argv=None):
     graph.add_argument("output",type=Path)
     for name in ("sync","status","serve"):
         commands.add_parser(name)
-    commands.add_parser("watch").add_argument("--interval",type=int,default=300)
+    watch=commands.add_parser("watch")
+    watch.add_argument("--interval",type=int,default=300)
+    watch.add_argument("--events",action="store_true")
+    watch.add_argument("--github-port",type=int)
     commands.add_parser("count").add_argument("text")
     for name in ("brief","search","impact","inspect","suggest","discover","map","timeline","extract"):
         sub=commands.add_parser(name)
@@ -61,14 +64,8 @@ def main(argv=None):
             from .graph import export
             print(canonical(export(path,a.key,a.output,semantic=a.semantic)))
         elif a.op=="watch":
-            if a.interval < 30:
-                raise ValueError("Choose an interval of at least 30 seconds")
-            while True:
-                try:
-                    print(canonical(sync(path)),flush=True)
-                except Exception as e:
-                    print("Refresh failed:",type(e).__name__,file=sys.stderr)
-                time.sleep(a.interval)
+            from .background import run
+            run(path,a.interval,a.events,a.github_port)
         elif a.op=="sync":
             print(canonical(sync(path)))
         elif a.op=="serve":

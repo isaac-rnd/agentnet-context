@@ -4,6 +4,7 @@
 
 - Add optional Tree-sitter analysis for Java, JavaScript, TypeScript, TSX and Go with reusable syntax summaries.
 - Keep bounded local decision history and inspect cited relationship proposals from an optional local Ollama model. See [the guide](docs/decisions.md).
+- Refresh on [filesystem events and signed GitHub notifications](docs/connectors.md#background-refresh) with periodic reconciliation.
 
 ### Migrating from 0.4
 
