@@ -60,6 +60,13 @@ class Repository(unittest.TestCase):
         self.assertNotIn("repo/mail/worker.py",request(self.path,"refund_order")["affected_files"])
         self.assertEqual(next(g for g in request(self.path)["contracts"] if g["kind"]=="event")["state"],"unpaired")
 
+    def test_resync_minimal_local_manifest(self):
+        self.path.write_text(json.dumps({"root":"shop"}))
+        sync(self.path)
+        plan=request(self.path,"refund_order",share=True)
+        self.assertEqual(sync(self.path)["changed"],0)
+        self.assertEqual(request(self.path,handle=plan["handoff"])["context"],plan["context"])
+
     def test_revoke_and_expire(self):
         secret=request(self.path,"refund_order",share=True)
         key=secret["handoff"]

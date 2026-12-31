@@ -307,7 +307,7 @@ def sync(path, getter=None):
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
-        if old.get("snapshot") != snapshot or "access_file" in cfg or any("provider" in s for s in cfg["sources"]):
+        if old.get("snapshot") != snapshot or "access_file" in cfg or any("provider" in s for s in cfg.get("sources",[])):
             db.execute("DELETE FROM handoff")
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
