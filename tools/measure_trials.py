@@ -91,6 +91,8 @@ def measure(directory):
     result=summarize(ledger)
     result["revision"]=assignment["revision"]
     result["evidence"]="Operator-supplied telemetry and billing, separate blind grades. Authenticity and completeness unverified."
+    if result["client"]=="codex":
+        result["model_source"]="Operator declaration. Verify model selection independently."
     result["receipts"]=sum(len(r["charges"] or []) for r in ledger["runs"])
     for arm in ARMS:
         rollup=result[arm]

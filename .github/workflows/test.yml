@@ -16,6 +16,13 @@ jobs:
       - run: python -m pip install '.[mcp,train,syntax,events]'
       - run: python -m unittest discover -v
       - run: python demo.py
+      - run: python tools/demo_verification.py
+      - uses: actions/setup-node@v4
+        if: matrix.python == '3.12'
+        with:
+          node-version: '24'
+      - run: python tools/check_predicates.py
+        if: matrix.python == '3.12'
       - run: python tools/demo_behavior.py
       - run: python tools/demo_history.py
       - run: python tools/eval_retrieval.py

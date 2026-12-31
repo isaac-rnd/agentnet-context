@@ -49,7 +49,7 @@ if __name__=="__main__":
     plan=actions.add_parser("prepare")
     plan.add_argument("archives",type=Path)
     plan.add_argument("output",type=Path)
-    plan.add_argument("--client",required=True,choices=["claude-code","copilot"])
+    plan.add_argument("--client",required=True,choices=["claude-code","codex","copilot"])
     plan.add_argument("--model",required=True)
     plan.add_argument("--pairs",type=int,default=1,choices=range(1,21))
     verify=actions.add_parser("check")

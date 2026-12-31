@@ -2,6 +2,8 @@
 
 A short agent run can produce a patch the reviewer rejects. Keep all attempts in the cost numerator and count only independently accepted patches in the denominator. Run a separate study per client and model. This preview includes a local importer, blind review workflow and synthetic integration tests. It has no published live savings result.
 
+For Codex use the [single-turn JSONL procedure](verification.md) with --client codex. The OTLP setup below applies to Claude Code and Copilot.
+
 ## Prepare two comparable runs
 
 Use a trusted Git checkout and a new private destination outside that repository. The following commands use a POSIX shell. Replace the example task with a fixed request, acceptance suite and business conditions for your project.

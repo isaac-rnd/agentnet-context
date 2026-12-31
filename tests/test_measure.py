@@ -13,6 +13,10 @@ def attrs(**data):
 
 
 def sample(client,index):
+    if client=="codex":
+        rows=[dict(type="thread.started",thread_id="private"+str(index)),dict(type="turn.started"),
+              dict(type="turn.completed",usage=dict(input_tokens=200,cached_input_tokens=50,output_tokens=20))]
+        return "\n".join(map(json.dumps,rows)).encode()
     if client=="claude-code":
         values={"event.name":"api_request","session.id":"private"+str(index),"model":"example",
                 "request_id":"req"+str(index),"input_tokens":320,"output_tokens":60,"cost_usd_micros":12000,
@@ -88,6 +92,18 @@ class Projection(TestCase):
         self.assertEqual(result["savings_percent"],-116.67)
         self.assertNotIn("must not appear",(root/"audit/usage.json").read_text())
         (root/"01-native/limit").write_text("changed")
+        with self.assertRaises(ValueError):
+            measure(root)
+
+    def test_codex(self):
+        root=self.study("codex")
+        result=measure(root)
+        self.assertEqual(result["native"]["usage"]["input_tokens"],400)
+        self.assertEqual(result["agentnet"]["usage"]["cached_input_tokens"],100)
+        self.assertEqual(result["agentnet"]["accepted"],1)
+        self.assertEqual(result["savings_percent"],-116.67)
+        self.assertNotIn("private",(root/"audit/usage.json").read_text())
+        (root/"telemetry/01-native.jsonl").write_bytes(sample("codex",2))
         with self.assertRaises(ValueError):
             measure(root)
 

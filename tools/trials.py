@@ -85,7 +85,7 @@ if __name__ == "__main__":
     plan.add_argument("repo", type=Path)
     plan.add_argument("output", type=Path)
     plan.add_argument("--task", required=True)
-    plan.add_argument("--client", choices=["claude-code", "copilot"], required=True)
+    plan.add_argument("--client", choices=["claude-code", "codex", "copilot"], required=True)
     plan.add_argument("--model", required=True)
     plan.add_argument("--pairs", type=int, default=1)
     commands.add_parser("report").add_argument("measurements", type=Path)

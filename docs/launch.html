@@ -71,10 +71,10 @@ footer{border-top:1px solid var(--line);font-size:14px;padding:26px 0 38px;flex-
 </header>
 <main>
 <div class="hero">
-<div><div class="kicker"><span class="dot"></span> AgentNet Context &nbsp; / &nbsp; v1.1</div>
+<div><div class="kicker"><span class="dot"></span> AgentNet Context &nbsp; / &nbsp; v1.2</div>
 <h1>Give your agent<br>the <em>why</em> behind<br>the code.</h1>
 <p class="lead">Connect business rules to source code and tests. Give Claude Code or Copilot the evidence behind a change, straight from your local workspace.</p>
-<div class="group"><a class="btn" href="#install">Get started <span>↓</span></a><a class="btn ghost" href="patch.html">Try patch preflight ↗</a><a class="btn ghost" href="#walkthroughs"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1L13 7L2 13Z" fill="currentColor"/></svg>Watch demos</a></div>
+<div class="group"><a class="btn" href="#install">Get started <span>↓</span></a><a class="btn ghost" href="verify.html">Find a missing test ↗</a><a class="btn ghost" href="#walkthroughs"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1L13 7L2 13Z" fill="currentColor"/></svg>Watch demos</a></div>
 </div>
 <div class="lab" data-match="false"><div class="top"><strong>Express delivery</strong><small>Interactive example</small></div>
 <div class="canvas">
@@ -96,14 +96,14 @@ footer{border-top:1px solid var(--line);font-size:14px;padding:26px 0 38px;flex-
 </div></section>
 <section id="install"><div><div class="kicker">03 &nbsp; / &nbsp; Installation</div><h2>Start in your own repo.</h2><p>Extract the source archive, open its folder and replace the path with your Git checkout. The installer creates a private runtime and builds your first index.</p></div>
 <div><div class="command"><code id="command">python install.py /path/to/project --clients</code><button id="copy">Copy</button></div>
-<div class="links"><a class="link" href="https://github.com/isaac-rnd/agentnet-context/archive/refs/heads/main.zip">Source ZIP ↓</a><a class="link" href="agentnet-context-1.1.0.vsix">VSIX ↓</a><a class="link" href="start.html">Setup guide →</a></div></div></section>
+<div class="links"><a class="link" href="https://github.com/isaac-rnd/agentnet-context/archive/refs/heads/main.zip">Source ZIP ↓</a><a class="link" href="agentnet-context-1.2.0.vsix">VSIX ↓</a><a class="link" href="start.html">Setup guide →</a></div></div></section>
 <section class="details">
 <article><h3>Manage connector access</h3><p>Inspect reader modes, suspend an index or set a local time limit. Upstream permissions still apply.</p><a class="link" href="access.html">Open sample console →</a></article>
 <article><h3>Check the cost per patch</h3><p>Compare usage against accepted changes. Rejected attempts count toward the cost of the work.</p><a class="link" href="measurement.html">Run a matched trial →</a></article>
 <article><h3>Keep context current</h3><p>Watch for changes and reuse unchanged evidence on follow-up requests with a scoped receipt.</p><a class="link" href="routing.html">Read the protocol →</a></article>
 </section>
 </main>
-<footer><strong>AgentNet Context · v1.1.0</strong><a href="changelog.html">Release notes</a><a href="https://github.com/isaac-rnd/agentnet-context">View on GitHub</a></footer>
+<footer><strong>AgentNet Context · v1.2.0</strong><a href="changelog.html">Release notes</a><a href="https://github.com/isaac-rnd/agentnet-context">View on GitHub</a></footer>
 <script>
 if (['#run-the-offline-demo','#ask-for-a-specific-change','#follow-an-event-across-services','#connect-a-repository'].includes(location.hash))location.replace('quickstart.html'+location.hash);
 const $=id=>document.getElementById(id);

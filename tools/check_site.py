@@ -28,6 +28,16 @@ def check():
             assert "matches" in page.locator("#badge").inner_text().lower()
             page.locator('[data-time="60"]').click()
             assert "late" in page.locator("#badge").inner_text().lower()
+            page.goto((site / "verify.html").as_uri())
+            assert "20 / 24" in page.locator("#score").inner_text()
+            assert page.locator("#remaining details").count()==4
+            page.locator("#restore").click()
+            assert "22 / 24" in page.locator("#score").inner_text()
+            assert page.locator("#remaining details").count()==2
+            page.locator("#remaining summary").first.click()
+            assert page.evaluate("document.body.scrollWidth") <= width
+            page.locator("#remove").click()
+            assert "30" in page.locator("#message").inner_text()
             page.goto((site / "patch.html").as_uri())
             assert "south" in page.locator("#pair").inner_text()
             assert "north" in page.locator("#pair").inner_text()

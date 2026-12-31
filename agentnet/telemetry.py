@@ -24,6 +24,9 @@ def number(value):
 
 
 def project(raw,client,model):
+    if client=="codex":
+        from .session import projection
+        return projection(raw,model)
     if not raw or len(raw)>32_000_000 or client not in ("claude-code","copilot"):
         raise ValueError("Expected a bounded, per-run OTLP JSON export")
     claude = client=="claude-code"

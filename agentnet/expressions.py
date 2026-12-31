@@ -114,9 +114,8 @@ def decision(raw, name):
     return params, run
 
 
-def expand(spec, output):
-    """Generate a draft only. Reviewing it is an independent operator action."""
-    data = read_json(spec, 32000)
+def grid(source):
+    data = dict(source)
     if set(data) != {"ticket","scope","runner","domains","before","expected"}:
         raise ValueError("Supply ticket, scope, runner, domains, before and expected")
     domains = data.pop("domains")
@@ -139,5 +138,11 @@ def expand(spec, output):
     except TypeError:
         raise ValueError("Incompatible values in case grid") from None
     validate(rows)
-    private_write(output, json.dumps(dict(data, cases=rows), indent=2, allow_nan=False)+"\n")
-    return dict(status="draft", cases=len(rows), output=str(output))
+    return dict(data,cases=rows)
+
+
+def expand(spec, output):
+    """Generate a draft only. Reviewing it is an independent operator action."""
+    data=grid(read_json(spec,32000))
+    private_write(output, json.dumps(data, indent=2, allow_nan=False)+"\n")
+    return dict(status="draft", cases=len(data["cases"]), output=str(output))

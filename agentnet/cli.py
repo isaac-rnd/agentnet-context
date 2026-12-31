@@ -21,6 +21,7 @@ def main(argv=None):
     for action in ("integrate","hook"):
         sub=commands.add_parser(action)
         sub.add_argument("--scope",type=json.loads,default={})
+        sub.add_argument("--focus",action="store_true",help="Include reviewed cases and code excerpts in the Claude hook")
         if action=="integrate":
             sub.add_argument("output",type=Path)
     access=commands.add_parser("access")
@@ -29,8 +30,12 @@ def main(argv=None):
     mode.add_argument("--suspend",action="store_true")
     mode.add_argument("--resume",action="store_true")
     mode.add_argument("--lease-minutes",type=int)
+    session=commands.add_parser("replay-session",help="Analyze a single local JSONL stream without replaying commands")
+    session.add_argument("source",help="JSONL path or - for stdin")
+    session.add_argument("--client",choices=["codex","claude-code"],required=True)
+    session.add_argument("--live",action="store_true",help="Show content-free progress on stderr")
     commands.add_parser("ledger",help="Compare local paired usage projections").add_argument("input",type=Path)
-    for name in ("prefetch","decisions","drift","services","record-decision"):
+    for name in ("focus","prefetch","decisions","drift","services","record-decision"):
         sub=commands.add_parser(name)
         sub.add_argument("query")
         if name!="services":
@@ -103,7 +108,8 @@ def main(argv=None):
     graph.add_argument("output",type=Path)
     cases=commands.add_parser("review-cases",help="Accept an inspected case table in a separate manifest")
     cases.add_argument("draft",type=Path)
-    cases.add_argument("--target",help="Review a clean Python module, e.g. returns.py#return_allowed")
+    cases.add_argument("--target",help="Review a clean Python, Java or TypeScript module, e.g. returns.py#return_allowed")
+    commands.add_parser("mutate-cases",help="Challenge reviewed outcomes with policy variants").add_argument("spec",type=Path)
     grid=commands.add_parser("expand-cases",help="Expand a finite policy grid into a draft")
     grid.add_argument("spec",type=Path)
     grid.add_argument("--output",type=Path,required=True)
@@ -111,6 +117,7 @@ def main(argv=None):
     patch.add_argument("--budget",type=int,default=4000)
     patch.add_argument("--html",type=Path)
     patch.add_argument("--tests",type=Path)
+    patch.add_argument("--vectors",type=Path)
     cases.add_argument("--output",type=Path,required=True)
     for action in ("case-plan","compare","serve"):
         sub=commands.add_parser(action)
@@ -151,6 +158,14 @@ def main(argv=None):
     a=parser.parse_args(argv)
     path=Path(a.config)
     try:
+        if a.op=="replay-session":
+            from .session import replay
+            try:
+                result=replay(a.source,a.client,a.live)
+            except (ValueError,KeyError,TypeError,AttributeError,RecursionError,OSError):
+                raise ValueError("Check the client, session boundary and complete JSONL usage records.") from None
+            print(canonical(result))
+            return 0 if result["status"]=="completed" else 3
         if a.project:
             from .onboard import workspace
             root,path=workspace(a.project)
@@ -166,14 +181,14 @@ def main(argv=None):
             return 0
         if a.op=="integrate":
             from .onboard import integrate
-            print(canonical(integrate(path,a.output,a.scope)))
+            print(canonical(integrate(path,a.output,a.scope,a.focus)))
             return 0
         if a.op=="hook":
             from .onboard import hook
             raw=sys.stdin.read(131073)
             if len(raw)>131072:
                 raise ValueError("Hook input too large")
-            print(canonical(hook(path,json.loads(raw),a.scope)))
+            print(canonical(hook(path,json.loads(raw),a.scope,a.focus)))
             return 0
         if a.op=="brief":
             if a.examples:
@@ -212,12 +227,17 @@ def main(argv=None):
             print(json.dumps(result,indent=2))
             if result["status"]=="review_response":
                 return 3
+        elif a.op=="mutate-cases":
+            from .mutation import audit
+            report=audit(path,a.spec)
+            print(canonical(report))
+            return {"covered":0,"gaps":1}.get(report["status"],3)
         elif a.op=="expand-cases":
             from .expressions import expand
             print(canonical(expand(a.spec,a.output)))
         elif a.op=="preflight":
             from .preflight import preflight
-            result=preflight(path,a.budget,a.html,a.tests)
+            result=preflight(path,a.budget,a.html,a.tests,a.vectors)
             print(canonical(result))
             return {"pass":0,"fail":1}.get(result["status"],3)
         elif a.op=="review-cases":

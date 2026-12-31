@@ -2,7 +2,7 @@
 
 [Compare the staged bug and its fix](https://isaac-rnd.github.io/agentnet-context/patch.html). In this synthetic shop a North member with the pilot enabled may return an item on day 15. A South member with otherwise identical inputs may not. Removing one region check gives both customers the longer window.
 
-Patch preflight checks a staged Git change against the current ticket, approved policy and reviewed examples. It interprets a limited subset of Python locally without importing project code. The HTML report keeps every case. The MCP response carries counts, rule citations, the first failure per target and a one-input comparison when available.
+Patch preflight checks a staged Git change against the current ticket, approved policy and reviewed examples. It interprets a limited subset of Python and [typed Java and TypeScript predicates](verification.md) locally without importing project code. The HTML report keeps every case. The MCP response carries counts, rule citations, the first failure per target and a one-input comparison when available.
 
 ## Try it offline
 
@@ -64,7 +64,7 @@ For [MCP](clients.md), configure the server with the reviewed manifest and resta
 | 2 | Invalid request, stale index or evidence, access failure or export error. Refresh or review before proceeding. |
 | 3 | Unknown or incomplete. Check scope, staged content, supported syntax and response budget. |
 
-Only modified regular Python modules in the main Git root qualify. Each must contain a single undecorated function of required named parameters, optional simple assignments and a final return. Supported expressions include scalar literals, names, negative numeric literals, comparisons, and, or, not and conditional expressions. Unsupported syntax includes calls, annotations, imports, attribute access, loops, defaults and side effects. Limits are 8 KiB and 256 syntax nodes per module, 500 rows per table and 32 affected tables per check.
+Use modified regular files in the main Git root. The following limits describe Python modules. Each must contain a single undecorated function of required named parameters, optional simple assignments and a final return. Supported expressions include scalar literals, names, negative numeric literals, comparisons, and, or, not and conditional expressions. Unsupported syntax includes calls, annotations, imports, attribute access, loops, defaults and side effects. Limits are 8 KiB and 256 syntax nodes per module, 500 rows per table and 32 affected tables per check.
 
 A pass applies only to the reviewed grid. Missing cases, an incorrect policy translation, runtime wiring or downstream effects can still change behavior. Keep your test suite and code review. Use [Behavior Diff](behavior.md) with independent observations for richer functions, other languages and integration tests.
 

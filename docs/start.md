@@ -10,7 +10,7 @@ Replace the example path with your project. For Claude Code, Copilot or filesyst
 python install.py /path/to/project --clients
 ```
 
-This creates an isolated Python runtime under ~/.agentnet/runtime/1.1.0 and builds your first index. Source installs fetch build dependencies. The packaged ZIP with a wheel supports offline core installation when you omit --clients. The installer prints the CLI path, interpreter, private manifest and an example query. Add the printed CLI directory to your PATH for the commands below. The installer leaves your shell and client settings unchanged.
+This creates an isolated Python runtime under ~/.agentnet/runtime/1.2.0 and builds your first index. Source installs fetch build dependencies. The packaged ZIP with a wheel supports offline core installation when you omit --clients. The installer prints the CLI path, interpreter, private manifest and an example query. Add the printed CLI directory to your PATH for the commands below. The installer leaves your shell and client settings unchanged.
 
 If you have already installed AgentNet, run agentnet onboard . in a Git checkout. It finds the project root, creates a private per-project manifest under ~/.agentnet/projects and refreshes its index. Repeated onboarding preserves existing settings. Use a new project path for a new workspace. The supported file types and exclusions are defined in [the scanner](../agentnet/scan.py). Review your tracked files before indexing.
 
@@ -23,16 +23,18 @@ agentnet -p . watch --auto --interval 60
 
 Replace the query with the printed first_query for a concrete starting point. The last command stays in the foreground. It listens for local file changes with the events extra and periodically reconciles the index. Without that extra it polls. Stop it with Ctrl+C. Use one watcher per manifest. An edit can briefly make an index unavailable until the next successful sync.
 
+Add --syntax to install optional Java and TypeScript preflight support. You can combine --clients and --syntax. When upgrading, reinstall the [matching extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.2.0.vsix), refresh existing manifests and inspect regenerated hooks. [See the focused context guide](verification.md) for what the hook shares with the model.
+
 ## Add business context
 
 Onboarding indexes tracked code and documentation. It grants no authority to claims in a repository. Add ticket and policy sources to the printed private manifest following [the source guide](connectors.md). Use absolute paths for local records or resolve them relative to the manifest. Review each policy digest, scope, owner and dates. Sync and test the brief before enabling automatic delivery. For a complete synthetic example, [trace a 45-minute decision](intelligence.md).
 
 ## Install the VS Code extension
 
-[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.1.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
+[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.2.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
 
 ```sh
-code --install-extension agentnet-context-1.1.0.vsix
+code --install-extension agentnet-context-1.2.0.vsix
 ```
 
 1. Open a trusted Git checkout. If you installed Python yourself, set agentnet.python in user settings to the absolute interpreter path that contains AgentNet. The default is the install.py runtime.

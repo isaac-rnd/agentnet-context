@@ -17,6 +17,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "start": "Install & onboard",
+    "verification": "Focus & verification",
     "preflight": "Patch preflight",
     "quickstart": "Quickstart",
     "intelligence": "Autonomous context",
@@ -67,7 +68,7 @@ def build():
     for asset in ("guide.css", "guide.js"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     from tools.build_extension import package
-    package(OUTPUT / "agentnet-context-1.1.0.vsix")
+    package(OUTPUT / "agentnet-context-1.2.0.vsix")
     from agentnet.features import canonical
     sample=dict(checked=None,valid_until=None,status="Example",grant="required",
                 records=[dict(id=key,provider=provider,reader=reader,kind=kind) for key,provider,reader,kind in [
@@ -87,6 +88,10 @@ def build():
             target = Path(folder) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "examples" / rel, target)
+        from tools.demo_verification import experiment
+        metrics=experiment(Path(folder)/"verification")
+        viewer=(ROOT/"docs/verify.html").read_text(encoding="utf8")
+        (OUTPUT/"verify.html").write_text(viewer.replace("@DATA@",canonical(metrics).replace("<",r"\u003c")),encoding="utf8")
         from tools.demo_preflight import build as preflight_demo
         preflight_demo(Path(folder)/"staged", OUTPUT/"patch.html")
         from tools.demo_behavior import example
@@ -120,7 +125,7 @@ def build():
 
         def link(match):
             dest = unescape(match[1])
-            for asset in ("graph.html", "links.html", "dashboard.html", "changes.html", "patch.html"):
+            for asset in ("graph.html", "links.html", "dashboard.html", "changes.html", "patch.html", "verify.html"):
                 if dest == "https://isaac-rnd.github.io/agentnet-context/" + asset and (OUTPUT / asset).exists():
                     return f'href="{asset}"'
             if dest.startswith("https://"):

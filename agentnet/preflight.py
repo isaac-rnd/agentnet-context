@@ -20,10 +20,18 @@ LIMIT = "Static results cover reviewed inputs only. Run independent tests before
 
 def parts(target):
     path, sep, name = target.partition("#")
-    if (not sep or not path.endswith(".py") or len(target) > 250 or path == "__future__.py"
-            or not all(map(identifier, [*path[:-3].split("/"), name]))):
-        raise ValueError("Use a Python path relative to the Git root and #function")
+    stem, _, suffix = path.rpartition(".")
+    if (not sep or suffix not in ("py","java","ts") or len(target) > 250 or path == "__future__.py"
+            or not all(map(identifier, [*stem.split("/"), name]))):
+        raise ValueError("Use a Python, Java or TypeScript path relative to the Git root and #function")
     return path, name
+
+
+def interpret(raw, name, path):
+    if path.endswith(".py"):
+        return decision(raw, name)
+    from .typed import typed
+    return typed(raw, name, path)
 
 
 def main_head(st):
@@ -56,12 +64,12 @@ def bind(cfg, st, table, target):
     head = main_head(st)
     entry = git(root, "--no-replace-objects", "ls-tree", "-z", head, "--", path)
     if not entry.startswith((b"100644 blob ", b"100755 blob ")) or "repo/"+path not in st["versions"]:
-        raise ValueError("Review an indexed regular Python file in HEAD")
+        raise ValueError("Review an regular indexed decision file in HEAD")
     oid = entry.split(b"\t")[0].split()[2].decode()
     raw = blob(root, oid)
     if not same_file(cfg, st, path, raw) or git(root, "diff-index", "--cached", head, "--", path):
         raise ValueError("Review the clean target before editing")
-    _, run = decision(raw, name)
+    _, run = interpret(raw, name, path)
     for row in table["cases"]:
         if canonical(run(row["input"])) != canonical(row["before"]):
             raise ValueError("HEAD disagrees with reviewed baseline at "+row["id"])
@@ -121,8 +129,8 @@ def inspect_table(db, cfg, st, entry, base, patch, supported, day):
     if not same_file(cfg, st, path, raw):
         return dict(out, reason="Staged and indexed bytes differ. Reconcile the edits and sync.")
     try:
-        params, before = decision(blob(cfg["_root"], base), name)
-        signature, after = decision(raw, name)
+        params, before = interpret(blob(cfg["_root"], base), name, path)
+        signature, after = interpret(raw, name, path)
         if params != signature:
             return dict(out, reason="Function signature changed.")
         rows = []
@@ -138,10 +146,19 @@ def inspect_table(db, cfg, st, entry, base, patch, supported, day):
     if failed:
         first = failed[0]
         pair = contrast(first, rows)
-        out.update(first=first, regression=assertion(name,first))
+        out.update(first=first)
         if pair:
             out["contrast"] = pair
-            out["regression"] += "\n" + assertion(name,pair["case"])
+        examples = [first, pair["case"]] if pair else [first]
+        if path.endswith(".py"):
+            out["regression"] = "\n".join(assertion(name,row) for row in examples)
+        else:
+            prefix = Path(path).stem+"." if path.endswith(".java") else ""
+            calls = []
+            for row in examples:
+                args = ", ".join(canonical(row["input"][k]) for k,_ in params)
+                calls.append(f"{prefix}{name}({args})  // expected {canonical(row['expected'])}")
+            out["regression"] = "\n".join(calls)
     return out
 
 
@@ -194,6 +211,8 @@ def tests(result):
     for i, report in enumerate(result["reports"]):
         if "regression" in report:
             path, name = parts(report["target"])
+            if not path.endswith(".py"):
+                raise ValueError("Use --vectors for Java, TypeScript or mixed patches")
             module = path[:-3].replace("/",".")
             body = assertion("decide", report["first"])
             if "contrast" in report:
@@ -210,16 +229,27 @@ def render(result, fixed=None):
     return files("agentnet").joinpath("preflight.html").read_text(encoding="utf8").replace("@DATA@",safe)
 
 
-def preflight(path, budget=4000, html=None, test_file=None):
+def preflight(path, budget=4000, html=None, test_file=None, vectors=None):
     cfg, result = analyze(path)
     reply = compact(cfg,result,budget)
     roots = [Path(cfg["_root"]), *(Path(cfg["_base"])/p for p in cfg.get("repositories",{}).values())]
-    for dest,suffix in ((html,".html"),(test_file,".py")):
+    if vectors and test_file and any(not parts(r["target"])[0].endswith(".py") for r in result["reports"]):
+        raise ValueError("Use --vectors alone for typed patches")
+    for dest,suffix in ((html,".html"),(test_file,".py"),(vectors,".json")):
         if dest and (dest.suffix != suffix or dest.exists()
                      or any(dest.resolve().is_relative_to(root.resolve()) for root in roots)):
             raise ValueError("Choose new private output files outside all checkouts")
+    if vectors:
+        rows = [dict(target=r["target"],review=r["review"],ticket=r["ticket"],scope=r["scope"],
+                     cases=[dict(id=x["id"],input=x["input"],expected=x["expected"]) for x in r["cases"]])
+                for r in result["reports"] if r.get("cases")]
+        if (not rows or result["unbound_files"] or len(rows)!=len(result["reports"])
+                or any(r["counts"].get("unknown") for r in result["reports"])):
+            raise ValueError("Resolve unverified targets before exporting test vectors")
     if test_file:
         private_write(test_file, tests(result))
+    if vectors:
+        private_write(vectors,canonical(dict(patch=result["patch"],targets=rows))+"\n")
     if html:
         private_write(html, render(result))
     return reply

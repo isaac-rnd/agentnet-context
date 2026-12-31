@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Find the missing test · AgentNet</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6ef;color:#123738;font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1040px;margin:auto;padding:22px 28px 52px}a{color:#116256;text-decoration-thickness:1px;text-underline-offset:4px}
+nav,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav{padding-bottom:14px;border-bottom:1px solid #ccd7cf}nav a:first-child{font-weight:750;text-decoration:none;letter-spacing:-.6px;font-size:21px}
+header{margin:36px 0 24px}small{font:600 12px/1.45 ui-monospace,monospace;letter-spacing:.09em;color:#50716c}
+h1,h2,p{margin:0}h1{font-size:clamp(33px,5vw,58px);line-height:1.1;letter-spacing:-.05em;margin:8px 0 14px}h1 i{font-family:Georgia,serif;color:#036956;font-weight:500}
+header p{max-width:69ch}h2{letter-spacing:-.04em;font-size:23px}
+section,aside{padding:24px;background:white;border:1px solid #d6dfd6;border-radius:18px;margin:18px 0}
+.controls{gap:6px;justify-content:flex-start}button{border-radius:10px;padding:10px 14px;border:1px solid #b4c7bd;background:white;color:inherit;cursor:pointer;font:600 14px system-ui,sans-serif}
+button[aria-pressed=true]{background:#123738;color:white;border-color:#123738}button:hover{box-shadow:0 0 0 2px #87bcac}
+#score{margin-right:8px;font-size:44px;letter-spacing:-.05em;font-weight:650}#grid{display:grid;grid-template-columns:repeat(24,1fr);gap:5px;margin:12px 0 8px}
+#grid span{background:#087660;border-radius:5px;height:33px}#grid .miss{background:#e6883e}#grid .open{background:repeating-linear-gradient(45deg,#cbd6d3 0 3px,#eaf0ee 3px 6px)}
+#legend{font-size:14px;color:#486765}#message{background:#eff5ef;padding:15px;border-radius:10px;margin:18px 0}
+summary{cursor:pointer;padding:9px 0;font-weight:550}details{border-top:1px solid #dde6e0}code{display:block;font:14px/1.6 monospace;color:#375350;overflow-wrap:anywhere;padding:0 4px 14px}
+aside{background:#113b3b;color:#e8fff5;display:grid;grid-template-columns:1fr 1.3fr;gap:24px}
+aside small{color:#abe1ca}aside strong{font-size:40px;display:block;letter-spacing:-.04em}aside p{font-size:15px}
+meter{display:block;width:100%;height:18px;margin:3px 0 10px}footer{font-size:14px}#suite{margin-top:14px;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:650px){main{padding:16px}section,aside{padding:16px}aside{grid-template-columns:1fr}#grid{grid-template-columns:repeat(12,1fr)}button{font-size:13px;padding:10px}#score{line-height:1.12}}
+</style></head>
+<body><main>
+<nav><a href="index.html">AgentNet / 1.2</a><a href="verification.html">Reproduce the check</a></nav>
+<header><small>RET-42 &nbsp; / &nbsp; SYNTHETIC RETURNS POLICY</small>
+<h1>What happens on <i>day 30?</i></h1>
+<p>A North member can return a purchase through day 30 when the pilot is on. The tests check days 29 and 31. Would they catch a developer changing <b>through</b> to <b>before</b>?</p></header>
+<section>
+<div class="line"><h2>Challenge the policy</h2><div class="controls"><button id="remove">Omit day 30</button><button id="restore">Include day 30</button></div></div>
+<div aria-live="polite"><div class="line"><div><span id="score"></span> variants detected</div><small id="cases"></small></div>
+<div id="grid" aria-hidden="true"></div><p id="legend"></p><p id="message"></p></div>
+<h2>Surviving variants</h2><div id="remaining"></div><p id="suite"></p>
+</section>
+<aside><div><small>FULL 112-CASE REVIEW</small><strong id="saving"></strong><p id="narrative"></p></div><div id="bars"></div></aside>
+<footer>Both runs use the bundled shop fixture. The size comparison uses AgentNet units and excludes client billing. <a href="patch.html">Inspect a staged regression</a></footer>
+</main>
+<script type="application/json" id="data">@DATA@</script>
+<script>
+const $=id=>document.getElementById(id),data=JSON.parse($('data').textContent);
+function add(root,tag,text){const e=document.createElement(tag);e.textContent=text;root.append(e);return e}
+function show(index){
+ const run=data.runs[index],gaps=run.survivors.filter(x=>x.suggestion);
+ $('remove').setAttribute('aria-pressed',String(index===0));$('restore').setAttribute('aria-pressed',String(index===1));
+ $('score').textContent=run.detected+' / '+run.total;
+ $('cases').textContent=(index?112:96)+' REVIEWED CASES';
+ $('grid').replaceChildren();
+ for(let i=0;i<run.total;i++)add($('grid'),'span','').className=i<run.detected?'':i<run.detected+gaps.length?'miss':'open';
+ $('legend').textContent=run.detected+' detected · '+gaps.length+' with missing examples · '+(run.survivors.length-gaps.length)+' unresolved';
+ $('message').textContent=index?'The day 30 checks catch two more variants. The remaining two behave the same across the tested inputs. This does not prove equivalence.':
+ 'Missing example · North member, pilot on, regular item, day 30. The policy allows the return. Two variants reject it. Try including day 30.';
+ $('remaining').replaceChildren();
+ for(const item of [...gaps,...run.survivors.filter(x=>!x.suggestion)]){
+  const d=add($('remaining'),'details','');
+  add(d,'summary',item.id+' · '+item.kind.replaceAll('_',' ')+' · '+(item.suggestion?'day 30 gap':'unresolved'));
+  add(d,'code',item.expression);
+ }
+ $('suite').textContent='Greedy subset covering detected variants · '+run.suite.join(', ');
+}
+$('remove').onclick=()=>show(0);$('restore').onclick=()=>show(1);show(0);
+$('saving').textContent=(100*(1-data.focus/data.expanded)).toFixed(1)+'% smaller';
+$('narrative').textContent=data.cases+' input and outcome pairs fit into '+data.groups+' exact groups. Individual case IDs stay in the full brief.';
+for(const [title,value] of [['Full brief',data.expanded],['Focused brief',data.focus]]){
+ add($('bars'),'span',title+' · '+value.toLocaleString('en-US')+' units');
+ const bar=add($('bars'),'meter','');bar.max=data.expanded;bar.value=value;
+}
+</script></body></html>

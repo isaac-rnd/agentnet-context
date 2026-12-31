@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 · Context compression and autonomous verification
+
+- [Inspect focused context](docs/verification.md) with exact groups of reviewed cases, predicted source and test excerpts, and the current policy. The opt-in --focus Claude hook can now send reviewed examples and excerpts. Review your integration before upgrading.
+- [Try the mutation experiment](https://isaac-rnd.github.io/agentnet-context/verify.html) and discover missing boundary cases.
+- Extend staged preflight to restricted Java and TypeScript predicates with the optional syntax extra. Export JSON test vectors across languages.
+- Analyze Claude Code and Codex JSONL locally. Add single-turn Codex usage to paired blind trials. Client charges and real-world savings remain unverified.
+- Reinstall the CLI and VSIX and refresh your index. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/6592104970288ac11192750f1e507cbfc57b14da/docs).
+
 ## 1.1.0 · Patch preflight
 
 - [Check staged Python decisions](docs/preflight.md) against reviewed policy examples through the CLI, VS Code or a read-only MCP tool.

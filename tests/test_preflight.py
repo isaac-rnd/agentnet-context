@@ -178,6 +178,8 @@ class Preflight(unittest.TestCase):
                 tool=tools["patch_preflight"]
                 self.assertTrue(tool.annotations.readOnlyHint)
                 self.assertEqual(list(tool.inputSchema["properties"]),["budget"])
+                brief=await client.call_tool("change_brief",dict(ticket="RET-42",scope={"product":"shop"},focus=True))
+                self.assertEqual(json.loads(brief.content[0].text)["case_count"],112)
                 first=await client.call_tool("patch_preflight",{})
                 self.assertEqual(json.loads(first.content[0].text)["status"],"fail")
                 stage(self.path,SHOP)
