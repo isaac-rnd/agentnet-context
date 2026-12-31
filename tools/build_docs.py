@@ -18,6 +18,7 @@ REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
     "routing": "Routing and deltas",
+    "regression": "Regression checks",
     "behavior": "Behavior Diff",
     "workspace": "Dashboard & memory",
     "mapping": "Business to code",

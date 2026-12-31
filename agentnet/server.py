@@ -9,7 +9,7 @@ from .routing import deliver
 from .store import config
 
 
-def serve(path,base=None,candidate=None):
+def serve(path,base=None,candidate=None,reference=None,mutants=None):
     from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
 
@@ -61,6 +61,31 @@ def serve(path,base=None,candidate=None):
 
     if base and candidate:
         from .behavior import evaluate
+        from .pr import render
+
+        @mcp.tool(annotations=hints, structured_output=False)
+        def pr_summary(ticket: str, scope: dict[str,str] | None = None) -> str:
+            """Generate a redacted Markdown summary of operator-supplied results. Never posts it."""
+            try:
+                status,body=render(path,ticket,scope or {},base,candidate)
+                return observe(["pr",ticket,scope],canonical(dict(status=status,markdown=body)),3000)
+            except Exception:
+                raise ValueError("Check PR observations, scope and index freshness.") from None
+
+        if reference and mutants:
+            from .regression import select
+
+            @mcp.tool(annotations=hints, structured_output=False)
+            def select_regressions(ticket: str, scope: dict[str,str] | None = None, budget: int = 3000) -> str:
+                """Suggest cases for observed variants. Always retain required CI and independent tests."""
+                try:
+                    data=select(path,ticket,scope or {},base,reference,mutants)
+                    raw=canonical(data)
+                    if not 128<=budget<=16000 or count(raw,config(path))>budget:
+                        raise ValueError("Increase the budget")
+                    return observe(["selection",ticket,scope,budget],raw,budget)
+                except Exception:
+                    raise ValueError("Check variant reports, budget, scope and freshness.") from None
 
         @mcp.tool(annotations=hints, structured_output=False)
         def behavior_diff(ticket: str, scope: dict[str,str] | None = None, budget: int = 3000) -> str:

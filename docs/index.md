@@ -4,6 +4,8 @@ AgentNet Context helps Claude Code and GitHub Copilot find the business rule, im
 
 [Choose a retrieval strategy automatically](routing.md) and pass only changed evidence on a follow-up.
 
+[Choose regression cases and prepare a pull request summary](regression.md) from observed results.
+
 [Inspect a failing patch in the browser](https://isaac-rnd.github.io/agentnet-context/changes.html) or [run the business checks locally](behavior.md).
 
 [Connect your coding client](clients.md) and [compare cost per accepted patch](ledger.md).

@@ -66,7 +66,8 @@ def telemetry(events, client, seen):
             for key in keys}
 
 
-def report(path):
+def report(path,*,pair=None):
+    requested_pair = pair
     study = read_json(path,limit=10_000_000)
     fields(study,["client","model","setup_usd","runs"],["synthetic"])
     client = study["client"]
@@ -106,6 +107,12 @@ def report(path):
                only_agentnet=sum(p["agentnet"]["accepted"] and not p["native"]["accepted"] for p in pairs.values()),
                only_native=sum(p["native"]["accepted"] and not p["agentnet"]["accepted"] for p in pairs.values()),
                savings_percent=None,warning="Self-reported outcomes and charges. Estimates and AI units excluded from USD.")
+    if requested_pair is not None:
+        if requested_pair not in pairs:
+            raise ValueError("Unknown ledger pair")
+        row=pairs[requested_pair]["agentnet"]
+        out["selected_run"]=dict(tool_calls=row["tool_calls"],retries=row["retries"],
+                                 review_seconds=row["review_seconds"],paid=amount(row["paid"]))
     rates = {}
     for arm in ARMS:
         rows = [p[arm] for p in pairs.values()]

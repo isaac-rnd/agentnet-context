@@ -72,6 +72,8 @@ nav{gap:12px;font-size:13px}
 #plot{height:335px}
 th,td{font-size:12px;padding:8px 3px}td:last-child,th:last-child{display:none}
 }
+#compare summary{cursor:pointer;color:var(--teal);font-weight:bold;padding:8px 0}
+#compare pre{overflow-wrap:anywhere}
 #compare .row{margin-bottom:12px}
 #compare .problem{color:#9c331a;background:#fff4eb}
 #caseFocus{background:#f2f7f8;padding:17px;border-radius:12px;margin-bottom:20px;overflow-wrap:anywhere}
@@ -95,6 +97,10 @@ th,td{font-size:12px;padding:8px 3px}td:last-child,th:last-child{display:none}
 <section class="panel" id="compare" hidden>
 <div class="row"><h2>Behavior Diff</h2><span id="verdict" class="tag"></span></div>
 <p id="description"></p>
+<details><summary>Preview PR summary</summary>
+<p>Check the counts and snapshot IDs before sharing. Keep this dashboard private.</p>
+<pre id="prBody"></pre>
+<button class="primary" id="prSave">Download Markdown</button></details>
 <div id="caseFocus" aria-live="polite"></div>
 <div class="row"><strong id="tally"></strong>
 <select id="caseFilter" aria-label="Filter test outcomes"><option value="all">All cases</option><option value="problem">Needs attention</option><option value="ok">Matches rule</option></select></div>
@@ -240,6 +246,13 @@ show('src/'+D.ticket);
 if(D.comparison){
   const c=D.comparison,rows=c.cases||[];
   $('compareTab').hidden=false;
+  $('prBody').textContent=c.report;
+  $('prSave').onclick=()=>{
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([c.report],{type:'text/markdown;charset=utf-8'}));
+    link.download='business-checks.md';link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  };
   $('verdict').textContent=c.status.toUpperCase();
   if(c.status!=='pass')$('verdict').classList.add('warn');
   $('description').textContent=c.reason||[c.runner,c.as_of,'Scope '+JSON.stringify(c.scope),'Review '+c.review.slice(0,12)].join(' · ');

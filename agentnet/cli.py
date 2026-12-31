@@ -22,6 +22,22 @@ def main(argv=None):
     route.add_argument("--budget",type=int,default=4000)
     route.add_argument("--since",help="Receipt from the same query, scope and budget")
     route.add_argument("--metrics",action="store_true")
+    select=commands.add_parser("select-tests",help="Cover observed faults with reviewed cases")
+    select.add_argument("ticket")
+    select.add_argument("--scope",type=json.loads,default={})
+    select.add_argument("--base",type=Path,required=True)
+    select.add_argument("--reference",type=Path,required=True)
+    select.add_argument("--mutants",type=Path,nargs="+",required=True)
+    select.add_argument("--always",action="append",default=[])
+    pr=commands.add_parser("pr-report",help="Write a redacted Markdown review locally")
+    pr.add_argument("ticket")
+    pr.add_argument("--scope",type=json.loads,default={})
+    pr.add_argument("--base",type=Path,required=True)
+    pr.add_argument("--candidate",type=Path,required=True)
+    pr.add_argument("--ledger",type=Path)
+    pr.add_argument("--pair")
+    pr.add_argument("--private-case-ids",action="store_true")
+    pr.add_argument("--output",type=Path)
     setup=commands.add_parser("setup",help="Preview client configuration or check the local MCP connection")
     setup.add_argument("client",choices=["claude","copilot","vscode"])
     setup.add_argument("--check",metavar="TICKET")
@@ -29,6 +45,8 @@ def main(argv=None):
     setup.add_argument("--examples",action="store_true")
     setup.add_argument("--base",type=Path)
     setup.add_argument("--candidate",type=Path)
+    setup.add_argument("--reference",type=Path)
+    setup.add_argument("--mutants",type=Path,nargs="+")
     train=commands.add_parser("train",help="Train a compact encoder on groups of related phrases")
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
@@ -51,6 +69,9 @@ def main(argv=None):
     cases.add_argument("--output",type=Path,required=True)
     for action in ("case-plan","compare","serve"):
         sub=commands.add_parser(action)
+        if action=="serve":
+            sub.add_argument("--reference",type=Path)
+            sub.add_argument("--mutants",type=Path,nargs="+")
         if action!="serve":
             sub.add_argument("ticket")
             sub.add_argument("--scope",type=json.loads,default={})
@@ -92,9 +113,25 @@ def main(argv=None):
         if a.op=="ledger":
             from .ledger import report
             print(json.dumps(report(a.input),indent=2))
+        elif a.op=="select-tests":
+            from .regression import select
+            data=select(path,a.ticket,a.scope,a.base,a.reference,a.mutants,a.always)
+            print(canonical(data))
+            return 0 if data["status"]=="covered" else 3
+        elif a.op=="pr-report":
+            from .pr import render
+            from .dashboard import private_write
+            status,markdown=render(path,a.ticket,a.scope,a.base,a.candidate,a.ledger,a.pair,a.private_case_ids)
+            if a.output:
+                if a.output.suffix.lower()!=".md":
+                    raise ValueError("Choose a new Markdown file")
+                private_write(a.output,markdown)
+            else:
+                print(markdown,end="")
+            return {"pass":0,"fail":1,"unknown":3}[status]
         elif a.op=="setup":
             from .setup_client import setup
-            result=setup(path,a.client,a.check,a.scope,a.examples,a.base,a.candidate)
+            result=setup(path,a.client,a.check,a.scope,a.examples,a.base,a.candidate,a.reference,a.mutants)
             print(json.dumps(result,indent=2))
             if result["status"]=="review_response":
                 return 3
@@ -148,7 +185,9 @@ def main(argv=None):
             from .server import serve
             if bool(a.base)!=bool(a.candidate):
                 raise ValueError("Supply both observation files or neither")
-            serve(path,a.base,a.candidate)
+            if bool(a.reference)!=bool(a.mutants) or (a.reference and not a.base):
+                raise ValueError("Provide both --reference and --mutants alongside the observation pair")
+            serve(path,a.base,a.candidate,a.reference,a.mutants)
         elif a.op=="status":
             with closing(connect(path)) as db:
                 st=require_fresh(db,config(path))

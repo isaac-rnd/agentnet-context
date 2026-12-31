@@ -17,6 +17,7 @@ class TestMCP(Fixture):
             from mcp.client.stdio import stdio_client
             args=["-m","agentnet","-c",str(folder/"business.json"),"serve",
                   "--base",str(folder/"base.json"),"--candidate",str(folder/"candidate.json")]
+            args.extend(["--reference",str(folder/"fixed.json"),"--mutants",str(folder/"candidate.json")])
             params=StdioServerParameters(command=sys.executable,args=args)
             async with asyncio.timeout(40), stdio_client(params) as (r,w), ClientSession(r,w) as client:
                 await client.initialize()
@@ -28,6 +29,11 @@ class TestMCP(Fixture):
                 self.assertEqual(len(json.loads(brief.content[0].text)["examples"]),9)
                 report=await client.call_tool("behavior_diff",query)
                 self.assertEqual(json.loads(report.content[0].text)["first_case"]["id"],"south")
+                summary=await client.call_tool("pr_summary",query)
+                self.assertIn("FAIL",json.loads(summary.content[0].text)["markdown"])
+                selected=await client.call_tool("select_regressions",query)
+                self.assertEqual(json.loads(selected.content[0].text)["selected"][0]["id"],"south")
+                self.assertNotIn("mutants",tools["select_regressions"].inputSchema["properties"])
                 (folder/"candidate.json").write_text("{}")
                 report=await client.call_tool("behavior_diff",query)
                 self.assertEqual(json.loads(report.content[0].text)["status"],"unknown")

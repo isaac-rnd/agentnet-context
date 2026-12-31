@@ -39,6 +39,9 @@ def export(path,ticket,output,*,scope=None,base=None,candidate=None):
     if bool(base)!=bool(candidate):
         raise ValueError("Supply both observation files or neither")
     comparison = evaluate(path,ticket,scope or {},base,candidate) if base else None
+    if comparison:
+        from .pr import markdown
+        comparison["report"] = markdown(comparison)
     cfg = config(path)
     output = Path(output)
     roots = [Path(cfg["_root"]),*(Path(cfg["_base"])/p for p in cfg.get("repositories",{}).values())]

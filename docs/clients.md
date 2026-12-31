@@ -61,6 +61,8 @@ A cloud coding runner is separate from the local environment. This release provi
 | route_context | query, optional scope, budget and previous receipt as since. [Reconstruct the result](routing.md#apply-a-delta) before continuing. |
 | change_brief | ticket, optional scope, budget and examples flag |
 | behavior_diff | ticket, optional scope and budget, only with an operator-selected pair |
+| pr_summary | ticket and optional scope. Returns redacted Markdown in JSON with the same operator-selected pair. |
+| select_regressions | ticket, optional scope and budget. Requires [additional operator-supplied observations](regression.md#use-with-mcp). |
 | discover_requirements | source ID such as POL-9 and optional budget |
 | map_requirements | source ID and optional budget for provisional code and test links |
 | decision_timeline | ticket ID and optional budget for retained historical states |

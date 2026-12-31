@@ -26,7 +26,7 @@ async def probe(command, args, ticket, scope, examples):
         return dict(tool_count=len(tools),response=result)
 
 
-def setup(path, client, ticket=None, scope=None, examples=False, base=None, candidate=None):
+def setup(path, client, ticket=None, scope=None, examples=False, base=None, candidate=None, reference=None, mutants=None):
     path = Path(path).resolve()
     if not path.is_file():
         raise ValueError("Use -c with an existing trusted manifest. Run init and sync first.")
@@ -36,12 +36,18 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
     command = sys.executable
     args = ["-I",str(Path(__file__).resolve().with_name("stdio.py")),"-c",str(path),"serve"]
     tools = ["route_context","change_brief","inspect_evidence","find_context","change_impact"]
+    if bool(reference)!=bool(mutants) or (reference and not base) or len(mutants or [])>128:
+        raise ValueError("Add a reference and 1..128 variants alongside the observation pair")
+    def observation(file):
+        if Path(file).is_symlink() or not Path(file).is_file():
+            raise ValueError("Use regular observation files")
+        return str(Path(file).resolve())
     if base:
-        for key,file in (("--base",base),("--candidate",candidate)):
-            if Path(file).is_symlink() or not Path(file).is_file():
-                raise ValueError("Use regular observation files")
-            args.extend([key,str(Path(file).resolve())])
-        tools.append("behavior_diff")
+        args.extend(["--base",observation(base),"--candidate",observation(candidate)])
+        tools.extend(["behavior_diff","pr_summary"])
+    if reference:
+        args.extend(["--reference",observation(reference),"--mutants",*map(observation,mutants)])
+        tools.append("select_regressions")
     node = dict(type="stdio",command=command,args=args)
     if client=="copilot":
         node["type"]="local"

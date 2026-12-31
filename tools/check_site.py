@@ -21,6 +21,15 @@ def check():
             page.goto((site / "changes.html").as_uri())
             assert "south" in page.locator("#caseFocus").inner_text()
             assert page.locator("#results tr").count()==9
+            page.locator("#compare summary").click()
+            assert page.evaluate("document.body.scrollWidth") <= width
+            with page.expect_download() as report:
+                page.locator("#prSave").click()
+            body=report.value.path().read_text(encoding="utf8")
+            assert body==page.locator("#prBody").text_content()
+            assert "FAIL" in body and "Unexpected change | 1" in body
+            assert "south" not in body and "RET-42" not in body
+            page.locator("#compare summary").click()
             page.locator("#caseFilter").select_option("problem")
             assert page.locator("#results tr").count()==1
             page.locator("#caseFilter").select_option("ok")
@@ -39,10 +48,10 @@ def check():
             page.locator("#ranking button",has_text="test_standard").click()
             assert "test_standard" in page.locator("#detail h2").inner_text()
             page.locator("#policyTab").click()
-            assert page.locator(".primary").is_disabled()
+            assert page.locator("#policy .primary").is_disabled()
             page.locator("input[type=checkbox]").check()
             with page.expect_download() as download:
-                page.locator(".primary").click()
+                page.locator("#policy .primary").click()
             receipt=json.loads(download.value.path().read_text())
             assert receipt["ticket"]=="RET-42" and receipt["before"]!=receipt["after"]
             page.goto((site / "graph.html").as_uri())

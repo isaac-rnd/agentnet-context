@@ -3,6 +3,8 @@
 ## 0.8.0 · Context and cost optimization · Developer preview
 
 - Add [task routing, scoped delta receipts and repeated-read hints](docs/routing.md) for CLI and MCP. Ask a focused question about ambiguous scope, competing rules or unresolved cases.
+- [Select regression cases](docs/regression.md) that catch previously observed faults. Preserve required cases and flag incomplete coverage.
+- Preview and download a redacted Markdown summary in [Behavior Diff](https://isaac-rnd.github.io/agentnet-context/changes.html), or generate it via CLI or MCP. Optional CLI usage totals come from an operator-selected ledger pair.
 - Reinstall and run sync once for each workspace. Existing retrieval commands keep their defaults. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/2bd1cdf332974db35c6ec2bbe28681948aae8ab3/docs).
 
 ## 0.7.0 · Business-aware coding · Developer preview
