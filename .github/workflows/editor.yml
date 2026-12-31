@@ -1,0 +1,40 @@
+name: VS Code integration
+on:
+  push:
+    branches: [main]
+    paths: ['vscode/**', 'agentnet/**', 'install.py', 'tools/build_extension.py', '.github/workflows/editor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and install the runtime and editor package
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          python tools/build_extension.py
+          cp -r examples/shop "$RUNNER_TEMP/shop"
+          git -C "$RUNNER_TEMP/shop" init -q
+          git -C "$RUNNER_TEMP/shop" add .
+          git -C "$RUNNER_TEMP/shop" -c user.email=trial@example.org -c user.name=Trial commit -qm fixture
+          python install.py "$RUNNER_TEMP/shop"
+          unzip -q dist/*.vsix -d "$RUNNER_TEMP/unpacked"
+      - name: Install VSIX and open a graph in the stable editor
+        run: |
+          mkdir "$RUNNER_TEMP/editor"
+          curl --fail --location --retry 3 --max-time 120 https://update.code.visualstudio.com/latest/linux-x64/stable -o "$RUNNER_TEMP/editor.tgz"
+          tar -xzf "$RUNNER_TEMP/editor.tgz" --strip-components=1 -C "$RUNNER_TEMP/editor"
+          editor="$RUNNER_TEMP/editor/bin/code"
+          "$editor" --extensions-dir "$RUNNER_TEMP/extensions" --install-extension "$PWD/dist/agentnet-context-1.0.0.vsix" --force
+          xvfb-run -a "$editor" --disable-gpu --disable-workspace-trust --disable-telemetry \
+            --user-data-dir="$RUNNER_TEMP/profile" --extensions-dir="$RUNNER_TEMP/clean" \
+            --extensionDevelopmentPath="$RUNNER_TEMP/unpacked/extension" \
+            --extensionTestsPath="$PWD/vscode/native-test.js" "$RUNNER_TEMP/shop"

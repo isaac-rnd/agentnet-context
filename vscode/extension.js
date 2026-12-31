@@ -54,7 +54,7 @@ function stop(root) {
   if (child) child.kill();
 }
 
-async function action(name) {
+async function action(name,term) {
   if (!vscode.workspace.isTrusted) return;
   const folders=vscode.workspace.workspaceFolders;
   const selected=folders?.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick();
@@ -62,12 +62,13 @@ async function action(name) {
   const root=selected.uri.fsPath, prefix=['-p',root];
   if (name==='onboard') {
     const result=await invoke(root,['onboard',root]);
-    return vscode.window.showInformationMessage('AgentNet indexed '+result.nodes+' records. Try '+(result.first_query||'a tracked source file')+'.');
+    vscode.window.showInformationMessage('AgentNet indexed '+result.nodes+' records. Try '+(result.first_query||'a tracked source file')+'.');
+    return result.nodes;
   }
   if (name==='graph') {
     const editor=vscode.window.activeTextEditor;
     const word=editor?.document.getWordRangeAtPosition(editor.selection.active);
-    const query=await vscode.window.showInputBox({title:'AgentNet evidence',prompt:'Search a ticket, symbol or phrase',
+    const query=typeof term==='string'?term:await vscode.window.showInputBox({title:'AgentNet evidence',prompt:'Search a ticket, symbol or phrase',
       value:word?editor.document.getText(word):''});
     if (!query?.trim()) return;
     const result=await invoke(root,[...prefix,'route','--',query.trim()]);
@@ -117,8 +118,8 @@ async function action(name) {
 
 function activate(context) {
   for (const name of ['onboard','graph','watch','stop','access']) {
-    context.subscriptions.push(vscode.commands.registerCommand('agentnet.'+name,async()=>{
-      try { await action(name); }
+    context.subscriptions.push(vscode.commands.registerCommand('agentnet.'+name,async(term)=>{
+      try { return await action(name,term); }
       catch { vscode.window.showErrorMessage('AgentNet could not finish. Check the runtime, index freshness and local access.'); }
     }));
   }
