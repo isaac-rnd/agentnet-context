@@ -1,0 +1,486 @@
+{
+  "replay": {
+    "first": 1567,
+    "followups": [
+      {
+        "action": "unchanged",
+        "full": 1567,
+        "delta": 805,
+        "evidence_sent": 0,
+        "repeated": true
+      },
+      {
+        "action": "edit",
+        "full": 1569,
+        "delta": 952,
+        "evidence_sent": 1,
+        "repeated": false
+      },
+      {
+        "action": "remove",
+        "full": 1273,
+        "delta": 755,
+        "evidence_sent": 0,
+        "repeated": false
+      }
+    ]
+  },
+  "lookups": [
+    {
+      "package": "flask-3.1.1",
+      "query": "Route an incoming request to the matching view function",
+      "target": "flask/app.py:879#dispatch_request",
+      "group": "original",
+      "rank": {
+        "lexical": null,
+        "flat": null,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5758,
+        "flat": 5838,
+        "graph": 5816,
+        "route": 5847
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "Read the signed cookie and restore the session",
+      "target": "flask/sessions.py:337#open_session",
+      "group": "original",
+      "rank": {
+        "lexical": null,
+        "flat": null,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5772,
+        "flat": 5954,
+        "graph": 5956,
+        "route": 5860
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "Default cache lifetime for serving static files in the application",
+      "target": "flask/app.py:281#get_send_file_max_age",
+      "group": "original",
+      "rank": {
+        "lexical": null,
+        "flat": 8,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5969,
+        "flat": 5914,
+        "graph": 5847,
+        "route": 5811
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "Find a registered handler for an HTTP exception",
+      "target": "flask/app.py:744#handle_http_exception",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 2,
+        "graph": 2,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5781,
+        "flat": 5978,
+        "graph": 5980,
+        "route": 5870
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "Convert a view return value to a response object",
+      "target": "flask/app.py:1129#make_response",
+      "group": "new prose",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5894,
+        "flat": 5904,
+        "graph": 5830,
+        "route": 5751
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "Build a URL to an endpoint with the given values",
+      "target": "flask/app.py:1003#url_for",
+      "group": "new prose",
+      "rank": {
+        "lexical": 3,
+        "flat": 2,
+        "graph": 2,
+        "route": 3
+      },
+      "units": {
+        "lexical": 5979,
+        "flat": 5883,
+        "graph": 5934,
+        "route": 5833
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "ensure_sync",
+      "target": "flask/app.py:966#ensure_sync",
+      "group": "identifier",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5943,
+        "flat": 5891,
+        "graph": 5945,
+        "route": 401
+      },
+      "strategy": "exact"
+    },
+    {
+      "package": "flask-3.1.1",
+      "query": "register_blueprint",
+      "target": "flask/sansio/app.py:570#register_blueprint",
+      "group": "identifier",
+      "rank": {
+        "lexical": 2,
+        "flat": 4,
+        "graph": 4,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5780,
+        "flat": 5921,
+        "graph": 5923,
+        "route": 662
+      },
+      "strategy": "exact"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "Enable HTML autoescaping based on filename extension",
+      "target": "jinja2/utils.py:581#select_autoescape",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5945,
+        "flat": 5921,
+        "graph": 5773,
+        "route": 5743
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "Look up a variable in context and return a sentinel when missing",
+      "target": "jinja2/runtime.py:229#resolve_or_missing",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5992,
+        "flat": 5788,
+        "graph": 5790,
+        "route": 5850
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "Compile a template directly from a source string",
+      "target": "jinja2/environment.py:1092#from_string",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5875,
+        "flat": 5801,
+        "graph": 5898,
+        "route": 5710
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "How are template paths relative to the parent resolved",
+      "target": "jinja2/environment.py:944#join_path",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5895,
+        "flat": 5882,
+        "graph": 5938,
+        "route": 5749
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "Load the first template that exists from a list",
+      "target": "jinja2/environment.py:1019#select_template",
+      "group": "new prose",
+      "rank": {
+        "lexical": null,
+        "flat": null,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5797,
+        "flat": 5871,
+        "graph": 5989,
+        "route": 5886
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "Stream the rendering result one string at a time",
+      "target": "jinja2/environment.py:1326#generate",
+      "group": "new prose",
+      "rank": {
+        "lexical": null,
+        "flat": null,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5949,
+        "flat": 5985,
+        "graph": 5865,
+        "route": 5771
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "is_undefined",
+      "target": "jinja2/utils.py:104#is_undefined",
+      "group": "identifier",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5842,
+        "flat": 5819,
+        "graph": 5960,
+        "route": 408
+      },
+      "strategy": "exact"
+    },
+    {
+      "package": "jinja2-3.1.6",
+      "query": "render_async",
+      "target": "jinja2/environment.py:1297#render_async",
+      "group": "identifier",
+      "rank": {
+        "lexical": 2,
+        "flat": 2,
+        "graph": 2,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5784,
+        "flat": 5993,
+        "graph": 5995,
+        "route": 632
+      },
+      "strategy": "exact"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Parse a warning filter into action message category module and line",
+      "target": "_pytest/config/__init__.py:1919#parse_warning_filter",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5843,
+        "flat": 5922,
+        "graph": 5924,
+        "route": 5712
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Bind the fixture function to the request instance",
+      "target": "_pytest/fixtures.py:1142#resolve_fixture_function",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5947,
+        "flat": 5811,
+        "graph": 5813,
+        "route": 5796
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Import a module from a file using importlib mode",
+      "target": "_pytest/pathlib.py:489#import_path",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5958,
+        "flat": 5894,
+        "graph": 5839,
+        "route": 5929
+      },
+      "strategy": "graph"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Hide internal frames in a traceback",
+      "target": "_pytest/_code/code.py:1529#filter_traceback",
+      "group": "original",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5803,
+        "flat": 5853,
+        "graph": 5915,
+        "route": 5891
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Iterate over markers of the node matching a name",
+      "target": "_pytest/nodes.py:338#iter_markers",
+      "group": "new prose",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5863,
+        "flat": 5977,
+        "graph": 5979,
+        "route": 5693
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "Choose test paths from arguments and configuration",
+      "target": "_pytest/config/__init__.py:1340#_decide_args",
+      "group": "new prose",
+      "rank": {
+        "lexical": null,
+        "flat": null,
+        "graph": null,
+        "route": null
+      },
+      "units": {
+        "lexical": 5931,
+        "flat": 5933,
+        "graph": 5964,
+        "route": 5789
+      },
+      "strategy": "lexical"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "bestrelpath",
+      "target": "_pytest/pathlib.py:1019#bestrelpath",
+      "group": "identifier",
+      "rank": {
+        "lexical": 2,
+        "flat": 5,
+        "graph": 5,
+        "route": 2
+      },
+      "units": {
+        "lexical": 5623,
+        "flat": 5816,
+        "graph": 5818,
+        "route": 612
+      },
+      "strategy": "exact"
+    },
+    {
+      "package": "pytest-8.4.2",
+      "query": "resolve_package_path",
+      "target": "_pytest/pathlib.py:839#resolve_package_path",
+      "group": "identifier",
+      "rank": {
+        "lexical": 1,
+        "flat": 1,
+        "graph": 1,
+        "route": 1
+      },
+      "units": {
+        "lexical": 5750,
+        "flat": 5772,
+        "graph": 5854,
+        "route": 425
+      },
+      "strategy": "exact"
+    }
+  ]
+}

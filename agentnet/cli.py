@@ -16,6 +16,12 @@ def main(argv=None):
     parser.add_argument("-c","--config",default="agentnet.json")
     commands=parser.add_subparsers(dest="op",required=True)
     commands.add_parser("ledger",help="Compare local paired usage projections").add_argument("input",type=Path)
+    route=commands.add_parser("route",help="Choose a lookup strategy and optionally request a delta")
+    route.add_argument("query")
+    route.add_argument("--scope",type=json.loads,default={})
+    route.add_argument("--budget",type=int,default=4000)
+    route.add_argument("--since",help="Receipt from the same query, scope and budget")
+    route.add_argument("--metrics",action="store_true")
     setup=commands.add_parser("setup",help="Preview client configuration or check the local MCP connection")
     setup.add_argument("client",choices=["claude","copilot","vscode"])
     setup.add_argument("--check",metavar="TICKET")
@@ -157,8 +163,12 @@ def main(argv=None):
         else:
             engine=Engine(path)
             start=time.perf_counter()
-            raw=engine.query(a.op,a.query,**{k:v for k,v in vars(a).items()
-                              if k in ("budget","scope","as_of","snapshot","mode")})
+            if a.op=="route":
+                from .routing import deliver
+                raw=deliver(engine,a.query,a.scope,a.budget,a.since)
+            else:
+                raw=engine.query(a.op,a.query,**{k:v for k,v in vars(a).items()
+                                  if k in ("budget","scope","as_of","snapshot","mode")})
             print(raw)
             if a.metrics:
                 ms=round((time.perf_counter()-start)*1000,2)

@@ -160,6 +160,9 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op == "route":
+        from .routing import route
+        return route(db,cfg,st,q,scope,day,budget)
     if op == "recall":
         from .memory import recall
         out.update(status="untrusted", ticket=q, warning="Operator notes. Recheck evidence and policy.")

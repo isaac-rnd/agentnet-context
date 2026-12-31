@@ -46,13 +46,20 @@ class TestMCP(Fixture):
             self.assertTrue(info.protocolVersion)
             tools=(await client.list_tools()).tools
             self.assertEqual({t.name for t in tools},
-                             {"change_brief","inspect_evidence","find_context","change_impact","discover_requirements","map_requirements","decision_timeline","extract_links","explore_graph","recall_handover"})
+                             {"route_context","change_brief","inspect_evidence","find_context","change_impact","discover_requirements","map_requirements","decision_timeline","extract_links","explore_graph","recall_handover"})
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             async def run(name,**args):
                 result=await client.call_tool(name,args)
                 self.assertFalse(result.isError,str(result))
                 self.assertIsNone(result.structuredContent)
                 return json.loads(result.content[0].text)
+            route=await run("route_context",query="RET-42",scope={"product":"shop"})
+            self.assertEqual(route["route"],"ticket")
+            retry=await run("route_context",query="RET-42",scope={"product":"shop"},since=route["receipt"])
+            self.assertEqual(retry["delivery"],"delta")
+            self.assertTrue(retry["repeated"])
+            await run("find_context",query="days")
+            self.assertTrue((await run("find_context",query="days"))["repeated"])
             a=await run("change_brief",ticket="RET-42",scope={"product":"shop"})
             self.assertEqual(a["status"],"inspect")
             ref={"key":a["evidence"][0]["id"],"snapshot":a["snapshot"]}

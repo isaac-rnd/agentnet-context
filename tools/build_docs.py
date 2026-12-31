@@ -17,6 +17,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "index": "Quickstart",
+    "routing": "Routing and deltas",
     "behavior": "Behavior Diff",
     "workspace": "Dashboard & memory",
     "mapping": "Business to code",

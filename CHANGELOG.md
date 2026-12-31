@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 · Context and cost optimization · Developer preview
+
+- Add [task routing, scoped delta receipts and repeated-read hints](docs/routing.md) for CLI and MCP. Ask a focused question about ambiguous scope, competing rules or unresolved cases.
+- Reinstall and run sync once for each workspace. Existing retrieval commands keep their defaults. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/2bd1cdf332974db35c6ec2bbe28681948aae8ab3/docs).
+
 ## 0.7.0 · Business-aware coding · Developer preview
 
 - Review decision tables, request implementation and test excerpts in one brief and [compare observed behavior](docs/behavior.md) against policy. The optional behavior_diff MCP tool reads operator-selected files only.

@@ -10,9 +10,11 @@ A ticket says “handle parcel delay.” The policy says express orders get a no
 
 AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
 
-**v0.7.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+**v0.8.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
-**New in v0.7** · [Try the live demo](https://isaac-rnd.github.io/agentnet-context/changes.html) · [Client setup](docs/clients.md) · [Usage ledger](docs/ledger.md) · [Behavior Diff and reviewed examples](docs/behavior.md) · [Run the two examples](tools/demo_behavior.py)
+**New in v0.8** · [Retrieval routing and follow-up context](docs/routing.md) · [Benchmark results](docs/routing.md#what-was-measured)
+
+**Guides from v0.7** · [Try the live demo](https://isaac-rnd.github.io/agentnet-context/changes.html) · [Client setup](docs/clients.md) · [Usage ledger](docs/ledger.md) · [Behavior Diff and reviewed examples](docs/behavior.md) · [Run the two examples](tools/demo_behavior.py)
 
 **Guides from v0.6** · [Interactive dashboard](https://isaac-rnd.github.io/agentnet-context/dashboard.html) · [Incremental connectors](docs/connectors.md#incremental-sharepoint-and-github-reads) · [Graph ranking and handovers](docs/workspace.md) · [Evaluation results](docs/comparison.md)
 

@@ -1,5 +1,12 @@
 """MCP sends the compact JSON once as text to avoid duplicating structured output."""
+import json
+from collections import OrderedDict
+from threading import Lock
+
 from .engine import Engine
+from .features import canonical, count, digest
+from .routing import deliver
+from .store import config
 
 
 def serve(path,base=None,candidate=None):
@@ -10,11 +17,41 @@ def serve(path,base=None,candidate=None):
     engine = Engine(path)
     hints = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
+    recent = OrderedDict()
+    lock = Lock()
+
+    def observe(request,raw,budget):
+        # Process-local. Track no prompts, source bodies or tool arguments.
+        data=json.loads(raw)
+        fingerprint=digest({k:v for k,v in data.items() if k!="receipt"})
+        key=digest(request)
+        with lock:
+            repeated=recent.get(key)==fingerprint
+            recent[key]=fingerprint
+            recent.move_to_end(key)
+            if len(recent)>64:
+                recent.popitem(last=False)
+        if repeated and not data.get("repeated"):
+            warning=canonical(dict(data,repeated=True,hint="Same result. Reuse it or narrow the question."))
+            if count(warning,config(path))<=budget:
+                return warning
+        return raw
+
     def ask(*a, **kw):
         try:
-            return engine.query(*a, **kw)
+            return observe([a,kw],engine.query(*a, **kw),kw["budget"])
         except Exception:
             raise ValueError("AgentNet could not verify this request. Check IDs, budget and index freshness.") from None
+
+    @mcp.tool(annotations=hints, structured_output=False)
+    def route_context(query: str, scope: dict[str,str] | None = None, budget: int = 4000,
+                      since: str | None = None) -> str:
+        """Route a ticket, symbol or question. Pass since only if you retain prior rows. Delta reuse pairs are [new,old] indexes. Stop on clarify or incomplete."""
+        try:
+            reply=deliver(engine,query,scope,budget,since)
+            return observe(["route",query,scope,budget,since],reply,budget)
+        except Exception:
+            raise ValueError("Check query, receipt, budget and index freshness.") from None
 
     @mcp.tool(annotations=hints, structured_output=False)
     def change_brief(ticket: str, scope: dict[str,str] | None = None, budget: int | None = None, examples: bool = False) -> str:
@@ -24,13 +61,13 @@ def serve(path,base=None,candidate=None):
 
     if base and candidate:
         from .behavior import evaluate
-        from .features import canonical
 
         @mcp.tool(annotations=hints, structured_output=False)
         def behavior_diff(ticket: str, scope: dict[str,str] | None = None, budget: int = 3000) -> str:
             """Compare operator-supplied observations with reviewed cases. No code is executed."""
             try:
-                return canonical(evaluate(path,ticket,scope or {},base,candidate,budget=budget))
+                raw=canonical(evaluate(path,ticket,scope or {},base,candidate,budget=budget))
+                return observe(["diff",ticket,scope,budget],raw,budget)
             except Exception:
                 raise ValueError("Check observations, scope, budget and freshness with the operator.") from None
 

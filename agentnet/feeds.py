@@ -95,7 +95,7 @@ def plan(cfg, old, getter, started, output, verified):
         groups[host, base, spec.get("auth_env")].append(spec)
     decisions = {}
     for (host, base, auth), selected in groups.items():
-        headers = {"Accept":"application/json", "User-Agent":"AgentNet-Context/0.7"}
+        headers = {"Accept":"application/json", "User-Agent":"AgentNet-Context/0.8"}
         if auth:
             headers["Authorization"] = os.environ[auth]
         if "permission_seconds" in cfg:

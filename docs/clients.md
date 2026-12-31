@@ -44,7 +44,7 @@ For the [native Copilot harness](https://code.visualstudio.com/docs/agents/refer
       "type": "stdio",
       "command": "C:/path/to/.venv/Scripts/python.exe",
       "args": ["-m","agentnet","-c","C:/path/to/agentnet.json","serve"],
-      "tools": ["change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact","explore_graph","recall_handover"]
+      "tools": ["route_context","change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact","explore_graph","recall_handover"]
     }
   }
 }
@@ -58,6 +58,7 @@ A cloud coding runner is separate from the local environment. This release provi
 
 | Tool | Input |
 |---|---|
+| route_context | query, optional scope, budget and previous receipt as since. [Reconstruct the result](routing.md#apply-a-delta) before continuing. |
 | change_brief | ticket, optional scope, budget and examples flag |
 | behavior_diff | ticket, optional scope and budget, only with an operator-selected pair |
 | discover_requirements | source ID such as POL-9 and optional budget |

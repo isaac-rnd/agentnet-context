@@ -14,6 +14,7 @@ from .features import canonical, digest, quantize, terms, vectors, encoder_confi
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
 CREATE TABLE IF NOT EXISTS memory(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
  kind TEXT, body TEXT, snapshot TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS decisions(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS state(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS node(
  id TEXT PRIMARY KEY, kind TEXT, name TEXT, body TEXT, origin TEXT,
  line INTEGER, rev TEXT, vec BLOB, scale REAL, norm REAL);
+CREATE INDEX IF NOT EXISTS node_name ON node(name,kind);
 CREATE INDEX IF NOT EXISTS origin_idx ON node(origin);
 CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
 CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
@@ -255,7 +257,7 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory"):
+                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory", "receipts"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
                 db.commit()
