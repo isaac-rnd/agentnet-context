@@ -103,6 +103,14 @@ def main(argv=None):
     graph.add_argument("output",type=Path)
     cases=commands.add_parser("review-cases",help="Accept an inspected case table in a separate manifest")
     cases.add_argument("draft",type=Path)
+    cases.add_argument("--target",help="Review a clean Python module, e.g. returns.py#return_allowed")
+    grid=commands.add_parser("expand-cases",help="Expand a finite policy grid into a draft")
+    grid.add_argument("spec",type=Path)
+    grid.add_argument("--output",type=Path,required=True)
+    patch=commands.add_parser("preflight",help="Check staged decisions against reviewed policies")
+    patch.add_argument("--budget",type=int,default=4000)
+    patch.add_argument("--html",type=Path)
+    patch.add_argument("--tests",type=Path)
     cases.add_argument("--output",type=Path,required=True)
     for action in ("case-plan","compare","serve"):
         sub=commands.add_parser(action)
@@ -204,9 +212,17 @@ def main(argv=None):
             print(json.dumps(result,indent=2))
             if result["status"]=="review_response":
                 return 3
+        elif a.op=="expand-cases":
+            from .expressions import expand
+            print(canonical(expand(a.spec,a.output)))
+        elif a.op=="preflight":
+            from .preflight import preflight
+            result=preflight(path,a.budget,a.html,a.tests)
+            print(canonical(result))
+            return {"pass":0,"fail":1}.get(result["status"],3)
         elif a.op=="review-cases":
             from .behavior import review
-            print(canonical(review(path,a.draft,a.output)))
+            print(canonical(review(path,a.draft,a.output,a.target)))
         elif a.op in ("case-plan","compare"):
             from .behavior import evaluate
             data=evaluate(path,a.ticket,a.scope,a.base,getattr(a,"candidate",None))

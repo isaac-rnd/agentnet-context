@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 · Patch preflight
+
+- [Check staged Python decisions](docs/preflight.md) against reviewed policy examples through the CLI, VS Code or a read-only MCP tool.
+- Generate a bounded draft from input domains. Review the clean baseline, then inspect the first failure, compare a nearby passing input and export a regression test.
+- [Try the interactive example](https://isaac-rnd.github.io/agentnet-context/patch.html) with 112 synthetic returns and a corrected patch. Unsupported or uncovered changes prevent a pass.
+- Reinstall the runtime and VSIX, then sync your manifests. Existing unbound Behavior Diff tables still work. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/ca00fb5efb76421d98efe852a48692f59c253153/docs).
+
 ## 1.0.0 · Developer experience and production readiness
 
 - [Install and index](docs/start.md) in one invocation. Run continuous refresh with event detection or polling.

@@ -10,7 +10,7 @@ Replace the example path with your project. For Claude Code, Copilot or filesyst
 python install.py /path/to/project --clients
 ```
 
-This creates an isolated Python runtime under ~/.agentnet/runtime/1.0.0 and builds your first index. Source installs fetch build dependencies. The packaged ZIP with a wheel supports offline core installation when you omit --clients. The installer prints the CLI path, interpreter, private manifest and an example query. Add the printed CLI directory to your PATH for the commands below. The installer leaves your shell and client settings unchanged.
+This creates an isolated Python runtime under ~/.agentnet/runtime/1.1.0 and builds your first index. Source installs fetch build dependencies. The packaged ZIP with a wheel supports offline core installation when you omit --clients. The installer prints the CLI path, interpreter, private manifest and an example query. Add the printed CLI directory to your PATH for the commands below. The installer leaves your shell and client settings unchanged.
 
 If you have already installed AgentNet, run agentnet onboard . in a Git checkout. It finds the project root, creates a private per-project manifest under ~/.agentnet/projects and refreshes its index. Repeated onboarding preserves existing settings. Use a new project path for a new workspace. The supported file types and exclusions are defined in [the scanner](../agentnet/scan.py). Review your tracked files before indexing.
 
@@ -29,16 +29,18 @@ Onboarding indexes tracked code and documentation. It grants no authority to cla
 
 ## Install the VS Code extension
 
-[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.0.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
+[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.1.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
 
 ```sh
-code --install-extension agentnet-context-1.0.0.vsix
+code --install-extension agentnet-context-1.1.0.vsix
 ```
 
 1. Open a trusted Git checkout. If you installed Python yourself, set agentnet.python in user settings to the absolute interpreter path that contains AgentNet. The default is the install.py runtime.
 2. Run AgentNet: Index This Project and then AgentNet: Explore Evidence Graph. Highlight an identifier or type a ticket or search phrase. Choose a result to inspect its neighbors.
 3. Run AgentNet: Start Background Indexing. Stop it before changing credentials. Reopen an exported view after updates.
 4. Run AgentNet: Manage Connector Access to inspect sources, suspend reads or limit access to 15 minutes. The command asks for confirmation before changing access.
+
+5. Run **AgentNet: Check Staged Decisions** to inspect [reviewed cases and the first failing customer](preflight.md).
 
 The extension uses the onboarded private manifest, runs a local Python process and renders a snapshot in a webview. It has no Marketplace dependency. Build the package yourself with python tools/build_extension.py. The release harness exercises command handlers with a simulated editor API, a real installed CLI and Chromium. The [editor integration check](https://github.com/isaac-rnd/agentnet-context/actions/workflows/editor.yml) installs the VSIX and exercises the unpacked package in a separate VS Code development host on Linux.
 

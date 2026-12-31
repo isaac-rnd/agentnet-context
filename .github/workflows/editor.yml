@@ -32,7 +32,7 @@ jobs:
           curl --fail --location --retry 3 --max-time 120 https://update.code.visualstudio.com/latest/linux-deb-x64/stable -o "$RUNNER_TEMP/code.deb"
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$RUNNER_TEMP/code.deb"
           editor=/usr/bin/code
-          "$editor" --extensions-dir "$RUNNER_TEMP/extensions" --install-extension "$PWD/dist/agentnet-context-1.0.0.vsix" --force
+          "$editor" --extensions-dir "$RUNNER_TEMP/extensions" --install-extension "$PWD/dist/agentnet-context-1.1.0.vsix" --force
           xvfb-run -a /usr/share/code/code --disable-gpu --disable-workspace-trust --disable-telemetry \
             --user-data-dir="$RUNNER_TEMP/profile" --extensions-dir="$RUNNER_TEMP/clean" \
             --extensionDevelopmentPath="$RUNNER_TEMP/unpacked/extension" \

@@ -29,5 +29,7 @@ with tempfile.TemporaryDirectory() as tmp:
         page.goto((base/"view1.html").as_uri())
         page.select_option("#action"," --suspend",timeout=4000)
         assert "--suspend" in page.locator("#cmd").inner_text()
+        page.goto((base/"view2.html").as_uri())
+        assert "No staged changes" in page.locator("#reason").inner_text()
         browser.close()
-        print("Both webview templates executed in Chromium.")
+        print("Three webview templates executed in Chromium.")

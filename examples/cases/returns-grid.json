@@ -1,0 +1,14 @@
+{
+  "ticket": "RET-42",
+  "scope": {"product": "shop"},
+  "runner": "returns-grid/1",
+  "domains": {
+    "days": [15, 30, 31, 14, 29, 0, -1],
+    "region": ["south", "north"],
+    "member": [true, false],
+    "final_sale": [false, true],
+    "pilot": [true, false]
+  },
+  "before": "not final_sale and 0 <= days <= 14",
+  "expected": "not final_sale and (0 <= days <= 14 or (14 < days <= 30 and region == 'north' and member and pilot))"
+}

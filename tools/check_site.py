@@ -28,6 +28,19 @@ def check():
             assert "matches" in page.locator("#badge").inner_text().lower()
             page.locator('[data-time="60"]').click()
             assert "late" in page.locator("#badge").inner_text().lower()
+            page.goto((site / "patch.html").as_uri())
+            assert "south" in page.locator("#pair").inner_text()
+            assert "north" in page.locator("#pair").inner_text()
+            assert page.locator("#grid button").count()==112
+            page.select_option("#filter","fail")
+            assert page.locator("#grid button").count()==3
+            page.locator("#grid button").last.click()
+            assert "29" in page.locator("#pair").inner_text()
+            page.locator("#fixed").click()
+            assert "PASS" in page.locator("#flag").inner_text()
+            assert not page.locator("#test").is_visible()
+            page.locator("#fault").click()
+            assert page.locator("#snippet").is_visible()
             page.goto((site / "access.html").as_uri())
             page.locator("#search").fill("jira")
             assert page.locator("#rows tr").count()==1

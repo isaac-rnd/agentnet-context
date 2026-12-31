@@ -91,7 +91,7 @@ def check(db, cfg, st, ticket, scope, day):
         raise ValueError(" ".join(problems))
 
 
-def review(path, draft, output):
+def review(path, draft, output, target=None):
     from .dashboard import private_write
     path, output = Path(path).resolve(), Path(output)
     if output.parent.resolve() != path.parent or output.suffix.lower() != ".json":
@@ -109,6 +109,9 @@ def review(path, draft, output):
         st = require_fresh(db,cfg)
         check(db,cfg,st,ticket,scope,day)
         table["binding"] = binding(cfg,st,ticket,scope,day)
+        if target is not None:
+            from .preflight import bind
+            bind(cfg,st,table,target)
         table["review"] = digest(table)
         if doc != read_json(path):
             raise ValueError("Manifest changed during review")

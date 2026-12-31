@@ -10,11 +10,15 @@ A ticket says “handle parcel delay.” The policy says express orders get a no
 
 AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
 
-**v1.0.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+**v1.1.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
 [Watch the walkthroughs](https://isaac-rnd.github.io/agentnet-context/#walkthroughs) · [Explore the graph](https://isaac-rnd.github.io/agentnet-context/graph.html)
 
-**New in v1.0** · [Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.0.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
+**New in v1.1** · [Try Patch Preflight](https://isaac-rnd.github.io/agentnet-context/patch.html) · [Set up your own cases](docs/preflight.md)
+
+Which customer gets the wrong result if a developer drops a region check? Run `python tools/demo_preflight.py` to check six staged mistakes in a synthetic shop. AgentNet compares a restricted Python function with reviewed decisions and returns the first failure, a one-input contrast when available and a regression example. No client credentials required.
+
+[Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.1.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
 
 From this source directory, install into a private environment and index your Git project.
 

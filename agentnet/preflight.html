@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patch preflight · AgentNet</title>
+<style>
+:root{color-scheme:light;--ink:#172d31;--mute:#536968;--bg:#f4f6f1;--paper:#fff;--line:#d7dfda;--green:#006d5c;--red:#af3620}
+*{box-sizing:border-box}body{background:var(--bg);margin:0;color:var(--ink);font:16px/1.52 system-ui,sans-serif;overflow-wrap:anywhere}
+main{max-width:1050px;margin:auto;padding:30px 24px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}header b{letter-spacing:-.6px;font-size:19px}
+b span{color:var(--green)}small,label,.label{font:600 12px/1.5 ui-monospace,monospace;color:var(--mute);letter-spacing:.05em}
+nav{justify-content:start;gap:5px}button,select{font:inherit;cursor:pointer;border-radius:8px;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:8px 12px;max-width:100%}
+button[aria-pressed=true],button:hover{color:white;background:var(--ink)}:focus-visible{outline:3px solid #2686ef}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;line-height:1.09;margin:12px 0 18px}h2{font-size:21px;letter-spacing:-.03em;margin:0 0 8px}
+p{margin:8px 0 14px}.status{color:var(--green);font-weight:700}.fail{color:var(--red)}.unknown{color:#805900}
+section,.box{border:1px solid var(--line);border-radius:15px;padding:22px;background:var(--paper);margin:16px 0}
+#summary{margin-top:28px}.rule{max-width:76ch}#stats{display:flex;flex-wrap:wrap;gap:12px 28px;padding:14px 0 0;border-top:1px solid var(--line)}
+#stats strong{font-size:26px;padding-right:7px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;table-layout:fixed;text-align:left}th,td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}td{font:15px/1.5 ui-monospace,monospace}.diff{background:#fff2d6}.good{color:var(--green);font-weight:bold}
+pre{white-space:pre-wrap;word-break:break-word;background:#112f32;color:#d0f8de;padding:18px;border-radius:10px;font:14px/1.65 ui-monospace,monospace}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px;margin-top:16px}
+#grid button{padding:8px 3px;font:14px ui-monospace,monospace}#grid .fail{background:#ffe6de;color:var(--red)}#grid .good{background:#def4e8;color:var(--green)}
+#grid button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+footer{color:var(--mute);font-size:14px} [hidden]{display:none!important}
+@media(max-width:600px){main{padding:16px 12px}section,.box{padding:14px}th,td{padding:7px 4px;font-size:13px}button,select{font-size:14px}}
+</style></head><body><main>
+<header><b>AgentNet <span>/</span> Patch preflight</b><small id="kind">PRIVATE SNAPSHOT</small>
+<nav id="switch" hidden><button id="fault">Missing region check</button><button id="fixed">Corrected patch</button></nav></header>
+<div id="summary" aria-live="polite"><div id="flag" class="status"></div><h1 id="headline"></h1><p id="reason"></p></div>
+<select id="targets" aria-label="Review target" hidden></select>
+<article hidden id="report">
+<section><small id="target"></small><div id="policy"></div><div id="stats"></div></section>
+<section id="detail"><div class="row"><h2 id="focus"></h2><small id="field"></small></div>
+<table aria-label="Decision comparison" id="pair"></table>
+<div id="test"><h2 style="margin-top:24px">Regression example</h2><pre id="snippet"></pre></div></section>
+<section id="all"><div class="row"><h2>Reviewed cases</h2>
+<select id="filter" aria-label="Filter cases"><option value="all">All outcomes</option><option value="fail">Failures</option>
+<option value="intended_change">Intended changes</option><option value="preserved">Preserved</option><option value="unknown">Unknown</option></select>
+</div><div id="grid"></div></section></article>
+<footer><p id="note"></p><small id="stamp"></small></footer>
+</main>
+<script type="application/json" id="data">@DATA@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent);
+const add=(parent,tag,text,cls='')=>{const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el};
+const label=x=>x.replaceAll('_',' '), val=x=>JSON.stringify(x);
+const bad=x=>['unexpected_change','missed_change','existing_violation'].includes(x);
+let current,report,active;
+function select(row){
+ active=row;
+ const side=report.first?.id===row.id?report.contrast:null;
+ $('focus').textContent=row.id+' · '+label(row.outcome);
+ $('field').textContent=side?'ONLY '+side.field.toUpperCase()+' DIFFERS':'';
+ const table=$('pair');table.replaceChildren();
+ const group=side?[row,side.case]:[row];
+ const tr=add(table,'tr','');add(tr,'th','Input');group.forEach(r=>add(tr,'th',r.id));
+ for(const key of Object.keys(row.input)){
+  const tr=add(table,'tr','',key===side?.field?'diff':'');add(tr,'th',key);
+  group.forEach(r=>add(tr,'td',val(r.input[key])));
+ }
+ for(const [key,title] of [['before','HEAD'],['expected','Policy'],['candidate','Staged']]){
+  const tr=add(table,'tr','');add(tr,'th',title);
+  group.forEach(r=>add(tr,'td',val(r[key]),key==='candidate'?(bad(r.outcome)?'fail':r.outcome==='unknown'?'unknown':'good'):''));
+ }
+ $('test').hidden=row.id!==report.first?.id;
+ $('snippet').textContent=report.regression||'';
+ for(const b of $('grid').children)b.setAttribute('aria-pressed',String(b.textContent===row.id));
+}
+function grid(){
+ const filter=$('filter').value, box=$('grid');box.replaceChildren();
+ const rows=report.cases.filter(x=>filter==='all'||(filter==='fail'?bad(x.outcome):filter===x.outcome));
+ if(!rows.length){add(box,'span','None');return}
+ for(const r of rows){
+  const btn=add(box,'button',r.id,bad(r.outcome)?'fail':r.outcome==='intended_change'?'good':'');
+  btn.title=label(r.outcome);btn.setAttribute('aria-pressed',String(r.id===active.id));
+  btn.onclick=()=>{select(r);$('detail').scrollIntoView({block:'nearest'})};
+ }
+ if(!rows.includes(active))select(rows[0]);
+}
+function display(){
+ report=current.reports[Number($('targets').value)];
+ $('report').hidden=!report;
+ if(!report)return;
+ $('target').textContent=report.ticket+' · '+report.target+' · '+report.status.toUpperCase();
+ $('policy').replaceChildren();$('stats').replaceChildren();
+ for(const rule of Object.values(report.rules)){
+  add($('policy'),'p',rule.rule,'rule');add($('policy'),'p',rule.id+' · '+rule.owner+' · '+rule.revision,'label');
+ }
+ $('all').hidden=$('detail').hidden=!report.cases;
+ if(!report.cases){add($('stats'),'span',report.reason);return}
+ for(const [key,n] of Object.entries(report.counts)){
+  const block=add($('stats'),'div','');add(block,'strong',n,bad(key)?'fail':'');add(block,'span',label(key)+(n>1&&key.endsWith('_change')?'s':''));
+ }
+ $('filter').value='all';select(report.first||report.cases.find(x=>x.outcome==='intended_change')||report.cases[0]);grid();
+}
+function show(i){
+ current=data[i];
+ $('fault').setAttribute('aria-pressed',String(!i));$('fixed').setAttribute('aria-pressed',String(!!i));
+ const n=current.reports.reduce((n,r)=>n+(r.cases?.length||0),0);
+ $('flag').textContent=current.status.toUpperCase()+'  /  '+n+' CASES CHECKED';
+ $('flag').className='status '+current.status;
+ $('headline').textContent=current.status==='fail'?(data.length>1?'A South member gets 16 extra days.':'The patch breaks a reviewed decision.'):
+  current.status==='pass'?'All reviewed decisions match.':'Coverage is incomplete.';
+ $('reason').textContent=(current.reason||'')+(current.unbound_files?' Unbound files · '+current.unbound_files:'');
+ $('note').textContent=current.warning;
+ $('stamp').textContent='HEAD '+current.head.slice(0,12)+'  /  PATCH '+current.patch.slice(0,12);
+ const targets=$('targets');targets.replaceChildren();targets.hidden=current.reports.length<2;
+ current.reports.forEach((r,index)=>add(targets,'option',r.ticket+' · '+r.target+' · '+r.status).value=index);
+ targets.value=String(Math.max(0,current.reports.findIndex(r=>r.status===current.status)));
+ display();
+}
+if(data.length>1){$('kind').textContent='SYNTHETIC SHOP';$('switch').hidden=false}
+$('fault').onclick=()=>show(0);$('fixed').onclick=()=>show(1);$('targets').onchange=display;$('filter').onchange=grid;show(0);
+</script></body></html>

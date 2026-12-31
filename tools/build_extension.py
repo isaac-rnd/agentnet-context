@@ -43,4 +43,4 @@ def package(dest):
 
 
 if __name__=="__main__":
-    package(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/"dist/agentnet-context-1.0.0.vsix")
+    package(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/"dist/agentnet-context-1.1.0.vsix")

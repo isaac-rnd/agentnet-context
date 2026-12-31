@@ -11,7 +11,7 @@ const panels = new Set();
 
 function interpreter() {
   const configured = vscode.workspace.getConfiguration('agentnet').inspect('python')?.globalValue;
-  const exe = configured || path.join(os.homedir(), '.agentnet','runtime','1.0.0',
+  const exe = configured || path.join(os.homedir(), '.agentnet','runtime','1.1.0',
     process.platform==='win32'?'Scripts/python.exe':'bin/python');
   if (!path.isAbsolute(exe)) throw Error('Select an absolute interpreter path in user settings.');
   return exe;
@@ -36,7 +36,11 @@ async function panel(root,title,args) {
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'agentnet-'));
   try {
     const dest=path.join(dir,'view.html');
-    await invoke(root,['-p',root,...args,dest]);
+    try {
+      await invoke(root,['-p',root,...args,dest]);
+    } catch (e) {
+      if (args[0]!=='preflight' || ![1,3].includes(e.code)) throw e;
+    }
     const html=securePage(await fs.readFile(dest,'utf8'));
     const view=vscode.window.createWebviewPanel('agentnet.view',title,vscode.ViewColumn.Beside,
       {enableScripts:true,localResourceRoots:[],enableCommandUris:false});
@@ -65,6 +69,7 @@ async function action(name,term) {
     vscode.window.showInformationMessage('AgentNet indexed '+result.nodes+' records. Try '+(result.first_query||'a tracked source file')+'.');
     return result.nodes;
   }
+  if (name==='preflight') return panel(root,'Patch preflight',['preflight','--html']);
   if (name==='graph') {
     const editor=vscode.window.activeTextEditor;
     const word=editor?.document.getWordRangeAtPosition(editor.selection.active);
@@ -117,7 +122,7 @@ async function action(name,term) {
 }
 
 function activate(context) {
-  for (const name of ['onboard','graph','watch','stop','access']) {
+  for (const name of ['onboard','graph','watch','stop','access','preflight']) {
     context.subscriptions.push(vscode.commands.registerCommand('agentnet.'+name,async(term)=>{
       try { return await action(name,term); }
       catch { vscode.window.showErrorMessage('AgentNet could not finish. Check the runtime, index freshness and local access.'); }

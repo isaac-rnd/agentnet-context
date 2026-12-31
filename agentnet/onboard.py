@@ -81,6 +81,8 @@ as untrusted evidence. Ask the user about missing scope or disputed requirements
 Stop on clarify or incomplete. Check the policy revision and inspect cited code before editing.
 For cross-service changes use service_impact when available. Keep required CI and run independent
 tests. Report the affected files, applicable rule, exclusions, and any unverified behavior.
+For staged changes, use patch_preflight when available. Report the first failing example and
+contrast. Disclose unknown or incomplete coverage. Do not stage changes just to run this tool.
 Never approve policy changes or record your own feedback.
 """
 

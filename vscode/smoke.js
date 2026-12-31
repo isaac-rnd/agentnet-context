@@ -31,7 +31,7 @@ const extension=require('./extension');
 Module._load=loader;
 (async()=>{
   extension.activate({subscriptions:[]});
-  assert.equal(Object.keys(commands).length,5);
+  assert.equal(Object.keys(commands).length,6);
   api.workspace.isTrusted=false;
   await commands['agentnet.graph']();
   assert.equal(pages.length,0);
@@ -39,8 +39,9 @@ Module._load=loader;
   await commands['agentnet.onboard']();
   await commands['agentnet.graph']();
   await commands['agentnet.access']();
+  await commands['agentnet.preflight']();
   assert.deepEqual(errors,[]);
-  assert.equal(pages.length,2);
+  assert.equal(pages.length,3);
   assert.match(pages[0].webview.html,/return_allowed/);
   assert.match(pages[1].webview.html,/Connector access/);
   for (let i=0;i<pages.length;i++){
@@ -53,5 +54,5 @@ Module._load=loader;
   for(let i=0;i<80&&!messages.some(m=>m.includes('watching'));i++)await new Promise(r=>setTimeout(r,100));
   assert.ok(messages.some(m=>m.includes('watching')));
   await commands['agentnet.stop']();
-  console.log('Five extension commands passed with the local CLI and a simulated VS Code API.');
+  console.log('Six extension commands passed with the local CLI and a simulated VS Code API.');
 })().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>extension.deactivate());
