@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 · Developer experience and production readiness
+
+- [Install and index](docs/start.md) in one invocation. Run continuous refresh with event detection or polling.
+- Package a VS Code extension, Claude Code hook, Copilot profile and a local connector access console with suspension and timed access.
+- [Prepare matched trials](docs/measurement.md) on three pinned Python releases. Verify offline before spending client credits. Live host and billing validation remain outstanding.
+- The Python module entry point now propagates command exit codes. Reinstall and sync existing manifests. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/50b215b0ca8ec1a5135a6cbe49fbcbf7092cf470/docs).
+
 ## 0.9.0 · Autonomous context intelligence · Developer preview
 
 - Add [bounded prefetching, outcome feedback, service impact, expiring team decisions and drift checks](docs/intelligence.md).

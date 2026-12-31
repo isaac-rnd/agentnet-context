@@ -10,9 +10,17 @@ A ticket says “handle parcel delay.” The policy says express orders get a no
 
 AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
 
-**v0.9.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+**v1.0.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
-**New in v0.9** · [Follow a 45-minute rule across three repositories](docs/intelligence.md) · [Prefetch and feedback](docs/intelligence.md#warm-the-next-read) · [Benchmark Claude Code and Copilot](docs/measurement.md)
+**New in v1.0** · [Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.0.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
+
+From this source directory, install into a private environment and index your Git project.
+
+```sh
+python install.py /path/to/project --clients
+```
+
+**Guides from v0.9** · [Follow a 45-minute rule across three repositories](docs/intelligence.md) · [Prefetch and feedback](docs/intelligence.md#warm-the-next-read) · [Benchmark Claude Code and Copilot](docs/measurement.md)
 
 **Guides from v0.8** · [Retrieval routing and follow-up context](docs/routing.md) · [Benchmark results](docs/routing.md#what-was-measured) · [Regression selection and PR reports](docs/regression.md)
 

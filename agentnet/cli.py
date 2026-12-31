@@ -13,8 +13,22 @@ from .store import config, connect, sync, require_fresh
 def main(argv=None):
     parser=argparse.ArgumentParser(prog="agentnet")
     parser.add_argument("--version",action="version",version=__version__)
-    parser.add_argument("-c","--config",default="agentnet.json")
+    target=parser.add_mutually_exclusive_group()
+    target.add_argument("-c","--config",default="agentnet.json")
+    target.add_argument("-p","--project",type=Path,help="Use an onboarded Git checkout")
     commands=parser.add_subparsers(dest="op",required=True)
+    commands.add_parser("onboard").add_argument("root",nargs="?",default=".")
+    for action in ("integrate","hook"):
+        sub=commands.add_parser(action)
+        sub.add_argument("--scope",type=json.loads,default={})
+        if action=="integrate":
+            sub.add_argument("output",type=Path)
+    access=commands.add_parser("access")
+    access.add_argument("--html",type=Path)
+    mode=access.add_mutually_exclusive_group()
+    mode.add_argument("--suspend",action="store_true")
+    mode.add_argument("--resume",action="store_true")
+    mode.add_argument("--lease-minutes",type=int)
     commands.add_parser("ledger",help="Compare local paired usage projections").add_argument("input",type=Path)
     for name in ("prefetch","decisions","drift","services","record-decision"):
         sub=commands.add_parser(name)
@@ -106,6 +120,7 @@ def main(argv=None):
     watch=commands.add_parser("watch")
     watch.add_argument("--interval",type=int,default=300)
     watch.add_argument("--events",action="store_true")
+    watch.add_argument("--auto",action="store_true",help="Use filesystem events when installed, otherwise poll")
     watch.add_argument("--github-port",type=int)
     save=commands.add_parser("remember")
     save.add_argument("ticket")
@@ -128,6 +143,30 @@ def main(argv=None):
     a=parser.parse_args(argv)
     path=Path(a.config)
     try:
+        if a.project:
+            from .onboard import workspace
+            root,path=workspace(a.project)
+            if not path.is_file() or Path(config(path)["_root"])!=root:
+                raise ValueError("Run onboard for this project first")
+        if a.op=="onboard":
+            from .onboard import onboard
+            print(canonical(onboard(a.root)))
+            return 0
+        if a.op=="access":
+            from .access import manage
+            print(canonical(manage(path,a.suspend,a.resume,a.lease_minutes,a.html)))
+            return 0
+        if a.op=="integrate":
+            from .onboard import integrate
+            print(canonical(integrate(path,a.output,a.scope)))
+            return 0
+        if a.op=="hook":
+            from .onboard import hook
+            raw=sys.stdin.read(131073)
+            if len(raw)>131072:
+                raise ValueError("Hook input too large")
+            print(canonical(hook(path,json.loads(raw),a.scope)))
+            return 0
         if a.op=="brief":
             if a.examples:
                 a.op="examples"
@@ -208,7 +247,8 @@ def main(argv=None):
             print(canonical(export(path,a.key,a.output,semantic=a.semantic)))
         elif a.op=="watch":
             from .background import run
-            run(path,a.interval,a.events,a.github_port)
+            from importlib.util import find_spec
+            run(path,a.interval,a.events or (a.auto and find_spec("watchfiles") is not None),a.github_port)
         elif a.op=="sync":
             print(canonical(sync(path)))
         elif a.op=="serve":

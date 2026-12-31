@@ -18,6 +18,11 @@ def check():
             for path in sorted(site.glob("*.html")):
                 page.goto(path.as_uri())
                 assert page.evaluate("document.body.scrollWidth") <= width, (width, path)
+            page.goto((site / "access.html").as_uri())
+            page.locator("#search").fill("jira")
+            assert page.locator("#rows tr").count()==1
+            page.select_option("#action"," --suspend")
+            assert "--suspend" in page.locator("#cmd").inner_text()
             page.goto((site / "changes.html").as_uri())
             assert "south" in page.locator("#caseFocus").inner_text()
             assert page.locator("#results tr").count()==9

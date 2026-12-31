@@ -14,6 +14,26 @@ mkdir ../study/telemetry
 
 Use copilot for a separate study. Set MODEL to the exact identifier reported in client telemetry. The preparer creates detached clones at one revision, alternating run order. Start fresh sessions with equivalent model, permissions, effort and tool limits. Enable AgentNet only in the agentnet arm. Follow [client setup](clients.md) for each isolated index. Keep prompts, review materials and traces outside indexed roots.
 
+## Prepare the public project suite
+
+For repeatable tasks on Humanize 4.11.0, More Itertools 10.5.0 and python-slugify 8.0.4, use the [replay prerequisites](replay.md) and run the following commands from AgentNet. Use a model ID that each respective client reports in its telemetry.
+
+```sh
+python tools/fetch_releases.py ../release-inputs
+python tools/client_suite.py prepare ../release-inputs ../claude-suite --client claude-code --model "$CLAUDE_MODEL" --pairs 2
+python tools/client_suite.py prepare ../release-inputs ../copilot-suite --client copilot --model "$COPILOT_MODEL" --pairs 2
+```
+
+Each suite contains one trial directory per verified release. Read the fixed task in trial.json and use the same text in each arm. Each directory already has a telemetry folder. Follow the rest of this guide per project. Use fresh settings so no hook, profile, or MCP server reaches the native control. Do not expose the reference patches or acceptance scripts to the clients. The preparer creates clean detached Git clones. It does not launch a client.
+
+After blinding, a reviewer can apply each anonymous patch to an independent clean copy of the matching release. In a disposable environment without secrets, run the corresponding acceptance command and the upstream suite before grading.
+
+```sh
+python tools/client_suite.py check humanize-4.11.0 ../review-copy
+```
+
+Replace the project and path for each review. The check executes code from the supplied checkout. The v1.0 local replay verified that all three reference changes passed these checks and 1,366 upstream tests passed with one skip. Neither branded client was available for a paid trial. No dollar savings are inferred from this replay.
+
 ## Capture usage locally
 
 Use a separate, authorized OpenTelemetry export per checkout. Keep raw logs private. Even default signals may contain identifiers or source material. Avoid prompt, tool-content and raw body capture. Honor organization-managed collection settings. Use a dedicated local collector or a permitted export from your existing collector. Avoid mixing unrelated activity.

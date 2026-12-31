@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Connector access · AgentNet</title>
+<style>
+*{box-sizing:border-box}body{background:#edf3f4;color:#143041;font:16px/1.5 system-ui;margin:0}header{background:#102939;color:white;padding:18px 6%;font-weight:700}header span{color:#91ecd6;margin-left:12px;font-weight:400}
+main{max-width:1080px;margin:40px auto;padding:0 5%}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.05em;line-height:1.1}h2{font-size:20px;margin-top:0}section{background:white;border:1px solid #dae4e7;border-radius:16px;padding:24px;margin:18px 0}
+p,small{color:#516876}b{font-size:22px;display:block}#stats{display:flex;gap:30px;flex-wrap:wrap}select,input,code{font:inherit;color:inherit;border:1px solid #becfd5;background:#fff;border-radius:7px;padding:10px;max-width:100%}
+code{display:block;background:#102939;color:#99f4df;font:14px/1.6 monospace;overflow-wrap:anywhere;margin-top:14px}table{border-collapse:collapse;width:100%;text-align:left;margin-top:16px}td,th{padding:12px 3px;border-top:1px solid #d6e2e6;overflow-wrap:anywhere}th,small{text-transform:uppercase;font-size:11px;letter-spacing:.06em}#state{color:#06705f}
+@media(max-width:600px){section{padding:16px}table{table-layout:fixed;font-size:13px}th{font-size:10px}#stats{gap:14px}}
+</style></head>
+<body><header>AgentNet <span>Operator console</span></header>
+<main><h1>Connector access</h1>
+<p id="intro">Private snapshot · Re-export after each change. This page has no network access.</p>
+<section id="stats"><div><small>Index at export</small><b id="state"></b></div><div><small>Sources</small><b id="count"></b></div><div><small>Local grant file</small><b id="grant"></b></div><div><small>Index expiry</small><b id="expiry"></b></div></section>
+<section><h2>Source inventory</h2><input id="search" type="search" aria-label="Filter records" placeholder="Filter by provider, ID or reader">
+<table><thead><tr><th>Record</th><th>Provider</th><th>Type</th><th>Reader</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="empty" hidden>No matching records.</p></section>
+<section><h2>Manage local access</h2><p>Choose an action and run the command on the operator machine with the correct manifest. This applies to the entire index. Provider permissions remain in effect.</p>
+<select aria-label="Local access action" id="action"><option value="">Inspect only</option><option value=" --suspend">Suspend reads and sync</option><option value=" --lease-minutes 15">Allow for 15 minutes</option><option value=" --lease-minutes 60">Allow for one hour</option><option value=" --resume">Remove local time limit and recheck</option></select>
+<code id="cmd"></code><p>Suspension cannot retract previous exports. The last successful sync and the upstream permission window determine freshness.</p></section></main>
+<script type="application/json" id="data">@ACCESS@</script>
+<script>
+const $=id=>document.getElementById(id),d=JSON.parse($('data').textContent);
+$('state').textContent=d.status;$('count').textContent=d.records.length;$('grant').textContent=d.grant;
+$('expiry').textContent=d.valid_until?new Date(d.valid_until*1000).toLocaleString():d.status==='ready'?'No deadline':'Unavailable';
+function filter(){
+ const query=$('search').value.toLowerCase();
+ $('rows').replaceChildren();
+ for(const record of d.records){
+  const values=[record.id,record.provider,record.kind,record.reader];
+  if(!values.some(v=>v.toLowerCase().includes(query)))continue;
+  const r=$('rows').insertRow();
+  for(const value of values)r.insertCell().textContent=value;
+ }
+ $('empty').hidden=$('rows').rows.length>0;
+}
+function update(){$('cmd').textContent='agentnet -c /path/to/private/agentnet.json access'+$('action').value}
+$('search').oninput=filter;$('action').onchange=update;update();filter();
+</script></body></html>

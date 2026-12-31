@@ -247,6 +247,9 @@ def sync(path, getter=None):
     with closing(connect(path)) as db:
         db.execute("BEGIN IMMEDIATE")
         old = state(db)
+        deadline = old.get("local_until")
+        if deadline is not None and time.time()>=deadline:
+            raise ValueError("Local access suspended or expired. Operator must renew access.")
         # Mark invalid before any external reads. A crash requires a new sync.
         writer_id = time.time_ns()
         put(db,"ready",False)
@@ -265,7 +268,7 @@ def sync(path, getter=None):
                 if state(db)["writer"] == writer_id:
                     for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
-                    db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
+                    db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
         if (head["main"] if isinstance(head, dict) else head) != "folder":
@@ -283,6 +286,8 @@ def sync(path, getter=None):
         expires = (started + cfg.get("fresh_seconds",900) if any(
             "provider" in s for s in cfg.get("sources",[])) else 1e20)
         expires = min(expires, cfg.get("_expires", 1e20))
+        if deadline is not None:
+            expires = min(expires,deadline)
         access = None
         if "permission_seconds" in cfg:
             expires = min(expires, started + cfg["permission_seconds"])

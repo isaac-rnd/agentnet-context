@@ -16,6 +16,7 @@ from agentnet.store import sync
 
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
+    "start": "Install & onboard",
     "index": "Quickstart",
     "intelligence": "Autonomous context",
     "measurement": "Client benchmarks",
@@ -64,6 +65,16 @@ def build():
     (OUTPUT / ".agentnet-docs").touch()
     for asset in ("guide.css", "guide.js"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
+    from tools.build_extension import package
+    package(OUTPUT / "agentnet-context-1.0.0.vsix")
+    from agentnet.features import canonical
+    sample=dict(checked=None,valid_until=None,status="Example",grant="required",
+                records=[dict(id=key,provider=provider,reader=reader,kind=kind) for key,provider,reader,kind in [
+                ("OPS-12","jira","delegated","ticket"),("SLA-3","confluence","delegated","policy"),
+                ("PR-17","github_pr","delegated","change"),("RET-42","file","local","ticket")]])
+    template=(ROOT/"agentnet/access.html").read_text(encoding="utf8")
+    (OUTPUT/"access.html").write_text(template.replace("@ACCESS@",canonical(sample))
+        .replace("Private snapshot","Synthetic demo · No accounts connected"),encoding="utf8")
     # Copy only the designated public example, never a database or a user export.
     with tempfile.TemporaryDirectory() as folder:
         for rel in ("agentnet.json", "shop/returns.py", "shop/test_returns.py", "shop/README.md",

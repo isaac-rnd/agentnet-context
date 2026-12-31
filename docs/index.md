@@ -2,6 +2,8 @@
 
 AgentNet Context helps Claude Code and GitHub Copilot find the business rule, implementation and tests behind a change. Explore a working example on your machine with Python 3.11+, SQLite FTS5 and Git.
 
+[Install AgentNet, onboard your project and connect your editor](start.md).
+
 [Trace policy drift across three repositories](intelligence.md) and prepare the next reads.
 
 [Choose a retrieval strategy automatically](routing.md) and pass only changed evidence on a follow-up.
