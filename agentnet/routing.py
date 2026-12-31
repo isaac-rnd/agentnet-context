@@ -90,14 +90,25 @@ def route(db,cfg,st,q,scope,day,budget):
                     if dependency and (DEPENDENCY.fullmatch(name) or name.lower() in
                                        {"what","where","of","who","the","which","are","on","does","is","to","for"}):
                         continue
-                    matches.extend(db.execute("SELECT id FROM node WHERE name=? AND kind IN ('symbol','test') ORDER BY id LIMIT 9",(name,)))
+                    matches.extend(db.execute("SELECT id FROM node WHERE name=? AND kind IN ('symbol','test') AND id NOT LIKE '%~part' ORDER BY id LIMIT 9",(name,)))
                     if len(matches)>8:
                         break
         if direct or matches and not dependency:
             keys=[direct["id"]] if direct else [m[0] for m in matches[:8]]
             out.update(status="review",route="exact",reason="Indexed ID or symbol name",
                        more_matches=len(matches)>8,warning="Discovery only. Verify before editing.")
-            return fit(cfg,out,[evidence(node(db,k),[],True) for k in keys],inner)
+            hits=[evidence(node(db,k),[],True) for k in keys]
+            if len(hits)==1 and hits[0]["kind"] in ("symbol","test") and not keys[0].endswith("~part"):
+                record=node(db,keys[0])
+                whole=db.execute("SELECT body FROM full_unit WHERE id=?",(keys[0],)).fetchone()
+                body=whole[0] if whole else record["body"]
+                if whole or not node(db,keys[0]+"/1~part"):
+                    item=dict(hits[0],excerpt=body,complete_unit=True,line=record["line"],file=record["origin"])
+                    full=fit(cfg,dict(out),[item],inner)
+                    if full.get("evidence"):
+                        return full
+                hits[0]["complete_unit"]=False
+            return fit(cfg,out,hits,inner)
         if dependency and len(matches)==1:
             key=matches[0][0]
             out=generate(db,cfg,st,"impact",key,scope,day,"graph",inner)

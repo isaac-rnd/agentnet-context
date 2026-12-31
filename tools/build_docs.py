@@ -17,6 +17,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "start": "Install & onboard",
+    "repository": "Repository intelligence",
     "verification": "Focus & verification",
     "preflight": "Patch preflight",
     "quickstart": "Quickstart",
@@ -67,8 +68,10 @@ def build():
     (OUTPUT / ".agentnet-docs").touch()
     for asset in ("guide.css", "guide.js"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
+    from agentnet.savings import export as savings
+    savings([ROOT/"examples/paired-usage.json"],OUTPUT/"savings.html")
     from tools.build_extension import package
-    package(OUTPUT / "agentnet-context-1.2.0.vsix")
+    package(OUTPUT / "agentnet-context-1.3.0.vsix")
     from agentnet.features import canonical
     sample=dict(checked=None,valid_until=None,status="Example",grant="required",
                 records=[dict(id=key,provider=provider,reader=reader,kind=kind) for key,provider,reader,kind in [
@@ -125,7 +128,7 @@ def build():
 
         def link(match):
             dest = unescape(match[1])
-            for asset in ("graph.html", "links.html", "dashboard.html", "changes.html", "patch.html", "verify.html"):
+            for asset in ("graph.html", "links.html", "dashboard.html", "changes.html", "patch.html", "verify.html", "savings.html"):
                 if dest == "https://isaac-rnd.github.io/agentnet-context/" + asset and (OUTPUT / asset).exists():
                     return f'href="{asset}"'
             if dest.startswith("https://"):

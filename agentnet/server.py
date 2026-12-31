@@ -47,6 +47,25 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None):
             except Exception:
                 raise ValueError("Check policy, baseline, access and index freshness.") from None
 
+    @mcp.tool(annotations=hints, structured_output=False)
+    def implementation_plan(query: str, scope: dict[str,str] | None = None, window: int = 16000,
+                            reserve: int = 4000, budget: int = 5400) -> str:
+        """Plan a change across code, candidate contracts and tests. Only a governing policy establishes requirements."""
+        from .planning import request
+        try:
+            return canonical(request(path,query,scope,window,reserve,budget))
+        except Exception:
+            raise ValueError("Verify access, task, available context and index freshness.") from None
+
+    @mcp.tool(annotations=hints, structured_output=False)
+    def resume_plan(handle: str) -> str:
+        """Read an operator-shared plan on the same local snapshot. Never reuse stale evidence."""
+        from .planning import request
+        try:
+            return canonical(request(path,handle=handle))
+        except Exception:
+            raise ValueError("Plan unavailable. Ask the operator for a current handoff.") from None
+
     def ask(*a, **kw):
         try:
             return observe([a,kw],engine.query(*a, **kw),kw["budget"])

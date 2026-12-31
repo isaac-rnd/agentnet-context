@@ -14,6 +14,9 @@ from .features import canonical, digest, quantize, terms, vectors, encoder_confi
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS endpoint(kind TEXT,contract TEXT,role TEXT,origin TEXT,line INTEGER,rev TEXT);
+CREATE TABLE IF NOT EXISTS handoff(key TEXT PRIMARY KEY,snapshot TEXT,day TEXT,expires REAL,payload TEXT);
+CREATE TABLE IF NOT EXISTS full_unit(id TEXT PRIMARY KEY,body TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(session TEXT PRIMARY KEY,task TEXT,item TEXT,vote INTEGER,day INTEGER);
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
 CREATE TABLE IF NOT EXISTS memory(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
@@ -67,6 +70,8 @@ def config(path):
             raise ValueError("Chat cannot govern policy")
         feeds.validate(x)
         ids.add(x["id"])
+    if type(cfg.get("discover_history",False)) is not bool:
+        raise ValueError("discover_history must be boolean")
     if type(cfg.get("intelligence",False)) is not bool:
         raise ValueError("intelligence must be boolean")
     if (cfg.get("intelligence") or cfg.get("decision_notes")) and (
@@ -183,6 +188,7 @@ def rebuild(db, cfg, batch, old, changed_model):
     removed = old.keys() - batch.keys()
     for origin in sorted(changed | removed):
         for key, in db.execute("SELECT id FROM node WHERE origin=?", (origin,)).fetchall():
+            db.execute("DELETE FROM full_unit WHERE id=?", (key,))
             db.execute("DELETE FROM ft WHERE id=?", (key,))
         db.execute("DELETE FROM node WHERE origin=?", (origin,))
         db.execute("DELETE FROM syntax_unit WHERE origin=?", (origin,))
@@ -223,6 +229,8 @@ def rebuild(db, cfg, batch, old, changed_model):
                 parts = parse(origin, text)
         for kind, name, line, content in parts:
             key = origin if origin in records else f"{origin}:{line}#{name}"
+            if kind in ("symbol","test") and 1800<len(content)<=10000:
+                db.execute("INSERT OR REPLACE INTO full_unit VALUES(?,?)",(key,content))
             for j, chunk in enumerate(split_text(content)):
                 node_id = key if not j else f"{key}/{j}~part"
                 pending.append((node_id,kind,name,chunk,origin,line,rev))
@@ -266,7 +274,7 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
+                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
@@ -281,6 +289,8 @@ def sync(path, getter=None):
         if state(db)["writer"] != writer_id:
             raise ValueError("Another refresh took precedence")
         changed,removed = rebuild(db,cfg,batch,old.get("versions",{}),model!=old.get("model"))
+        from .topology import reconcile
+        reconciliation=reconcile(db,batch)
         if inventory(config(path))[2] != stamp:
             raise ValueError("Sources changed during sync. Retry.")
         expires = (started + cfg.get("fresh_seconds",900) if any(
@@ -297,6 +307,8 @@ def sync(path, getter=None):
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
+        if old.get("snapshot") != snapshot or "access_file" in cfg or any("provider" in s for s in cfg["sources"]):
+            db.execute("DELETE FROM handoff")
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
         domain = temporal.record(db, cfg, snapshot, versions, started, old.get("decision_scope"))
@@ -315,13 +327,13 @@ def sync(path, getter=None):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
-        return dict(feed_pages=sum(c["pages"] for c in checkpoints.values()),
+        return dict(reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
                     deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions),
                     access=access,snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],

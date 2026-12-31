@@ -196,12 +196,14 @@ def edges(nodes, parsed=()):
 
 
 def history(cfg, available):
-    """Index only commit subjects naming selected tickets, with in-scope file paths."""
+    """Index ticket subjects and optional modal rule hints touching scoped files."""
+    from .discovery import statements
+    discover=cfg.get("discover_history") is True
     tickets = {s["id"] for s in cfg.get("sources", []) if s["kind"] == "ticket"}
     depth = cfg.get("history", 50)
     if type(depth) is not int or not 0 <= depth <= 500:
         raise ValueError("history must be between 0 and 500")
-    if not tickets or not depth:
+    if (not tickets and not discover) or not depth:
         return {}
     raw = git(cfg["_root"], "log", "--no-renames", "--no-ext-diff", "--no-textconv",
               f"-{depth}", "--format=%x1e%H%x00%s", "--name-only", "-z")
@@ -211,7 +213,8 @@ def history(cfg, available):
         if len(fields) < 2 or not re.fullmatch("[0-9a-f]{40,64}",fields[0]):
             continue
         sha, subject = fields[:2]
-        if not tickets.intersection(re.findall(r"[\w]+(?:-[\w]+)*",subject)) or SENSITIVE_PATTERN.search(subject):
+        matched=tickets.intersection(re.findall(r"[\w]+(?:-[\w]+)*",subject))
+        if (not matched and not (discover and any(statements(subject)))) or SENSITIVE_PATTERN.search(subject):
             continue
         paths = ["repo/"+f.lstrip("\n") for f in fields[2:]]
         paths = [p for p in paths if p in available and "\n" not in p][:30]

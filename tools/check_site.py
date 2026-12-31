@@ -28,6 +28,12 @@ def check():
             assert "matches" in page.locator("#badge").inner_text().lower()
             page.locator('[data-time="60"]').click()
             assert "late" in page.locator("#badge").inner_text().lower()
+            page.goto((site / "savings.html").as_uri())
+            assert "SYNTHETIC" in page.locator("#kind").inner_text()
+            assert "1 of 2" in page.locator("#summary").inner_text()
+            page.select_option("#project","returns")
+            assert "1 of 1" in page.locator("#summary").inner_text()
+            assert page.evaluate("document.body.scrollWidth") <= width
             page.goto((site / "verify.html").as_uri())
             assert "20 / 24" in page.locator("#score").inner_text()
             assert page.locator("#remaining details").count()==4

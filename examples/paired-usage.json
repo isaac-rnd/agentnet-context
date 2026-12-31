@@ -1,0 +1,56 @@
+{
+  "client": "codex",
+  "model": "example",
+  "version": "demo",
+  "synthetic": true,
+  "setup_usd": {
+    "native": "0",
+    "agentnet": "0.12"
+  },
+  "runs": [
+    {
+      "project": "returns",
+      "arm": "native",
+      "accepted": true,
+      "seconds": 21,
+      "calls": 4,
+      "input_tokens": 8500,
+      "cached_input": 4300,
+      "output_tokens": 600,
+      "billed_usd": "0.44"
+    },
+    {
+      "project": "returns",
+      "arm": "agentnet",
+      "accepted": true,
+      "seconds": 16,
+      "calls": 2,
+      "input_tokens": 6700,
+      "cached_input": 3250,
+      "output_tokens": 545,
+      "billed_usd": "0.38"
+    },
+    {
+      "project": "delivery",
+      "arm": "native",
+      "accepted": true,
+      "seconds": 32,
+      "calls": 6,
+      "input_tokens": 12800,
+      "cached_input": 6000,
+      "output_tokens": 732,
+      "billed_usd": "0.67"
+    },
+    {
+      "project": "delivery",
+      "arm": "agentnet",
+      "accepted": false,
+      "seconds": 24,
+      "calls": 5,
+      "input_tokens": 9800,
+      "cached_input": 3200,
+      "output_tokens": 720,
+      "billed_usd": "0.56"
+    }
+  ]
+}

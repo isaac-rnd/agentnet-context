@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>AgentNet · Developer measurements</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#143538;font:16px/1.5 system-ui,sans-serif}
+main{max-width:995px;margin:auto;padding:28px 26px}header,nav,.legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header{border-bottom:1px solid #cddbd5;padding-bottom:18px}b{font-size:20px;letter-spacing:-.04em}small{font:600 12px/1.45 monospace;color:#466964;letter-spacing:.07em}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.045em;margin:24px 0 10px}p{margin:7px 0 19px}
+nav{justify-content:start;gap:12px}select{font:inherit;max-width:100%;padding:9px 12px;background:white;border:1px solid #aac6ba;border-radius:8px;color:inherit}
+section{background:white;border:1px solid #ccdad1;padding:20px 26px;border-radius:16px;margin:22px 0;overflow-wrap:anywhere}
+.legend,.metric{display:grid;grid-template-columns:1.5fr 1fr 1fr .8fr;gap:12px;align-items:center;text-align:right;font-variant-numeric:tabular-nums}
+.legend{font-size:14px;font-weight:650}.metric{border-top:1px solid #e1eae5;margin-top:14px;padding:16px 0 3px}
+.metric>:first-child,.legend>:first-child{text-align:left}.metric span{display:block;font-size:18px;font-weight:590}
+i{display:block;background:#9caeae;border-radius:4px;height:6px;margin:7px 0 0 auto}.right{background:#047967}
+.plus{color:#af401e}.minus{color:#026756}#summary{background:#133b3d;color:#f2fff7;font-size:19px;border-radius:12px;padding:16px 19px}
+footer{font-size:14px;color:#496562} strong{color:#006659}
+@media(max-width:650px){main{padding:18px 12px}section{padding:16px 10px}.metric,.legend{font-size:12px;gap:7px;grid-template-columns:1.1fr 1fr 1fr .85fr}.metric span{font-size:13px}.metric>:first-child{text-wrap:balance}#summary{font-size:16px}}
+</style></head>
+<body><main>
+<header><b>AgentNet / Developer measurements</b><small id="kind"></small></header>
+<h1>What did the patch cost?</h1><p id="meta"></p>
+<nav><select id="study" aria-label="Study"></select><select id="project" aria-label="Project"></select></nav>
+<section><div class="legend"><div>Per selection</div><div>Control</div><strong>AgentNet</strong><div>Change</div></div><div id="rows"></div></section>
+<div id="summary" aria-live="polite"></div>
+<footer><p>Change is relative to the control. Lower usage does not establish lower charges. Cached input may already be included in input tokens. Do not add the two. Each selection includes failed attempts.</p>
+<p>USD per accepted patch requires actual charges, setup costs and an acceptance. A dash indicates unavailable data. Shared setup costs appear only in the aggregate. Times and grades are supplied by the operator.</p></footer>
+</main><script id="data" type="application/json">@DATA@</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id);
+function add(parent,tag,s,cls=''){const e=document.createElement(tag);e.textContent=s;e.className=cls;parent.appendChild(e);return e}
+function pct(a,b){if(a===null||b===null||Number(a)===0)return '—';const value=(Number(b)/Number(a)-1)*100;return (value>0?'+':'')+value.toFixed(1)+'%'}
+function show(){
+ const s=data[Number($('study').value)],key=$('project').value, pair=key?s.projects[key]:s.totals;
+ const a=pair.native,b=pair.agentnet;
+ $('kind').textContent=s.synthetic?'SYNTHETIC EXAMPLE':'OPERATOR DATA';
+ $('meta').textContent=s.client+' · Model '+s.model+' · '+a.attempts+' paired task'+(a.attempts===1?'':'s');
+ $('rows').replaceChildren();
+ for(const [field,title] of [['accepted','Accepted'],['calls','Tool calls'],['input_tokens','Input tokens'],['cached_input','Cached input'],['output_tokens','Output tokens'],['seconds','Seconds'],['usd_per_accepted','USD / accepted']]){
+  const row=add($('rows'),'div','','metric');add(row,'div',title);
+  for(const arm of [a,b]){
+   const val=arm[field],box=add(row,'div','');
+   add(box,'span',val===null?'—':Number(val).toLocaleString('en-US',{maximumFractionDigits:6}));
+   if(val!==null)add(box,'i','',arm===b?'right':'').style.width=100*Number(val)/Math.max(+a[field],+b[field],0.00000001)+'%';
+  }
+  const delta=pct(a[field],b[field]);
+  add(row,'div',delta,field==='accepted'||delta==='—'?'':delta.startsWith('+')?'plus':delta.startsWith('-')?'minus':'');
+ }
+ $('summary').textContent='Accepted '+a.accepted+' of '+a.attempts+' without AgentNet and '+b.accepted+' of '+b.attempts+' with it. '+(a.usd_per_accepted===null||b.usd_per_accepted===null?'No verified billing comparison.':'Charges are operator-supplied.');
+}
+function select(){
+ const s=data[Number($('study').value)];
+ $('project').replaceChildren();add($('project'),'option','All projects').value='';
+ for(const name of Object.keys(s.projects))add($('project'),'option',name).value=name;
+ show();
+}
+data.forEach((s,i)=>add($('study'),'option',s.version+' · '+s.client).value=i);
+$('study').value=String(data.length-1);$('study').onchange=select;$('project').onchange=show;select();
+</script></body></html>

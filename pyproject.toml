@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentnet-context"
-version = "1.2.0"
+version = "1.3.0"
 description = "Local business rules and code evidence for coding agents"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -26,4 +26,4 @@ agentnet = "agentnet.cli:main"
 packages = ["agentnet"]
 
 [tool.setuptools.package-data]
-agentnet = ["compact.json", "viewer.html", "dashboard.html", "access.html", "preflight.html"]
+agentnet = ["compact.json", "viewer.html", "dashboard.html", "access.html", "preflight.html", "savings.html"]

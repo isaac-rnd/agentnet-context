@@ -30,6 +30,18 @@ def main(argv=None):
     mode.add_argument("--suspend",action="store_true")
     mode.add_argument("--resume",action="store_true")
     mode.add_argument("--lease-minutes",type=int)
+    savings=commands.add_parser("savings",help="Compare paired execution costs in a standalone report")
+    savings.add_argument("studies",nargs="+",type=Path)
+    savings.add_argument("--html",type=Path,required=True)
+    commands.add_parser("blueprint",help="Discover rule candidates and contract endpoints")
+    plan=commands.add_parser("plan",help="Plan a change under a dynamic context budget")
+    plan.add_argument("query")
+    plan.add_argument("--scope",type=json.loads,default={})
+    plan.add_argument("--window",type=int,default=16000)
+    plan.add_argument("--reserve",type=int,default=4000)
+    plan.add_argument("--budget",type=int,default=5400)
+    plan.add_argument("--share",action="store_true")
+    commands.add_parser("resume-plan",help="Open a current plan from this local index").add_argument("handle")
     session=commands.add_parser("replay-session",help="Analyze a single local JSONL stream without replaying commands")
     session.add_argument("source",help="JSONL path or - for stdin")
     session.add_argument("--client",choices=["codex","claude-code"],required=True)
@@ -81,7 +93,7 @@ def main(argv=None):
     pr.add_argument("--private-case-ids",action="store_true")
     pr.add_argument("--output",type=Path)
     setup=commands.add_parser("setup",help="Preview client configuration or check the local MCP connection")
-    setup.add_argument("client",choices=["claude","copilot","vscode"])
+    setup.add_argument("client",choices=["claude","copilot","codex","vscode"])
     setup.add_argument("--check",metavar="TICKET")
     setup.add_argument("--scope",type=json.loads,default={})
     setup.add_argument("--examples",action="store_true")
@@ -158,6 +170,10 @@ def main(argv=None):
     a=parser.parse_args(argv)
     path=Path(a.config)
     try:
+        if a.op=="savings":
+            from .savings import export
+            print(canonical(export(a.studies,a.html)))
+            return 0
         if a.op=="replay-session":
             from .session import replay
             try:
@@ -171,6 +187,16 @@ def main(argv=None):
             root,path=workspace(a.project)
             if not path.is_file() or Path(config(path)["_root"])!=root:
                 raise ValueError("Run onboard for this project first")
+        if a.op in ("blueprint","plan","resume-plan"):
+            from .planning import request
+            if a.op=="plan":
+                result=request(path,a.query,a.scope,a.window,a.reserve,a.budget,a.share)
+            elif a.op=="resume-plan":
+                result=request(path,handle=a.handle)
+            else:
+                result=request(path)
+            print(canonical(result))
+            return 3 if result["status"] in ("incomplete","clarify") else 0
         if a.op=="onboard":
             from .onboard import onboard
             print(canonical(onboard(a.root)))

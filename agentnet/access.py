@@ -26,6 +26,7 @@ def manage(path,suspend=False,resume=False,minutes=None,html=None):
             put(db,"local_until",0 if suspend else time.time()+minutes*60 if minutes else None)
             db.execute("DELETE FROM cache")
             db.execute("DELETE FROM receipts")
+            db.execute("DELETE FROM handoff")
             db.commit()
         if not suspend:
             sync(path)

@@ -36,6 +36,7 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
     command = sys.executable
     args = ["-I",str(Path(__file__).resolve().with_name("stdio.py")),"-c",str(path),"serve"]
     tools = ["route_context","change_brief","inspect_evidence","find_context","change_impact"]
+    tools.extend(["implementation_plan","resume_plan"])
     if any("target" in t for t in cfg.get("tables", [])):
         tools.append("patch_preflight")
     if cfg.get("repositories"):
@@ -61,7 +62,9 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
         node["type"]="local"
         node["tools"]=tools
     entry = {"servers" if client=="vscode" else "mcpServers":{"agentnet":node}}
-    destination = {"claude":"Claude Code local MCP configuration",
+    if client=="codex":
+        entry={"mcp_servers":{"agentnet":dict(command=command,args=args,enabled_tools=tools)}}
+    destination = {"codex":"Codex MCP configuration (config.toml)","claude":"Claude Code local MCP configuration",
                    "copilot":"~/.copilot/mcp-config.json","vscode":"VS Code MCP user configuration (servers)"}[client]
     binary = "code" if client=="vscode" else client
     installed = find_spec("mcp") is not None
@@ -69,6 +72,9 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
                   client_on_path=bool(shutil.which(binary)),mcp_extra_detected=installed,
                   status="preview",settings_changed=False,
                   disclosure="When enabled, tools may share scoped source text, policy, examples and test observations with your coding model.")
+    if client=="codex":
+        result["toml"]="[mcp_servers.agentnet]\n"+"".join(
+            k+" = "+json.dumps(v,ensure_ascii=False)+"\n" for k,v in entry["mcp_servers"]["agentnet"].items())
     if not installed:
         result["next"]="Install agentnet-context[mcp] in this Python environment."
     if ticket:

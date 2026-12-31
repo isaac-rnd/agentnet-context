@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 · Autonomous repository intelligence
+
+- [Discover rules and contracts](docs/repository.md) after onboarding. New private manifests include relevant Git subjects. Set discover_history to false to disable subject discovery.
+- Reconcile literal HTTP, event and SQL references on refresh. Plan edits under a model context allowance, inspect likely tests and share a snapshot-bound handoff across local MCP clients.
+- Return complete single-symbol extracts when available within the response budget. Add a Codex TOML preview, standalone host probes and a paired usage dashboard.
+- Reinstall the CLI and VSIX, sync existing projects and refresh client configurations. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/880d24e4c68b6754ffdb95490847104aca43d926/docs).
+
 ## 1.2.0 · Context compression and autonomous verification
 
 - [Inspect focused context](docs/verification.md) with exact groups of reviewed cases, predicted source and test excerpts, and the current policy. The opt-in --focus Claude hook can now send reviewed examples and excerpts. Review your integration before upgrading.
