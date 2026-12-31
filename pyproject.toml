@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agentnet-context"
-version = "0.6.0"
+version = "0.7.0"
 description = "Local business rules and code evidence for coding agents"
 requires-python = ">=3.11"
 readme = "README.md"

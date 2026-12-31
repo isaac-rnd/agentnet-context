@@ -8,6 +8,31 @@ from tests.test_engine import Fixture
 
 @skipUnless(importlib.util.find_spec("mcp"),"install AgentNet's mcp extra")
 class TestMCP(Fixture):
+    def test_reviewed_diff(self):
+        from tools.demo_behavior import example
+        folder=self.root/"trial"
+        example(folder)
+        async def check():
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+            args=["-m","agentnet","-c",str(folder/"business.json"),"serve",
+                  "--base",str(folder/"base.json"),"--candidate",str(folder/"candidate.json")]
+            params=StdioServerParameters(command=sys.executable,args=args)
+            async with asyncio.timeout(40), stdio_client(params) as (r,w), ClientSession(r,w) as client:
+                await client.initialize()
+                tools={t.name:t for t in (await client.list_tools()).tools}
+                self.assertTrue(tools["behavior_diff"].annotations.readOnlyHint)
+                self.assertNotIn("base",tools["behavior_diff"].inputSchema["properties"])
+                query=dict(ticket="RET-42",scope={"product":"shop"})
+                brief=await client.call_tool("change_brief",dict(query,examples=True))
+                self.assertEqual(len(json.loads(brief.content[0].text)["examples"]),9)
+                report=await client.call_tool("behavior_diff",query)
+                self.assertEqual(json.loads(report.content[0].text)["first_case"]["id"],"south")
+                (folder/"candidate.json").write_text("{}")
+                report=await client.call_tool("behavior_diff",query)
+                self.assertEqual(json.loads(report.content[0].text)["status"],"unknown")
+        asyncio.run(check())
+
     def test_stdio(self):
         asyncio.run(self.exercise())
 

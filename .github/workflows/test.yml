@@ -16,6 +16,7 @@ jobs:
       - run: python -m pip install '.[mcp,train,syntax,events]'
       - run: python -m unittest discover -v
       - run: python demo.py
+      - run: python tools/demo_behavior.py
       - run: python tools/demo_history.py
       - run: python tools/eval_retrieval.py
       - run: python tools/eval_context.py

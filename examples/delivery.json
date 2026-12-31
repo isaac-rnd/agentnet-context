@@ -1,0 +1,88 @@
+{
+  "root": "orders",
+  "repositories": {
+    "alerts": "alerts"
+  },
+  "allow_folder": true,
+  "sources": [
+    {
+      "id": "OPS-12",
+      "kind": "ticket",
+      "path": "records/event.md"
+    },
+    {
+      "id": "SLA-3",
+      "kind": "policy",
+      "path": "records/event-rule.md"
+    },
+    {
+      "id": "OLD-1",
+      "kind": "policy",
+      "path": "records/event-legacy.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "SLA-3",
+      "tickets": [
+        "OPS-12"
+      ],
+      "owner": "Operations",
+      "field": "alert_time",
+      "from": "2026-01-01",
+      "until": "2035-01-01",
+      "sha256": "6d21199aa569a9844a9b4df996976dcf1739ddd27275774addb636cbc145cafd"
+    }
+  ],
+  "tables": [
+    {
+      "ticket": "OPS-12",
+      "scope": {},
+      "runner": "shipping-fixture/1",
+      "cases": [
+        {
+          "id": "early",
+          "input": {
+            "minutes": 44,
+            "express": true,
+            "deliveries": 1
+          },
+          "before": 0,
+          "expected": 0
+        },
+        {
+          "id": "threshold",
+          "input": {
+            "minutes": 45,
+            "express": true,
+            "deliveries": 1
+          },
+          "before": 0,
+          "expected": 1
+        },
+        {
+          "id": "standard",
+          "input": {
+            "minutes": 45,
+            "express": false,
+            "deliveries": 1
+          },
+          "before": 0,
+          "expected": 0
+        },
+        {
+          "id": "duplicate",
+          "input": {
+            "minutes": 60,
+            "express": true,
+            "deliveries": 2
+          },
+          "before": 2,
+          "expected": 1
+        }
+      ],
+      "binding": "f2bbc4821e557c62104d1575dc938e41a7a95098521122ef270c86dc35bffe60",
+      "review": "f364f0cfe384f94d9ff9c93cb662083df7f6443588af70eaa87802f0a4aa8a93"
+    }
+  ]
+}

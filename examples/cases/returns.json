@@ -1,0 +1,117 @@
+{
+  "ticket": "RET-42",
+  "scope": {
+    "product": "shop"
+  },
+  "runner": "returns-fixture/1",
+  "cases": [
+    {
+      "id": "south",
+      "input": {
+        "days": 15,
+        "region": "south",
+        "member": true,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "nonmember",
+      "input": {
+        "days": 15,
+        "region": "north",
+        "member": false,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "off",
+      "input": {
+        "days": 15,
+        "region": "north",
+        "member": true,
+        "final_sale": false,
+        "pilot": false
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "final",
+      "input": {
+        "days": 15,
+        "region": "north",
+        "member": true,
+        "final_sale": true,
+        "pilot": true
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "negative",
+      "input": {
+        "days": -1,
+        "region": "north",
+        "member": true,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "inclusive",
+      "input": {
+        "days": 30,
+        "region": "north",
+        "member": true,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": true
+    },
+    {
+      "id": "day15",
+      "input": {
+        "days": 15,
+        "region": "north",
+        "member": true,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": true
+    },
+    {
+      "id": "day31",
+      "input": {
+        "days": 31,
+        "region": "north",
+        "member": true,
+        "final_sale": false,
+        "pilot": true
+      },
+      "before": false,
+      "expected": false
+    },
+    {
+      "id": "standard",
+      "input": {
+        "days": 14,
+        "region": "south",
+        "member": false,
+        "final_sale": false,
+        "pilot": false
+      },
+      "before": true,
+      "expected": true
+    }
+  ]
+}

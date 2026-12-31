@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 · Business-aware coding · Developer preview
+
+- Review decision tables, request implementation and test excerpts in one brief and [compare observed behavior](docs/behavior.md) against policy. The optional behavior_diff MCP tool reads operator-selected files only.
+- Existing briefs and standard MCP tool lists remain compatible. Reinstall, then sync each workspace. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/78c98ffd7f5bba30c8eb36ed665a38f56b973ca9/docs).
+
 ## 0.6.0 · Developer preview
 
 - Add [incremental SharePoint and GitHub reads](docs/connectors.md#incremental-sharepoint-and-github-reads) with bounded pagination, transactional cursors and deletion tracking.

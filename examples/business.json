@@ -1,0 +1,163 @@
+{
+  "root": "shop",
+  "allow_folder": true,
+  "sources": [
+    {
+      "id": "RET-42",
+      "kind": "ticket",
+      "path": "records/request.md"
+    },
+    {
+      "id": "POL-9",
+      "kind": "policy",
+      "path": "records/policy.md"
+    },
+    {
+      "id": "PR-17",
+      "kind": "change",
+      "path": "records/change.md"
+    },
+    {
+      "id": "CHAT-71",
+      "kind": "discussion",
+      "path": "records/thread.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "POL-9",
+      "tickets": [
+        "RET-42"
+      ],
+      "field": "return_window",
+      "owner": "Returns operations",
+      "scope": {
+        "product": "shop"
+      },
+      "sha256": "48b7c2687ba483e5dcd81039d47a04e2d9c02e60731d5297aa0553a64e3cbacf",
+      "until": "2035-01-01",
+      "from": "2026-01-01"
+    }
+  ],
+  "tables": [
+    {
+      "ticket": "RET-42",
+      "scope": {
+        "product": "shop"
+      },
+      "runner": "returns-fixture/1",
+      "cases": [
+        {
+          "id": "south",
+          "input": {
+            "days": 15,
+            "region": "south",
+            "member": true,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "nonmember",
+          "input": {
+            "days": 15,
+            "region": "north",
+            "member": false,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "off",
+          "input": {
+            "days": 15,
+            "region": "north",
+            "member": true,
+            "final_sale": false,
+            "pilot": false
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "final",
+          "input": {
+            "days": 15,
+            "region": "north",
+            "member": true,
+            "final_sale": true,
+            "pilot": true
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "negative",
+          "input": {
+            "days": -1,
+            "region": "north",
+            "member": true,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "inclusive",
+          "input": {
+            "days": 30,
+            "region": "north",
+            "member": true,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": true
+        },
+        {
+          "id": "day15",
+          "input": {
+            "days": 15,
+            "region": "north",
+            "member": true,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": true
+        },
+        {
+          "id": "day31",
+          "input": {
+            "days": 31,
+            "region": "north",
+            "member": true,
+            "final_sale": false,
+            "pilot": true
+          },
+          "before": false,
+          "expected": false
+        },
+        {
+          "id": "standard",
+          "input": {
+            "days": 14,
+            "region": "south",
+            "member": false,
+            "final_sale": false,
+            "pilot": false
+          },
+          "before": true,
+          "expected": true
+        }
+      ],
+      "binding": "45a03dc2b2052172f47a1bacfeb7151a3354f9ad08bb6c719646c68237e353a9",
+      "review": "7d2decf79386bd3384a4cd345951189cef31e60d9e849e24288ce156a28c471a"
+    }
+  ]
+}

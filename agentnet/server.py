@@ -2,7 +2,7 @@
 from .engine import Engine
 
 
-def serve(path):
+def serve(path,base=None,candidate=None):
     from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
 
@@ -17,9 +17,22 @@ def serve(path):
             raise ValueError("AgentNet could not verify this request. Check IDs, budget and index freshness.") from None
 
     @mcp.tool(annotations=hints, structured_output=False)
-    def change_brief(ticket: str, scope: dict[str,str] | None = None, budget: int = 1500) -> str:
-        """Before editing a business ticket, find governing rules, candidate symbols and tests. Stop on clarify or incomplete."""
-        return ask("brief",ticket,scope=scope,budget=budget)
+    def change_brief(ticket: str, scope: dict[str,str] | None = None, budget: int | None = None, examples: bool = False) -> str:
+        """Find rules, code and tests. Set examples=true for reviewed behaviors and source excerpts. Stop on clarify or incomplete."""
+        return ask("examples" if examples else "brief",ticket,scope=scope,
+                   budget=budget if budget is not None else (4000 if examples else 1500))
+
+    if base and candidate:
+        from .behavior import evaluate
+        from .features import canonical
+
+        @mcp.tool(annotations=hints, structured_output=False)
+        def behavior_diff(ticket: str, scope: dict[str,str] | None = None, budget: int = 3000) -> str:
+            """Compare operator-supplied observations with reviewed cases. No code is executed."""
+            try:
+                return canonical(evaluate(path,ticket,scope or {},base,candidate,budget=budget))
+            except Exception:
+                raise ValueError("Check observations, scope, budget and freshness with the operator.") from None
 
     @mcp.tool(annotations=hints, structured_output=False)
     def inspect_evidence(key: str, snapshot: str, budget: int = 3000) -> str:

@@ -221,7 +221,7 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
                 hit["ranks"] = signals[k]
             hits.append(hit)
         return fit(cfg,out,hits,budget)
-    if op not in ("brief","suggest"):
+    if op not in ("brief","suggest","examples"):
         raise ValueError("Unsupported operation")
     key="src/"+q
     ticket=node(db,key)
@@ -285,6 +285,9 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
         item=evidence(r,paths.get(r["id"]))
         item.update(pairs.get(r["id"], {}))
         results.append(item)
+    if op=="examples":
+        from .behavior import enrich
+        return enrich(db,cfg,st,out,results,day,budget)
     return fit(cfg,out,results,budget)
 
 

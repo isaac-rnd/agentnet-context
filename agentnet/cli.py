@@ -29,7 +29,18 @@ def main(argv=None):
     graph.add_argument("--semantic", action="store_true")
     graph.add_argument("key")
     graph.add_argument("output",type=Path)
-    for name in ("sync","status","serve"):
+    cases=commands.add_parser("review-cases",help="Accept an inspected case table in a separate manifest")
+    cases.add_argument("draft",type=Path)
+    cases.add_argument("--output",type=Path,required=True)
+    for action in ("case-plan","compare","serve"):
+        sub=commands.add_parser(action)
+        if action!="serve":
+            sub.add_argument("ticket")
+            sub.add_argument("--scope",type=json.loads,default={})
+        sub.add_argument("--base",type=Path,required=action=="compare")
+        if action!="case-plan":
+            sub.add_argument("--candidate",type=Path,required=action=="compare")
+    for name in ("sync","status"):
         commands.add_parser(name)
     watch=commands.add_parser("watch")
     watch.add_argument("--interval",type=int,default=300)
@@ -49,12 +60,28 @@ def main(argv=None):
         if name=="brief":
             sub.add_argument("--scope",type=json.loads,default={})
             sub.add_argument("--as-of")
+            sub.add_argument("--examples", action="store_true")
+            sub.set_defaults(budget=None)
         if name in ("brief","search"):
             sub.add_argument("--mode",choices=["graph","flat","lexical"],default="graph")
     a=parser.parse_args(argv)
     path=Path(a.config)
     try:
-        if a.op=="train":
+        if a.op=="brief":
+            if a.examples:
+                a.op="examples"
+            if a.budget is None:
+                a.budget=4000 if a.examples else 1500
+        if a.op=="review-cases":
+            from .behavior import review
+            print(canonical(review(path,a.draft,a.output)))
+        elif a.op in ("case-plan","compare"):
+            from .behavior import evaluate
+            data=evaluate(path,a.ticket,a.scope,a.base,getattr(a,"candidate",None))
+            print(canonical(data))
+            if a.op=="compare":
+                return {"pass":0,"fail":1,"unknown":3}[data["status"]]
+        elif a.op=="train":
             from .compact import train
             groups=json.loads(a.phrases.read_text(encoding="utf-8"))
             model=train(groups)
@@ -93,7 +120,9 @@ def main(argv=None):
             print(canonical(sync(path)))
         elif a.op=="serve":
             from .server import serve
-            serve(path)
+            if bool(a.base)!=bool(a.candidate):
+                raise ValueError("Supply both observation files or neither")
+            serve(path,a.base,a.candidate)
         elif a.op=="status":
             with closing(connect(path)) as db:
                 st=require_fresh(db,config(path))
