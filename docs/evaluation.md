@@ -30,7 +30,7 @@ python tools/trials.py prepare /path/to/project ../claude-trial --client claude-
 python tools/trials.py prepare /path/to/project ../copilot-trial --client copilot --model MODEL_ID --pairs 3 --task "Implement OPS-12 and verify the express alert boundary."
 ```
 
-Replace MODEL_ID with the model used for that client. Each command creates six independent local clones and one private trial.json. It takes the committed HEAD, omits uncommitted files, removes the clone's origin and alternates which arm goes first. Budget disk space for the full history of each copy. Checkouts isolate file edits. They do not sandbox a client with shell access. Keep unrelated directories inaccessible to the client.
+Replace MODEL_ID with the model used for that client. Each command creates six independent local clones and two private files. The trial.json file records the study. The [ledger.json template](ledger.md) omits the task and checkout paths. It takes the committed HEAD, omits uncommitted files, removes the clone's origin and alternates which arm goes first. Budget disk space for the full history of each copy. Checkouts isolate file edits. They do not sandbox a client with shell access. Keep unrelated directories inaccessible to the client.
 
 ## Run and score
 

@@ -1,0 +1,115 @@
+{
+  "client": "claude-code",
+  "model": "example-only",
+  "synthetic": true,
+  "setup_usd": {
+    "native": "0",
+    "agentnet": "0.20"
+  },
+  "runs": [
+    {
+      "pair": "pair-0",
+      "arm": "native",
+      "accepted": true,
+      "used": false,
+      "tool_calls": 6,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": [
+        {
+          "receipt": "demo-0",
+          "usd": "1.00"
+        }
+      ],
+      "events": [
+        {
+          "id": "request-0",
+          "name": "claude_code.api_request",
+          "input_tokens": 800,
+          "cache_read_tokens": 100,
+          "cache_creation_tokens": 50,
+          "output_tokens": 150,
+          "cost_usd_micros": 700000
+        }
+      ]
+    },
+    {
+      "pair": "pair-0",
+      "arm": "agentnet",
+      "accepted": true,
+      "used": true,
+      "tool_calls": 4,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": [
+        {
+          "receipt": "demo-1",
+          "usd": "0.70"
+        }
+      ],
+      "events": [
+        {
+          "id": "request-1",
+          "name": "claude_code.api_request",
+          "input_tokens": 800,
+          "cache_read_tokens": 100,
+          "cache_creation_tokens": 50,
+          "output_tokens": 150,
+          "cost_usd_micros": 700000
+        }
+      ]
+    },
+    {
+      "pair": "pair-1",
+      "arm": "native",
+      "accepted": true,
+      "used": false,
+      "tool_calls": 6,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": [
+        {
+          "receipt": "demo-2",
+          "usd": "1.00"
+        }
+      ],
+      "events": [
+        {
+          "id": "request-2",
+          "name": "claude_code.api_request",
+          "input_tokens": 800,
+          "cache_read_tokens": 100,
+          "cache_creation_tokens": 50,
+          "output_tokens": 150,
+          "cost_usd_micros": 700000
+        }
+      ]
+    },
+    {
+      "pair": "pair-1",
+      "arm": "agentnet",
+      "accepted": false,
+      "used": false,
+      "tool_calls": 4,
+      "retries": 1,
+      "review_seconds": 90,
+      "charges": [
+        {
+          "receipt": "demo-3",
+          "usd": "0.70"
+        }
+      ],
+      "events": [
+        {
+          "id": "request-3",
+          "name": "claude_code.api_request",
+          "input_tokens": 800,
+          "cache_read_tokens": 100,
+          "cache_creation_tokens": 50,
+          "output_tokens": 150,
+          "cost_usd_micros": 700000
+        }
+      ]
+    }
+  ]
+}

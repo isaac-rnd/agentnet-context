@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -18,6 +19,10 @@ class TestTrials(TestCase):
             out = repo.parent / "work"
             trial = prepare(repo, out, "change", "copilot", "test-model", 2)
             rows = trial["runs"]
+            ledger = json.loads((out/"ledger.json").read_text())
+            self.assertNotIn("task",ledger)
+            self.assertEqual([r["arm"] for r in ledger["runs"]],[r["arm"] for r in rows])
+            self.assertIsNone(ledger["runs"][1]["used"])
             self.assertEqual([r["arm"] for r in rows], ["native", "agentnet", "agentnet", "native"])
             with self.assertRaises(ValueError):
                 summarize(trial)

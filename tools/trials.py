@@ -36,6 +36,14 @@ def prepare(repo, out, task, client, model, repeats):
     study = dict(client=client, model=model, revision=revision, task=task, runs=rows)
     with (out / "trial.json").open("x", encoding="utf8") as stream:
         json.dump(study, stream, indent=2)
+    # Keep ticket content, paths and raw telemetry out of the usage importer.
+    projection = dict(client=client, model=model, setup_usd=dict.fromkeys(ARMS),
+                      runs=[dict(pair=str(r["pair"]), arm=r["arm"], accepted=None,
+                                 used=False if r["arm"]=="native" else None, tool_calls=None,
+                                 retries=None, review_seconds=None, charges=None, events=[])
+                            for r in rows])
+    with (out / "ledger.json").open("x", encoding="utf8") as stream:
+        json.dump(projection,stream,indent=2)
     return study
 
 

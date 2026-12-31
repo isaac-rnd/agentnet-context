@@ -27,6 +27,7 @@ GUIDES = {
     "embeddings": "Local models",
     "architecture": "Design & validation",
     "comparison": "Evaluation results",
+    "ledger": "Usage ledger",
     "evaluation": "Measure a task",
     "replay": "Open-source trials",
     "contributing": "Contributing",
@@ -70,6 +71,14 @@ def build():
             target = Path(folder) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / "examples" / rel, target)
+        from tools.demo_behavior import example
+        demo_root = Path(folder) / "returns"
+        example(demo_root)
+        diff = OUTPUT / "changes.html"
+        dashboard(demo_root / "business.json", "RET-42", diff, scope={"product":"shop"},
+                  base=demo_root/"base.json", candidate=demo_root/"candidate.json")
+        diff.write_text(diff.read_text(encoding="utf8").replace(">Developer workspace<",
+                        ">Example workspace · Synthetic data<"),encoding="utf8")
         policy = Path(folder) / "records/policy.md"
         policy.write_text(policy.read_text().replace("North","South"))
         manifest = Path(folder) / "agentnet.json"
@@ -93,7 +102,7 @@ def build():
 
         def link(match):
             dest = unescape(match[1])
-            for asset in ("graph.html", "links.html", "dashboard.html"):
+            for asset in ("graph.html", "links.html", "dashboard.html", "changes.html"):
                 if dest == "https://isaac-rnd.github.io/agentnet-context/" + asset and (OUTPUT / asset).exists():
                     return f'href="{asset}"'
             if dest.startswith("https://"):

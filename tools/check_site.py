@@ -18,6 +18,16 @@ def check():
             for path in sorted(site.glob("*.html")):
                 page.goto(path.as_uri())
                 assert page.evaluate("document.body.scrollWidth") <= width, (width, path)
+            page.goto((site / "changes.html").as_uri())
+            assert "south" in page.locator("#caseFocus").inner_text()
+            assert page.locator("#results tr").count()==9
+            page.locator("#caseFilter").select_option("problem")
+            assert page.locator("#results tr").count()==1
+            page.locator("#caseFilter").select_option("ok")
+            page.locator("#results button",has_text="inclusive").click()
+            assert "30" in page.locator("#caseFocus").inner_text()
+            page.locator("#graphTab").click()
+            assert page.locator("#plot").is_visible()
             page.goto((site / "dashboard.html").as_uri())
             page.locator(".node",has_text="return_allowed").click()
             assert "test_standard" in page.locator("#detail").inner_text()

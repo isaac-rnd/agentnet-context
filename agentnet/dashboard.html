@@ -72,6 +72,16 @@ nav{gap:12px;font-size:13px}
 #plot{height:335px}
 th,td{font-size:12px;padding:8px 3px}td:last-child,th:last-child{display:none}
 }
+#compare .row{margin-bottom:12px}
+#compare .problem{color:#9c331a;background:#fff4eb}
+#caseFocus{background:#f2f7f8;padding:17px;border-radius:12px;margin-bottom:20px;overflow-wrap:anywhere}
+#caseFocus .row{gap:6px;justify-content:start}
+#caseFocus .row div{padding:12px;background:white;flex:1;min-width:70px;border-radius:9px}
+#caseFocus strong{display:block}
+#compare table{table-layout:fixed}
+#compare th:last-child,#compare td:last-child{display:table-cell}
+#compare select{border:1px solid #ccd9de;padding:8px;font:inherit;color:inherit;border-radius:8px}
+@media(max-width:600px){#caseFocus .row div{flex-basis:44%}#compare th:nth-child(2),#compare td:nth-child(2){display:none}}
 </style></head>
 <body>
 <header><div class="bar">
@@ -81,7 +91,15 @@ th,td{font-size:12px;padding:8px 3px}td:last-child,th:last-child{display:none}
 <div class="over">Developer workspace</div>
 <div class="row"><h1 id="title"></h1><span id="flag" class="tag"></span></div>
 <p id="summary"></p>
-<nav aria-label="Review views"><button id="graphTab">Evidence graph</button><button id="policyTab">Policy review</button><button id="diagTab">Diagnostics</button></nav>
+<nav aria-label="Review views"><button id="compareTab" hidden>Behavior Diff</button><button id="graphTab">Evidence graph</button><button id="policyTab">Policy review</button><button id="diagTab">Diagnostics</button></nav>
+<section class="panel" id="compare" hidden>
+<div class="row"><h2>Behavior Diff</h2><span id="verdict" class="tag"></span></div>
+<p id="description"></p>
+<div id="caseFocus" aria-live="polite"></div>
+<div class="row"><strong id="tally"></strong>
+<select id="caseFilter" aria-label="Filter test outcomes"><option value="all">All cases</option><option value="problem">Needs attention</option><option value="ok">Matches rule</option></select></div>
+<table><thead><tr><th>Case</th><th>Base</th><th>Required</th><th>Patch</th><th>Outcome</th></tr></thead><tbody id="results"></tbody></table>
+<p id="limits"></p></section>
 <section id="graph" class="cols">
 <article><div class="row"><strong id="count"></strong><input type="search" id="filter" aria-label="Find evidence" placeholder="Find evidence…"></div>
 <div id="matches"></div><div id="plot"></div>
@@ -118,12 +136,12 @@ if(changed)$('flag').classList.add('warn');
 $('count').textContent=D.rows.length+' nodes  ·  '+D.edges.length+' edges';
 $('stats').textContent='Encoder  '+D.provider+'   ·   '+D.cached+' cached responses in workspace   ·   Synced '+new Date(D.synced*1000).toLocaleString();
 function tab(id){
-  for(const name of ['graph','policy','diag']){
+  for(const name of ['graph','policy','diag','compare']){
     $(name).hidden=name!==id;
     $(name+'Tab').setAttribute('aria-pressed',String(id===name));
   }
 }
-for(const name of ['graph','policy','diag'])$(name+'Tab').onclick=()=>tab(name);
+for(const name of ['graph','policy','diag','compare'])$(name+'Tab').onclick=()=>tab(name);
 const spots=[[50,50],[83,50],[17,82],[17,18],[82,16],[50,14],[82,84],[50,86],[17,50]];
 const neighbors=id=>D.edges.filter(([a,_,b])=>a===id || b===id);
 const other=([a,_,b],id)=>a===id?b:a;
@@ -219,4 +237,45 @@ for(const {rule:r,text,receipt,revision} of D.rules){
   make(panel,'code','agentnet approve review-'+r.source+'.json --output reviewed.json');
 }
 show('src/'+D.ticket);
+if(D.comparison){
+  const c=D.comparison,rows=c.cases||[];
+  $('compareTab').hidden=false;
+  $('verdict').textContent=c.status.toUpperCase();
+  if(c.status!=='pass')$('verdict').classList.add('warn');
+  $('description').textContent=c.reason||[c.runner,c.as_of,'Scope '+JSON.stringify(c.scope),'Review '+c.review.slice(0,12)].join(' · ');
+  $('limits').textContent=c.warning||'';
+  const good=row=>['preserved','intended_change'].includes(row.outcome);
+  const returns=c.runner==='returns-fixture/1';
+  const label=v=>returns&&typeof v==='boolean'?(v?'Allow':'Reject'):v===null?'Unknown':JSON.stringify(v);
+  function focus(row){
+    const box=$('caseFocus');box.replaceChildren();
+    box.hidden=!row;
+    if(!row)return;
+    make(box,'div',row.id+' · '+row.outcome.replaceAll('_',' '),'over');
+    if(returns){
+      const x=row.input;
+      make(box,'h2',[x.region,x.member?'member':'nonmember','· Day '+x.days].join(' '));
+      make(box,'p',[(x.pilot?'Pilot on':'Pilot off'),x.final_sale?'Final sale':'Ordinary sale'].join(' · '));
+    }else make(box,'h2',Object.entries(row.input).map(([k,v])=>k.replaceAll('_',' ')+' '+String(v)).join('  /  '));
+    const group=make(box,'div','','row');
+    for(const [key,title] of [['before','Prior expectation'],['base','Base result'],['expected','Required'],['candidate','Patch result']]){
+      const panel=make(group,'div','');
+      make(panel,'small',title);make(panel,'strong',label(row[key]));
+    }
+    make(box,'small','Select a case below to inspect its inputs. Review the policy and evidence before editing.');
+  }
+  function render(){
+    const filter=$('caseFilter').value;
+    const shown=rows.filter(r=>filter==='all'||(filter==='ok')===good(r));
+    $('tally').textContent=shown.length+' of '+rows.length+' cases · '+rows.filter(r=>!good(r)).length+' flagged';
+    $('results').replaceChildren();focus(shown[0]);
+    for(const row of shown){
+      const tr=make($('results'),'tr','',good(row)?'':'problem');
+      make(make(tr,'td',''),'button',row.id).onclick=()=>focus(row);
+      for(const k of ['base','expected','candidate'])make(tr,'td',label(row[k]));
+      make(tr,'td',row.outcome.replaceAll('_',' '));
+    }
+  }
+  $('caseFilter').onchange=render;render();tab('compare');
+}
 </script></body></html>

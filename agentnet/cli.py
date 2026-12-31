@@ -15,6 +15,14 @@ def main(argv=None):
     parser.add_argument("--version",action="version",version=__version__)
     parser.add_argument("-c","--config",default="agentnet.json")
     commands=parser.add_subparsers(dest="op",required=True)
+    commands.add_parser("ledger",help="Compare local paired usage projections").add_argument("input",type=Path)
+    setup=commands.add_parser("setup",help="Preview client configuration or check the local MCP connection")
+    setup.add_argument("client",choices=["claude","copilot","vscode"])
+    setup.add_argument("--check",metavar="TICKET")
+    setup.add_argument("--scope",type=json.loads,default={})
+    setup.add_argument("--examples",action="store_true")
+    setup.add_argument("--base",type=Path)
+    setup.add_argument("--candidate",type=Path)
     train=commands.add_parser("train",help="Train a compact encoder on groups of related phrases")
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
@@ -22,6 +30,9 @@ def main(argv=None):
     dash=commands.add_parser("dashboard",help="Export a private ticket review")
     dash.add_argument("ticket")
     dash.add_argument("output",type=Path)
+    dash.add_argument("--scope",type=json.loads,default={})
+    dash.add_argument("--base",type=Path)
+    dash.add_argument("--candidate",type=Path)
     review=commands.add_parser("approve",help="Accept a reviewed revision in a new manifest")
     review.add_argument("receipt",type=Path)
     review.add_argument("--output",type=Path,required=True)
@@ -72,7 +83,16 @@ def main(argv=None):
                 a.op="examples"
             if a.budget is None:
                 a.budget=4000 if a.examples else 1500
-        if a.op=="review-cases":
+        if a.op=="ledger":
+            from .ledger import report
+            print(json.dumps(report(a.input),indent=2))
+        elif a.op=="setup":
+            from .setup_client import setup
+            result=setup(path,a.client,a.check,a.scope,a.examples,a.base,a.candidate)
+            print(json.dumps(result,indent=2))
+            if result["status"]=="review_response":
+                return 3
+        elif a.op=="review-cases":
             from .behavior import review
             print(canonical(review(path,a.draft,a.output)))
         elif a.op in ("case-plan","compare"):
@@ -106,7 +126,7 @@ def main(argv=None):
             print(canonical(dict(operation=a.op,ticket=a.ticket)))
         elif a.op=="dashboard":
             from .dashboard import export
-            print(canonical(export(path,a.ticket,a.output)))
+            print(canonical(export(path,a.ticket,a.output,scope=a.scope,base=a.base,candidate=a.candidate)))
         elif a.op=="approve":
             from .dashboard import approve
             print(canonical(approve(path,a.receipt,a.output)))

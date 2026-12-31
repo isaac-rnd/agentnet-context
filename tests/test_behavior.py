@@ -42,6 +42,27 @@ class Behavior(Fixture):
         sync(self.path)
         return self.observe(self.patch,self.base)
 
+    def test_one_call_equivalence(self):
+        from tools.eval_brief import measure
+        result=measure()
+        self.assertEqual(result["verified_examples"],9)
+        self.assertLess(result["brief_with_examples"]["local_units"],
+                        result["brief_and_two_inspections"]["local_units"])
+
+    def test_unresolved_and_mixed_schema(self):
+        file=self.root/"mixed.json"
+        table=read_json(self.root/"cases/returns.json")
+        table["cases"][0]["expected"]=None
+        table["cases"][1]["input"]["optional"]=True
+        file.write_text(json.dumps(table))
+        output=self.root/"mixed-reviewed.json"
+        review(self.path,file,output)
+        sync(output)
+        brief=json.loads(Engine(output).query("examples",self.ticket,scope=self.scope,budget=4000))
+        self.assertEqual(brief["status"],"clarify")
+        self.assertNotIn("example_columns",brief)
+        self.assertEqual(brief["examples"][0]["intent"],"unresolved")
+
     def test_six_faults(self):
         self.observe(self.base)
         changes = {"south":("region == 'north' and ",""),"nonmember":("member and ",""),

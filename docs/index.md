@@ -2,7 +2,9 @@
 
 AgentNet Context helps Claude Code and GitHub Copilot find the business rule, implementation and tests behind a change. Explore a working example on your machine with Python 3.11+, SQLite FTS5 and Git.
 
-[Catch a business regression even when the old test passes](behavior.md).
+[Inspect a failing patch in the browser](https://isaac-rnd.github.io/agentnet-context/changes.html) or [run the business checks locally](behavior.md).
+
+[Connect your coding client](clients.md) and [compare cost per accepted patch](ledger.md).
 
 [Try the ticket dashboard](https://isaac-rnd.github.io/agentnet-context/dashboard.html) or [review a changed policy locally](workspace.md#review-a-policy-in-the-dashboard).
 

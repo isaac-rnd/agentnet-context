@@ -49,6 +49,7 @@ def validate(rows):
         if not isinstance(key, str) or not re.fullmatch(r"[\w.-]{1,64}", key) or key in ids:
             raise ValueError("Invalid or duplicate case ID")
         if (not isinstance(args, dict) or not args or not all(scalar(v) for v in args.values())
+                or any(re.search(r"(?i)password|secret|api[_-]?key|access[_-]?token",k) for k in args)
                 or canonical(args) in inputs or not scalar(row["before"])
                 or row["expected"] is not None and not scalar(row["expected"])
                 or len(canonical(row)) > 1500 or SENSITIVE_PATTERN.search(canonical(row))):
@@ -80,7 +81,7 @@ def reviewed(cfg, st, ticket, scope, day):
 
 
 def check(db, cfg, st, ticket, scope, day):
-    if not isinstance(scope,dict) or not all(isinstance(v,str) for v in scope.values()):
+    if not isinstance(scope,dict) or len(canonical(scope))>1000 or not all(isinstance(v,str) for v in scope.values()):
         raise ValueError("Scope must map fields to strings")
     task = node(db, "src/"+ticket)
     if not task or task["kind"] != "ticket" or node(db,"src/"+ticket+"/1~part"):
@@ -109,6 +110,8 @@ def review(path, draft, output):
         check(db,cfg,st,ticket,scope,day)
         table["binding"] = binding(cfg,st,ticket,scope,day)
         table["review"] = digest(table)
+        if doc != read_json(path):
+            raise ValueError("Manifest changed during review")
         doc["tables"] = [t for t in doc.get("tables",[])
                          if (t["ticket"],t["scope"]) != (ticket,scope)] + [table]
         require_fresh(db,config(path))
@@ -134,6 +137,13 @@ def enrich(db, cfg, st, out, items, day, budget):
                                              "revision":rule["sha256"]})
     if any(row["intent"]=="unresolved" for row in out["examples"]):
         out.update(status="clarify",questions=["Resolve the undecided cases with the rule owner."])
+    # Reuse field names when the examples have a single input schema.
+    rows = out["examples"]
+    columns = sorted(rows[0]["input"])
+    if all(sorted(r["input"]) == columns for r in rows):
+        out["example_columns"] = ["id", *("input."+k for k in columns), "before","expected","intent"]
+        out["examples"] = [[r["id"],*(r["input"][k] for k in columns),
+                            r["before"],r["expected"],r["intent"]] for r in rows]
     excerpts = []
     for kind in ("symbol","test"):
         hit = next((x for x in items if x["kind"] == kind),None)

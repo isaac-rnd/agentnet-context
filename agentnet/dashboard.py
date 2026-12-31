@@ -34,7 +34,11 @@ def private_write(output,text):
         f.write(text)
 
 
-def export(path,ticket,output):
+def export(path,ticket,output,*,scope=None,base=None,candidate=None):
+    from .behavior import evaluate
+    if bool(base)!=bool(candidate):
+        raise ValueError("Supply both observation files or neither")
+    comparison = evaluate(path,ticket,scope or {},base,candidate) if base else None
     cfg = config(path)
     output = Path(output)
     roots = [Path(cfg["_root"]),*(Path(cfg["_base"])/p for p in cfg.get("repositories",{}).values())]
@@ -43,6 +47,8 @@ def export(path,ticket,output):
     with closing(connect(path)) as db:
         db.execute("BEGIN IMMEDIATE")
         state = require_fresh(db,cfg)
+        if comparison and comparison["snapshot"]!=state["snapshot"]:
+            raise ValueError("Snapshot changed. Retry export.")
         key = "src/"+ticket
         record = node(db,key)
         if not record or record["kind"]!="ticket":
@@ -53,7 +59,7 @@ def export(path,ticket,output):
             item["body"] = item["body"][:600]
             row.update(item)
         rules = list(reviews(db,cfg,state,ticket))
-        data = dict(snapshot=state["snapshot"],ticket=ticket,rows=rows,edges=edges,rules=rules,
+        data = dict(comparison=comparison,snapshot=state["snapshot"],ticket=ticket,rows=rows,edges=edges,rules=rules,
                     provider=state["provider"],synced=state["synced"],
                     cached=db.execute("SELECT COUNT(*) FROM cache WHERE expires>?",(time.time(),)).fetchone()[0])
         template = files("agentnet").joinpath("dashboard.html").read_text("utf8")

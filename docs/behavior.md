@@ -2,6 +2,8 @@
 
 A new returns pilot gives North members 30 days. A patch checks membership and the feature flag, but forgets the region. The existing test passes. A South member returning an ordinary sale on day 15 now gets an unintended benefit.
 
+[Inspect this failure in the interactive dashboard](https://isaac-rnd.github.io/agentnet-context/changes.html). Filter to cases needing attention, then open the evidence graph and follow PR-17 to return_allowed.
+
 ## Try the two examples
 
 From the source checkout with Python 3.11+ and SQLite FTS5, run the following. The demo executes only bundled synthetic Python fixtures in fresh directories. Review the example source before running.
@@ -48,6 +50,12 @@ The review binds the table to the ticket revision, exact scope and all applicabl
 
 The extended brief includes all cases and up to one implementation and one test excerpt, with source IDs and paths where available. Use inspect_evidence to expand clipped excerpts. A small budget yields incomplete instead of silently dropping cases. Stop on clarify, incomplete or unmapped. Plain brief retains its original format.
 
+## Check the one-call result
+
+When all inputs share a schema, example_columns names each column of the examples array. Match by position. The input fields start with input. Mixed schemas retain self-contained objects. Look for an intent of change, preserve or unresolved.
+
+Run `python tools/eval_brief.py` in the source checkout. On the bundled returns fixture, the standard brief followed by two inspections returned 1,566 local units across three requests. The extended brief returned 1,486 in one. The replay checks all nine inputs, expectations and intents, the source paths, both complete code excerpts, the task and the policy text. Other metadata differs. This is a scripted local comparison without a coding model. Client tool selection, retries, cache prices and actual spend remain unmeasured.
+
 ## Connect your test runner
 
 1. Sync on the base revision. Create a plan. Run your own trusted test adapter against each supplied input. Keep the plan fields intact and fill only results. Store this as base.json.
@@ -86,6 +94,16 @@ Only an ok result with one scalar value counts. Mark unstable results with a sta
 | unknown | Missing, unresolved, unstable, incompatible or otherwise unverifiable evidence. |
 
 One confirmed failure takes precedence over unknown cases. **Exit codes** are 0 for all sampled cases passing, 1 for a confirmed failure, 2 for invalid input, policy or index errors, and 3 for unknown. A pass applies only to the supplied examples. Retain independent tests and normal CI.
+
+## Inspect a private dashboard
+
+From the saved returns directory, use the following command to export a new private file.
+
+```sh
+agentnet -c business.json dashboard RET-42 review.html --scope '{"product":"shop"}' --base base.json --candidate candidate.json
+```
+
+The offline file includes all supplied case inputs and observed values for the comparison, plus source excerpts and policies. Use only sanitized observations. Never publish a private export. The [public example](https://isaac-rnd.github.io/agentnet-context/changes.html) is built from synthetic data.
 
 ## Use with a coding client
 

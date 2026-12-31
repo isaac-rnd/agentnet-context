@@ -2,6 +2,29 @@
 
 Install the MCP extra in a virtual environment and sync the project using the CLI first. Activate the environment before running these examples or use absolute executable paths. Keep credentials out of the server's environment. Use synthetic data for the first check.
 
+## Preview and test a connection
+
+From a trusted checkout, use a virtual environment with Python 3.11+ and install the MCP extra. Start with the synthetic example.
+
+```sh
+python -m pip install ".[mcp]"
+agentnet -c examples/business.json sync
+agentnet -c examples/business.json setup claude
+agentnet -c examples/business.json setup copilot --check RET-42 --examples --scope '{"product":"shop"}'
+```
+
+The default preview prints the proposed configuration without writing settings or starting a server. Choose claude, copilot or vscode to match the host. Copy only the configuration object. Check paths and keep credentials out of client settings. A local index can still send text to a remote coding model.
+
+Adding --check starts the generated local stdio command, inspects the tool list, and prints a real change_brief response for disclosure review. If that command fails, check the active virtual environment and sync. The isolated interpreter ignores PYTHONPATH and user site packages. Install extras inside the virtual environment. A successful probe verifies the local server. It cannot confirm that the branded client has loaded or used it.
+
+| Setup argument | Where the entry belongs |
+|---|---|
+| claude | Use the agentnet entry with [Claude Code local configuration](https://code.claude.com/docs/en/mcp). Review project trust before activation. |
+| copilot | Merge mcpServers into [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) user configuration. This preview selects a small set of read tools. |
+| vscode | Merge servers into VS Code user MCP configuration for a harness that reads mcp.json. Select copilot instead for hosts using Copilot CLI configuration. |
+
+To include the optional report, supply both --base and --candidate when previewing setup. Use sanitized, operator-controlled files. [Build the comparison](behavior.md) before enabling this tool. It can inspect the selected files only. After restarting the host, request change_brief with ticket RET-42, scope {"product":"shop"} and examples true. Confirm the tool was called and inspect the South member case. An installed integration may go unused. Record that outcome in the [usage ledger](ledger.md).
+
 ## Claude Code
 
 [Configure a local stdio server](https://code.claude.com/docs/en/mcp) in a trusted project.
@@ -35,7 +58,8 @@ A cloud coding runner is separate from the local environment. This release provi
 
 | Tool | Input |
 |---|---|
-| change_brief | ticket, optional scope object and budget |
+| change_brief | ticket, optional scope, budget and examples flag |
+| behavior_diff | ticket, optional scope and budget, only with an operator-selected pair |
 | discover_requirements | source ID such as POL-9 and optional budget |
 | map_requirements | source ID and optional budget for provisional code and test links |
 | decision_timeline | ticket ID and optional budget for retained historical states |

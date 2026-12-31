@@ -12,7 +12,7 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 **v0.7.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
-**New in v0.7** · [Behavior Diff and reviewed examples](docs/behavior.md) · [Run the two examples](tools/demo_behavior.py)
+**New in v0.7** · [Try the live demo](https://isaac-rnd.github.io/agentnet-context/changes.html) · [Client setup](docs/clients.md) · [Usage ledger](docs/ledger.md) · [Behavior Diff and reviewed examples](docs/behavior.md) · [Run the two examples](tools/demo_behavior.py)
 
 **Guides from v0.6** · [Interactive dashboard](https://isaac-rnd.github.io/agentnet-context/dashboard.html) · [Incremental connectors](docs/connectors.md#incremental-sharepoint-and-github-reads) · [Graph ranking and handovers](docs/workspace.md) · [Evaluation results](docs/comparison.md)
 
@@ -24,7 +24,15 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 On the included two-clause example, mapping and one graph search each located both functions and tests in five calls including inspection. Mapping returned 26.3% fewer AgentNet units. [See the protocol and limits](docs/evaluation.md#compare-returned-context-in-v04) before interpreting the result. Live client costs remain unmeasured.
 
-## Try both demos
+## Find a regression in one command
+
+```sh
+python tools/demo_behavior.py
+```
+
+A returns patch passes the original test but changes eligibility for a South member on day 15. A shipping patch delivers the same notification twice. See both failures and corrected runs. The fixtures run locally with Python 3.11+ and SQLite FTS5. [Inspect a case in your browser](https://isaac-rnd.github.io/agentnet-context/changes.html).
+
+## Explore retrieval
 
 ```sh
 git clone https://github.com/isaac-rnd/agentnet-context.git
@@ -124,6 +132,7 @@ See [architecture and limits](docs/architecture.md) for local models, permission
 
 ```sh
 python -m unittest discover -v
+python tools/eval_brief.py
 python tools/eval_retrieval.py
 python tools/eval_context.py
 python tools/benchmark.py --files 1000 --repeats 5

@@ -1,0 +1,131 @@
+{
+  "client": "copilot",
+  "model": "example-only",
+  "synthetic": true,
+  "setup_usd": {
+    "native": "0",
+    "agentnet": "0.20"
+  },
+  "runs": [
+    {
+      "pair": "pair-0",
+      "arm": "native",
+      "accepted": true,
+      "used": false,
+      "tool_calls": 6,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": null,
+      "events": [
+        {
+          "id": "span-0-invoke_agent",
+          "name": "invoke_agent",
+          "root": true,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        },
+        {
+          "id": "span-0-chat",
+          "name": "chat",
+          "root": false,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        }
+      ]
+    },
+    {
+      "pair": "pair-0",
+      "arm": "agentnet",
+      "accepted": true,
+      "used": true,
+      "tool_calls": 4,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": null,
+      "events": [
+        {
+          "id": "span-1-invoke_agent",
+          "name": "invoke_agent",
+          "root": true,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        },
+        {
+          "id": "span-1-chat",
+          "name": "chat",
+          "root": false,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        }
+      ]
+    },
+    {
+      "pair": "pair-1",
+      "arm": "native",
+      "accepted": true,
+      "used": false,
+      "tool_calls": 6,
+      "retries": 0,
+      "review_seconds": 90,
+      "charges": null,
+      "events": [
+        {
+          "id": "span-2-invoke_agent",
+          "name": "invoke_agent",
+          "root": true,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        },
+        {
+          "id": "span-2-chat",
+          "name": "chat",
+          "root": false,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        }
+      ]
+    },
+    {
+      "pair": "pair-1",
+      "arm": "agentnet",
+      "accepted": false,
+      "used": false,
+      "tool_calls": 4,
+      "retries": 1,
+      "review_seconds": 90,
+      "charges": null,
+      "events": [
+        {
+          "id": "span-3-invoke_agent",
+          "name": "invoke_agent",
+          "root": true,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        },
+        {
+          "id": "span-3-chat",
+          "name": "chat",
+          "root": false,
+          "github.copilot.nano_aiu": 1000000000,
+          "github.copilot.cost": 2,
+          "gen_ai.usage.input_tokens": 1000,
+          "gen_ai.usage.output_tokens": 200
+        }
+      ]
+    }
+  ]
+}
