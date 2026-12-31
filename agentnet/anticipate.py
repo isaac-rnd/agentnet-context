@@ -31,7 +31,8 @@ def adapt(db, cfg, result, query, scope, day):
         return
     key = intent(result, query, scope)
     scores = dict(db.execute("""SELECT item,sum(vote) FROM outcomes
-                              WHERE task=? AND day>=? GROUP BY item""",(key,day.toordinal()-29)))
+                              WHERE task=? AND day BETWEEN ? AND ? GROUP BY item""",
+                             (key,day.toordinal()-29,day.toordinal())))
     if not any(scores.get(identity(row)) for row in rows):
         return
     def rank(pair):

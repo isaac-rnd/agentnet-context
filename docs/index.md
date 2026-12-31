@@ -10,7 +10,7 @@ AgentNet Context helps Claude Code and GitHub Copilot find the business rule, im
 
 [Inspect a failing patch in the browser](https://isaac-rnd.github.io/agentnet-context/changes.html) or [run the business checks locally](behavior.md).
 
-[Connect your coding client](clients.md) and [compare cost per accepted patch](ledger.md).
+[Connect your coding client](clients.md) and [measure cost per independently accepted patch](measurement.md).
 
 [Try the ticket dashboard](https://isaac-rnd.github.io/agentnet-context/dashboard.html) or [review a changed policy locally](workspace.md#review-a-policy-in-the-dashboard).
 

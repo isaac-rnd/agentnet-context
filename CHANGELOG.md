@@ -3,6 +3,7 @@
 ## 0.9.0 · Autonomous context intelligence · Developer preview
 
 - Add [bounded prefetching, outcome feedback, service impact, expiring team decisions and drift checks](docs/intelligence.md).
+- [Join local OTLP telemetry with blind patch grades](docs/measurement.md) and optional actual charges. Tests use synthetic data. No live savings claim.
 - Reinstall and sync each workspace. Automatic prefetch and feedback are opt-in. Existing CLI defaults remain unchanged. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/3155bbe5ba7bce1705bf79b9ce2e6b977ba41a5a/docs).
 
 ## 0.8.0 · Context and cost optimization · Developer preview

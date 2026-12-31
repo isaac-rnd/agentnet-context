@@ -247,7 +247,7 @@ def main(argv=None):
             print(raw)
             if a.metrics:
                 ms=round((time.perf_counter()-start)*1000,2)
-                print(canonical(dict(cache=engine.last_cache,elapsed_ms=ms,
+                print(canonical(dict(cache=engine.last_cache if a.op!="prefetch" else None,elapsed_ms=ms,
                                      tokens=count(raw,config(path)))),file=sys.stderr)
             if a.op=="drift":
                 return {"drift":1,"match":0}.get(json.loads(raw)["status"],3)

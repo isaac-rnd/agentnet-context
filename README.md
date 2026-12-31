@@ -12,7 +12,7 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 **v0.9.0 developer preview** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
-**New in v0.9** · [Follow a 45-minute rule across three repositories](docs/intelligence.md) · [Prefetch and feedback](docs/intelligence.md#warm-the-next-read)
+**New in v0.9** · [Follow a 45-minute rule across three repositories](docs/intelligence.md) · [Prefetch and feedback](docs/intelligence.md#warm-the-next-read) · [Benchmark Claude Code and Copilot](docs/measurement.md)
 
 **Guides from v0.8** · [Retrieval routing and follow-up context](docs/routing.md) · [Benchmark results](docs/routing.md#what-was-measured) · [Regression selection and PR reports](docs/regression.md)
 

@@ -17,6 +17,8 @@ python -m agentnet ledger examples/ledger-copilot.json
 
 The result is −60% savings. One AgentNet run never used the integration. Keep that attempt in the comparison. The [Copilot example](../examples/ledger-copilot.json) includes parent and child spans and no dollar receipts. It counts two AI units per arm and leaves USD and savings null. Neither example is a live comparison.
 
+For raw OTLP JSON and independent review, [measure paired client runs](measurement.md). The instructions below cover the standalone ledger.
+
 ## Collect a private ledger
 
 Start from [matched client trials](evaluation.md#set-up-paired-client-runs). Prepare creates a private ledger.json template alongside trial.json. Alternatively copy [a sample ledger](../examples/ledger-claude-code.json) and replace every field with your own data. Remove the synthetic flag for measured runs only.

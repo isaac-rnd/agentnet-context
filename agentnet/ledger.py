@@ -67,8 +67,11 @@ def telemetry(events, client, seen):
 
 
 def report(path,*,pair=None):
+    return summarize(read_json(path,limit=10_000_000),pair=pair)
+
+
+def summarize(study,*,pair=None):
     requested_pair = pair
-    study = read_json(path,limit=10_000_000)
     fields(study,["client","model","setup_usd","runs"],["synthetic"])
     client = study["client"]
     if client not in ("claude-code","copilot") or type(study.get("synthetic",False)) is not bool:

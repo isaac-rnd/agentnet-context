@@ -20,7 +20,7 @@ def record(path,ticket,scope,field,until,text,output):
     path,output = Path(path),Path(output)
     if output.parent.resolve()!=path.parent.resolve() or output.suffix!=".json":
         raise ValueError("Choose a new JSON manifest beside the original")
-    if not 1<=len(text.strip())<=600 or SENSITIVE_PATTERN.search(text) or "\0" in text:
+    if len(text)>600 or not text.strip() or SENSITIVE_PATTERN.search(text) or "\0" in text:
         raise ValueError("Write a short, non-sensitive decision rationale")
     with closing(connect(path)) as db:
         db.execute("BEGIN IMMEDIATE")

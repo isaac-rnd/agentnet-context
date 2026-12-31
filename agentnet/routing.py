@@ -164,7 +164,9 @@ def deliver(engine,query,scope=None,budget=4000,since=None):
         return canonical(result)
     from .anticipate import warm, identity, intent
     if config(engine.path).get("intelligence"):
+        primary_cache = engine.last_cache
         warm(engine,result)
+        engine.last_cache = primary_cache
     with closing(connect(engine.path)) as db:
         db.execute("BEGIN IMMEDIATE")
         cfg=config(engine.path)
