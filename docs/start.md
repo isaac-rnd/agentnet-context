@@ -40,7 +40,7 @@ code --install-extension agentnet-context-1.0.0.vsix
 3. Run AgentNet: Start Background Indexing. Stop it before changing credentials. Reopen an exported view after updates.
 4. Run AgentNet: Manage Connector Access to inspect sources, suspend reads or limit access to 15 minutes. The command asks for confirmation before changing access.
 
-The extension uses the onboarded private manifest, runs a local Python process and renders a snapshot in a webview. It has no Marketplace dependency. Build the package yourself with python tools/build_extension.py. The release harness exercises command handlers with a simulated editor API, a real installed CLI and Chromium. A native editor session still needs verification.
+The extension uses the onboarded private manifest, runs a local Python process and renders a snapshot in a webview. It has no Marketplace dependency. Build the package yourself with python tools/build_extension.py. The release harness exercises command handlers with a simulated editor API, a real installed CLI and Chromium. The [editor integration check](https://github.com/isaac-rnd/agentnet-context/actions/workflows/editor.yml) installs the VSIX and exercises the unpacked package in a separate VS Code development host on Linux.
 
 ## Connect Claude Code and Copilot
 

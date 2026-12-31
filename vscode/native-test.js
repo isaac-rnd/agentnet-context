@@ -15,6 +15,10 @@ exports.run=async function() {
   await vscode.commands.executeCommand('agentnet.graph','return_allowed');
   for(let i=0;i<60;i++){
     if(vscode.window.tabGroups.all.some(group=>group.tabs.some(tab=>tab.label==='Evidence graph'))){
+      const fs=require('node:fs');
+      const path=require('node:path');
+      const result={editor:vscode.version,records:count,tab:'Evidence graph'};
+      fs.writeFileSync(path.join(process.env.RUNNER_TEMP||require('node:os').tmpdir(),'agentnet-tab.json'),JSON.stringify(result),{flag:'wx'});
       console.log('Opened an AgentNet graph tab in VS Code.');
       return;
     }

@@ -34,7 +34,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/editor.tgz" --strip-components=1 -C "$RUNNER_TEMP/editor"
           editor="$RUNNER_TEMP/editor/bin/code"
           "$editor" --extensions-dir "$RUNNER_TEMP/extensions" --install-extension "$PWD/dist/agentnet-context-1.0.0.vsix" --force
-          xvfb-run -a "$editor" --disable-gpu --disable-workspace-trust --disable-telemetry \
+          xvfb-run -a "$RUNNER_TEMP/editor/code" --disable-gpu --disable-workspace-trust --disable-telemetry \
             --user-data-dir="$RUNNER_TEMP/profile" --extensions-dir="$RUNNER_TEMP/clean" \
             --extensionDevelopmentPath="$RUNNER_TEMP/unpacked/extension" \
             --extensionTestsPath="$PWD/vscode/native-test.js" "$RUNNER_TEMP/shop"
+          cat "$RUNNER_TEMP/agentnet-tab.json"
