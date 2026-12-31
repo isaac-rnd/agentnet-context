@@ -12,6 +12,8 @@ AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code,
 
 **v1.0.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
+[Watch the walkthroughs](https://isaac-rnd.github.io/agentnet-context/#walkthroughs) · [Explore the graph](https://isaac-rnd.github.io/agentnet-context/graph.html)
+
 **New in v1.0** · [Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.0.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
 
 From this source directory, install into a private environment and index your Git project.

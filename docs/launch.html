@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentNet Context · Business rules for coding agents</title>
+<meta name="description" content="Connect a ticket to policy, code and tests in your local Git workspace. An open-source context engine for Claude Code, Copilot and VS Code.">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102e30;--paper:#f7f8f2;--sea:#087b68;--line:#ccd9d1;--lime:#cef58c}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}button{font:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:3px solid #df8c28;outline-offset:5px}
+header,main,footer{width:min(1260px,89%);margin:auto}
+header,nav,.group,footer,.top,.bottom{display:flex;align-items:center;gap:24px}
+header,footer,.top,.bottom{justify-content:space-between}
+header{height:92px;border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:750;letter-spacing:-1px}
+nav{font-size:14px;font-weight:570;gap:32px}
+header .git{border:1px solid #a0b4aa;padding:8px 18px;border-radius:8px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding:76px 0 70px}
+.kicker,.micro,.node span,.stamp{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em}
+.kicker{color:var(--sea);display:flex;align-items:center;gap:10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#148670;box-shadow:0 0 0 5px #d8eee1;margin:0 5px}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:610;letter-spacing:-.065em;line-height:1.02}
+h1{font-size:clamp(50px,5.7vw,80px);margin:26px 0}
+h1 em{font:italic 1.1em/.95 Georgia,serif;color:var(--sea);letter-spacing:-.065em}
+.lead{max-width:490px;font-size:clamp(17px,1.38vw,20px);color:#42605e}
+.group{margin-top:32px;gap:14px;flex-wrap:wrap}
+.btn{border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:16px;padding:14px 20px;background:var(--ink);color:white;font-weight:600;font-size:15px}
+.btn:hover{background:#17554f;text-decoration:none}.ghost{color:var(--ink);background:transparent;border:1px solid #adbbb3}
+.ghost:hover{background:#e7efe7}
+.lab{background:#102f32;color:#f2f8f2;border-radius:22px;overflow:hidden;box-shadow:0 22px 32px -26px #092f37a6}
+.top,.bottom{padding:18px 24px;gap:10px}
+.top{font-size:14px;letter-spacing:.01em}.top small,.bottom small{color:#adcbc6}
+.canvas{position:relative;width:100%;background:radial-gradient(#96d3be33 1px,transparent 1px) center/17px 17px,#0e282b;aspect-ratio:1.78;min-height:252px}
+.canvas svg{position:absolute;width:100%;height:100%}.canvas path{fill:none;stroke:#7cb3a6;stroke-width:1.7}
+.canvas .dotted{stroke-dasharray:5 6;stroke:#e8b369}
+.node{position:absolute;transform:translate(-50%,-50%);border:1px solid #5a8982;border-radius:10px;background:#193f42;color:white;width:36%;padding:13px 6px;text-align:center;font-weight:550;font-size:clamp(13px,1.1vw,16px)}
+.node span{display:block;font-size:10px;color:#95c9bf;margin-bottom:3px}
+.ticket{left:25%;top:24%}.policy{left:75%;top:24%}.code{left:25%;top:76%}.test{left:75%;top:76%}
+.node.code{background:#193e3e;color:var(--lime);border-color:#96c778}
+.stamp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:5px 13px;background:#f9cf95;color:#443312;border-radius:30px;white-space:nowrap;font-size:11px}
+.lab[data-match=true] .stamp{background:var(--lime);color:#11382a}.lab[data-match=true] .dotted{stroke:var(--lime)}
+.bottom{align-items:center;padding:18px 22px}.bottom small{display:block;font-size:13px}.bottom strong{font-size:15px}
+.toggle{display:flex;background:#071f22;border-radius:8px;padding:4px;gap:3px}
+.toggle button{border:0;border-radius:6px;background:none;color:#b5cec8;padding:7px 10px;white-space:nowrap;font-size:13px;font-weight:620}
+.toggle button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.strip{border-block:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:22px 0;font-weight:575;letter-spacing:-.02em}
+.strip .micro{color:#506965}
+section{padding:70px 0}
+h2{font-size:clamp(36px,4vw,55px);margin:14px 0 32px}
+.pair,.details{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+video{width:100%;aspect-ratio:16/9;display:block;background:var(--ink);border:1px solid #bccdc3;border-radius:14px;margin-bottom:20px}
+h3{font-size:22px;letter-spacing:-.04em;line-height:1.25}
+.pair p,.details p{color:#4c6561;margin:9px 0 16px;max-width:51ch}
+.link{font-weight:650;color:#0a7160;font-size:15px}
+#install{background:#e4eddf;border-radius:20px;padding:44px;display:grid;grid-template-columns:1fr 1.05fr;gap:32px;align-items:center}
+#install h2{font-size:38px;margin-bottom:16px}
+.command{background:#112f32;color:#e8f3e4;padding:20px;border-radius:12px;display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:14px}
+.command code{overflow-wrap:anywhere}.command button{color:var(--lime);background:none;border:1px solid #4c7470;font-weight:600;padding:8px 11px;border-radius:6px}
+.links{display:flex;flex-wrap:wrap;gap:9px 20px;margin-top:17px}
+.details{grid-template-columns:repeat(3,1fr);gap:44px}
+.details article{border-top:1px solid var(--line);padding-top:20px}
+footer{border-top:1px solid var(--line);font-size:14px;padding:26px 0 38px;flex-wrap:wrap}
+@media(max-width:980px){.hero{grid-template-columns:1fr;padding:46px 0;gap:40px}h1{font-size:clamp(48px,8vw,72px)}.lead{max-width:650px}.lab{max-width:680px;width:100%}.node{font-size:16px}.details{grid-template-columns:1fr;gap:24px}#install{grid-template-columns:1fr}nav{gap:15px}}
+@media(max-width:680px){header{height:76px}.logo{font-size:20px;gap:6px}nav>a:first-child,nav .git{display:none}.pair{grid-template-columns:1fr;gap:37px}nav{font-size:13px}.hero{padding:38px 0}.btn{padding:12px;gap:7px;font-size:14px}.top,.bottom{padding:15px;flex-wrap:wrap}.top{font-size:13px}.node{font-size:12px;width:44%;padding:11px 2px}.node span{font-size:9px}.stamp{font-size:10px}.bottom small{font-size:12px}.bottom strong{font-size:14px}.toggle button{padding:6px 8px}.strip{font-size:14px;justify-content:flex-start;gap:12px 18px}.strip .micro{width:100%}#install{padding:24px}section{padding:48px 0}h1{font-size:clamp(40px,10.6vw,60px)}.group{gap:9px;margin-top:23px}.kicker{font-size:10px}.command{padding:15px}.top small{font-size:11px}footer{gap:16px}}
+</style></head>
+<body>
+<header>
+<a class="logo" href="./"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#103333"/><path d="M8 26L17 8L28 26L8 26L23 17" fill="none" stroke="#bae993" stroke-width="1.7"/><g fill="#ccf49b"><circle cx="8" cy="26" r="3"/><circle cx="17" cy="8" r="3"/><circle cx="28" cy="26" r="3"/><circle cx="23" cy="17" r="2.8"/></g></svg>AgentNet</a>
+<nav><a href="#walkthroughs">Demos</a><a href="quickstart.html">Docs</a><a href="start.html">Install</a><a class="git" href="https://github.com/isaac-rnd/agentnet-context">GitHub</a></nav>
+</header>
+<main>
+<div class="hero">
+<div><div class="kicker"><span class="dot"></span> AgentNet Context &nbsp; / &nbsp; v1.0</div>
+<h1>Give your agent<br>the <em>why</em> behind<br>the code.</h1>
+<p class="lead">Connect business rules to source code and tests. Give Claude Code or Copilot the evidence behind a change, straight from your local workspace.</p>
+<div class="group"><a class="btn" href="#install">Get started <span>↓</span></a><a class="btn ghost" href="#walkthroughs"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1L13 7L2 13Z" fill="currentColor"/></svg>Watch demos</a></div>
+</div>
+<div class="lab" data-match="false"><div class="top"><strong>Express delivery</strong><small>Interactive example</small></div>
+<div class="canvas">
+<svg viewBox="0 0 500 300" preserveAspectRatio="none" aria-hidden="true"><path d="M125 72H375M125 72V228M125 228H375"/><path class="dotted" d="M375 72C375 150 125 150 125 228"/></svg>
+<div class="node ticket"><span>Ticket · OPS-12</span>Review late alerts</div>
+<div class="node policy"><span>Policy · SLA-3</span>Alert at 45 min</div>
+<div class="node code"><span>dispatch.py · 2</span><code id="guard">minutes &gt;= 60</code></div>
+<div class="node test"><span>Subscriber</span>register_alerts</div>
+<div class="stamp" id="badge">15 minutes late</div>
+</div>
+<div class="bottom"><div><strong>Try a threshold</strong><small id="result" aria-live="polite">The alert misses minute 45.</small></div>
+<div class="toggle" role="group" aria-label="Implementation threshold"><button aria-pressed="true" data-time="60">60 min</button><button aria-pressed="false" data-time="45">45 min</button></div></div>
+</div></div>
+<div class="strip"><span class="micro">Built for local development</span><span>Claude Code</span><span>GitHub Copilot</span><span>VS Code</span><span>Python 3.11+</span><span>Apache 2.0</span></div>
+<section id="walkthroughs"><div class="kicker">02 &nbsp; / &nbsp; Walkthroughs</div><h2>See what a patch could miss.</h2>
+<div class="pair">
+<article><video controls playsinline preload="none" poster="graph.svg" src="graph.mp4" aria-label="Follow OPS-12 from the ticket to the subscriber. Silent with captions."></video><h3>Trace a late alert</h3><p>Follow the 45-minute rule from a ticket to a 60-minute code check and the service that receives the event.</p><a class="link" href="graph.html">Explore the graph →</a></article>
+<article><video controls playsinline preload="none" poster="changes.svg" src="changes.mp4" aria-label="Find a regression and export a review. Silent with captions."></video><h3>Catch a regional regression</h3><p>A North-only pilot changes a South customer’s return window. Find the failing case and export the review.</p><a class="link" href="changes.html">Try Behavior Diff →</a></article>
+</div></section>
+<section id="install"><div><div class="kicker">03 &nbsp; / &nbsp; Installation</div><h2>Start in your own repo.</h2><p>Extract the source archive, open its folder and replace the path with your Git checkout. The installer creates a private runtime and builds your first index.</p></div>
+<div><div class="command"><code id="command">python install.py /path/to/project --clients</code><button id="copy">Copy</button></div>
+<div class="links"><a class="link" href="https://github.com/isaac-rnd/agentnet-context/archive/refs/heads/main.zip">Source ZIP ↓</a><a class="link" href="agentnet-context-1.0.0.vsix">VSIX ↓</a><a class="link" href="start.html">Setup guide →</a></div></div></section>
+<section class="details">
+<article><h3>Manage connector access</h3><p>Inspect reader modes, suspend an index or set a local time limit. Upstream permissions still apply.</p><a class="link" href="access.html">Open sample console →</a></article>
+<article><h3>Check the cost per patch</h3><p>Compare usage against accepted changes. Rejected attempts count toward the cost of the work.</p><a class="link" href="measurement.html">Run a matched trial →</a></article>
+<article><h3>Keep context current</h3><p>Watch for changes and reuse unchanged evidence on follow-up requests with a scoped receipt.</p><a class="link" href="routing.html">Read the protocol →</a></article>
+</section>
+</main>
+<footer><strong>AgentNet Context · v1.0.0</strong><a href="changelog.html">Release notes</a><a href="https://github.com/isaac-rnd/agentnet-context">View on GitHub</a></footer>
+<script>
+if (['#run-the-offline-demo','#ask-for-a-specific-change','#follow-an-event-across-services','#connect-a-repository'].includes(location.hash))location.replace('quickstart.html'+location.hash);
+const $=id=>document.getElementById(id);
+for (const button of document.querySelectorAll('[data-time]')) button.onclick=()=>{
+ const match=button.dataset.time==='45';
+ document.querySelector('.lab').dataset.match=String(match);
+ for(const opt of document.querySelectorAll('[data-time]'))opt.setAttribute('aria-pressed',String(opt===button));
+ $('guard').textContent='minutes >= '+button.dataset.time;
+ $('badge').textContent=match?'Threshold matches':'15 minutes late';
+ $('result').textContent=match?'Now check for duplicate alerts.':'The alert misses minute 45.';
+};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('command').textContent);$('copy').textContent='Copied'}
+ catch{window.getSelection().selectAllChildren($('command'));$('copy').textContent='Selected'}
+ setTimeout(()=>$('copy').textContent='Copy',2000)
+};
+</script></body></html>

@@ -18,6 +18,16 @@ def check():
             for path in sorted(site.glob("*.html")):
                 page.goto(path.as_uri())
                 assert page.evaluate("document.body.scrollWidth") <= width, (width, path)
+            page.goto((site / "index.html").as_uri())
+            for url in page.locator("a[href],video[src]").evaluate_all("els=>els.map(e=>e.getAttribute('href')||e.getAttribute('src'))"):
+                if not url.startswith(("https://","#","./")):
+                    assert (site/url.split("#")[0]).is_file(),url
+            assert page.evaluate("document.querySelector('.canvas').clientWidth<=document.querySelector('.lab').clientWidth")
+            page.locator('[data-time="45"]').click()
+            assert page.locator("#guard").inner_text()=="minutes >= 45"
+            assert "matches" in page.locator("#badge").inner_text().lower()
+            page.locator('[data-time="60"]').click()
+            assert "late" in page.locator("#badge").inner_text().lower()
             page.goto((site / "access.html").as_uri())
             page.locator("#search").fill("jira")
             assert page.locator("#rows tr").count()==1

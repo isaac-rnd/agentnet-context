@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="#426660"/></pattern></defs>
+<path fill="#112f32" d="M0 0H800V450H0z"/><path fill="url(#dots)" d="M0 0H800V450H0z"/>
+<g fill="none" stroke="#638e81" stroke-width="2"><path d="M-10 40Q40 40 120 200T410 210T810 90M220 -10C220 200 550 100 550 320S680 270 810 320" /><path d="M0 320Q200 330 220 260T450 200T700 0" stroke-dasharray="8 8"/></g>
+<g fill="#143e3e" stroke="#95c4a8" stroke-width="2">
+<rect x="56" y="134" width="250" height="141" rx="18"/><rect x="494" y="134" width="250" height="141" rx="18"/>
+<path d="M306 205H494"/></g>
+<g font-family="monospace" text-anchor="middle" fill="#aee0cf" font-size="18" letter-spacing="2"><text x="181" y="184">SLA-3</text><text x="619" y="184">DISPATCH.PY</text></g>
+<g font-family="sans-serif" font-weight="600" text-anchor="middle" font-size="42"><text x="181" y="239" fill="#cbf597">45 min</text><text x="619" y="239" fill="#ffcf90">60 min</text></g>
+<circle cx="400" cy="205" r="49" fill="#edf9ed"/><path fill="#143f39" d="M388 184L423 205L388 226z"/></svg>

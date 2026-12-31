@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450">
+<path fill="#e3edda" d="M0 0H800V450H0z"/>
+<g transform="translate(80 58)" fill="#f6f8ef" stroke="#aac4ab" stroke-width="2">
+<rect width="640" height="282" rx="20"/>
+<path d="M30 78H610M30 143H610M30 208H610"/>
+<rect x="17" y="145" width="606" height="61" rx="8" fill="#ffe2c9" stroke="none"/>
+</g>
+<g font-family="sans-serif" font-weight="600" font-size="25" fill="#143b36">
+<text x="117" y="110" font-family="monospace" font-size="21">RET-42   /   9 checks</text>
+<text x="117" y="178">North · Day 30</text><text x="117" y="242">South · Day 15</text><text x="117" y="308">Final sale</text>
+<text x="550" y="178" fill="#057056">Intended</text><text x="550" y="242" fill="#973c1b">Changed</text><text x="550" y="308" fill="#057056">Preserved</text></g>
+<circle cx="400" cy="205" r="49" fill="#103332"/><path fill="#cef58c" d="M388 184L423 205L388 226z"/></svg>

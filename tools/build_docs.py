@@ -17,7 +17,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "start": "Install & onboard",
-    "index": "Quickstart",
+    "quickstart": "Quickstart",
     "intelligence": "Autonomous context",
     "measurement": "Client benchmarks",
     "routing": "Routing and deltas",
@@ -38,7 +38,7 @@ GUIDES = {
     "contributing": "Contributing",
     "changelog": "Changelog",
 }
-SOURCES = {name: ROOT / ("CHANGELOG.md" if name == "changelog" else f"docs/{name}.md")
+SOURCES = {name: ROOT / ("CHANGELOG.md" if name == "changelog" else "docs/index.md" if name=="quickstart" else f"docs/{name}.md")
            for name in GUIDES}
 OUTPUT = ROOT / "site"
 
@@ -153,6 +153,10 @@ AgentNet <span>Context</span></a><small>v{__version__}</small><a href="{REPO}">G
 <a href="{REPO}/issues">Report an issue ↗</a></footer></main>
 <aside><b>On this page</b>{toc}</aside></div></body></html>"""
         (OUTPUT / (key + ".html")).write_text(page, encoding="utf8")
+    for name in ("graph","changes"):
+        for suffix in (".mp4",".svg"):
+            shutil.copy(ROOT/"docs/films"/(name+suffix),OUTPUT/(name+suffix))
+    shutil.copy(ROOT/"docs/launch.html",OUTPUT/"index.html")
     print(f"Built and checked {len(pages)} guides for v{__version__}")
 
 
