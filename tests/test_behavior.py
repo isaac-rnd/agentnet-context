@@ -42,6 +42,24 @@ class Behavior(Fixture):
         sync(self.path)
         return self.observe(self.patch,self.base)
 
+    def test_cache_after_format_change(self):
+        from contextlib import closing
+        import time
+        from agentnet.features import digest
+        from agentnet.store import connect,state
+        day="2026-12-31"
+        with closing(connect(self.path)) as db:
+            old=digest([state(db)["snapshot"],None,None,"examples",self.ticket,self.scope,"graph",4000,day])
+            db.execute("INSERT INTO cache VALUES(?,?,?,?)",(old,'{"examples":[]}',time.time()+300,time.time()))
+        brief=self.brief_cases(as_of=day)
+        self.assertIn("example_columns",brief)
+        self.assertEqual(self.engine.last_cache,"miss")
+        self.assertEqual(self.brief_cases(as_of=day),brief)
+        self.assertEqual(self.engine.last_cache,"memory")
+        self.engine=Engine(self.path)
+        self.assertEqual(self.brief_cases(as_of=day),brief)
+        self.assertEqual(self.engine.last_cache,"disk")
+
     def test_one_call_equivalence(self):
         from tools.eval_brief import measure
         result=measure()
