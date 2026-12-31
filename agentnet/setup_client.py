@@ -30,12 +30,18 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
     path = Path(path).resolve()
     if not path.is_file():
         raise ValueError("Use -c with an existing trusted manifest. Run init and sync first.")
-    config(path)
+    cfg=config(path)
     if bool(base)!=bool(candidate):
         raise ValueError("Specify both observation paths or neither")
     command = sys.executable
     args = ["-I",str(Path(__file__).resolve().with_name("stdio.py")),"-c",str(path),"serve"]
     tools = ["route_context","change_brief","inspect_evidence","find_context","change_impact"]
+    if cfg.get("repositories"):
+        tools.append("service_impact")
+    if cfg.get("decision_notes"):
+        tools.append("decision_context")
+    if cfg.get("guards") or (base and candidate):
+        tools.append("rule_drift")
     if bool(reference)!=bool(mutants) or (reference and not base) or len(mutants or [])>128:
         raise ValueError("Add a reference and 1..128 variants alongside the observation pair")
     def observation(file):

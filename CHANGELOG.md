@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 · Autonomous context intelligence · Developer preview
+
+- Add [bounded prefetching, outcome feedback, service impact, expiring team decisions and drift checks](docs/intelligence.md).
+- Reinstall and sync each workspace. Automatic prefetch and feedback are opt-in. Existing CLI defaults remain unchanged. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/3155bbe5ba7bce1705bf79b9ce2e6b977ba41a5a/docs).
+
 ## 0.8.0 · Context and cost optimization · Developer preview
 
 - Add [task routing, scoped delta receipts and repeated-read hints](docs/routing.md) for CLI and MCP. Ask a focused question about ambiguous scope, competing rules or unresolved cases.

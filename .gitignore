@@ -14,3 +14,4 @@ trial.json
 audit/
 links.html
 examples/syntax.json
+examples/.private-*.json

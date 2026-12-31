@@ -14,6 +14,7 @@ from .features import canonical, digest, quantize, terms, vectors, encoder_confi
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS outcomes(session TEXT PRIMARY KEY,task TEXT,item TEXT,vote INTEGER,day INTEGER);
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
 CREATE TABLE IF NOT EXISTS memory(seq INTEGER PRIMARY KEY AUTOINCREMENT, ticket TEXT,
  kind TEXT, body TEXT, snapshot TEXT, created TEXT);
@@ -66,6 +67,11 @@ def config(path):
             raise ValueError("Chat cannot govern policy")
         feeds.validate(x)
         ids.add(x["id"])
+    if type(cfg.get("intelligence",False)) is not bool:
+        raise ValueError("intelligence must be boolean")
+    if (cfg.get("intelligence") or cfg.get("decision_notes")) and (
+            "access_file" in cfg or any("provider" in x for x in cfg.get("sources",[]))):
+        raise ValueError("Persistent learning and notes require a private local index")
     memory.validate(cfg)
     temporal.validate(cfg)
     assisted.validate(cfg)
@@ -257,7 +263,7 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory", "receipts"):
+                    for table in ("ft", "node", "edge", "cache", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready')")
                 db.commit()
@@ -293,6 +299,13 @@ def sync(path, getter=None):
             expires = min(expires, min(v["full_at"] for v in checkpoints.values()) + cfg.get("fresh_seconds",900))
             if time.time() >= expires:
                 raise ValueError("Reconciliation deadline reached. Run sync again.")
+        from .anticipate import domain as learning_scope
+        learning = learning_scope(cfg)
+        if learning!=old.get("learning_scope"):
+            db.execute("DELETE FROM outcomes")
+            db.execute("DELETE FROM receipts")
+            put(db,"learning_generation",str(writer_id))
+        put(db,"learning_scope",learning)
         domain_memory = memory.scope(cfg)
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")

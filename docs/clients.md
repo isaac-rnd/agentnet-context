@@ -59,6 +59,9 @@ A cloud coding runner is separate from the local environment. This release provi
 | Tool | Input |
 |---|---|
 | route_context | query, optional scope, budget and previous receipt as since. [Reconstruct the result](routing.md#apply-a-delta) before continuing. |
+| service_impact | code key and snapshot in a multi-repository workspace |
+| decision_context | ticket and scope when the manifest contains team decisions |
+| rule_drift | ticket and scope when guard checks or an observation pair are configured |
 | change_brief | ticket, optional scope, budget and examples flag |
 | behavior_diff | ticket, optional scope and budget, only with an operator-selected pair |
 | pr_summary | ticket and optional scope. Returns redacted Markdown in JSON with the same operator-selected pair. |

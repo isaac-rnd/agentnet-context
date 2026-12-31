@@ -16,6 +16,29 @@ def main(argv=None):
     parser.add_argument("-c","--config",default="agentnet.json")
     commands=parser.add_subparsers(dest="op",required=True)
     commands.add_parser("ledger",help="Compare local paired usage projections").add_argument("input",type=Path)
+    for name in ("prefetch","decisions","drift","services","record-decision"):
+        sub=commands.add_parser(name)
+        sub.add_argument("query")
+        if name!="services":
+            sub.add_argument("--scope",type=json.loads,default={})
+        if name=="record-decision":
+            sub.add_argument("--field",required=True)
+            sub.add_argument("--until",required=True)
+            sub.add_argument("--output",required=True,type=Path)
+        else:
+            sub.add_argument("--budget",type=int,default=4000)
+            sub.add_argument("--metrics",action="store_true")
+        if name=="drift":
+            sub.add_argument("--base",type=Path)
+            sub.add_argument("--candidate",type=Path)
+        if name=="services":
+            sub.add_argument("--snapshot")
+    commands.add_parser("reset-learning")
+    feedback=commands.add_parser("feedback")
+    feedback.add_argument("receipt")
+    feedback.add_argument("key")
+    feedback.add_argument("--session",required=True)
+    feedback.add_argument("--outcome",choices=["accepted","rejected"],required=True)
     route=commands.add_parser("route",help="Choose a lookup strategy and optionally request a delta")
     route.add_argument("query")
     route.add_argument("--scope",type=json.loads,default={})
@@ -110,7 +133,14 @@ def main(argv=None):
                 a.op="examples"
             if a.budget is None:
                 a.budget=4000 if a.examples else 1500
-        if a.op=="ledger":
+        if a.op in ("feedback","reset-learning"):
+            from .anticipate import feedback
+            result=feedback(path) if a.op=="reset-learning" else feedback(path,a.receipt,a.session,a.key,a.outcome)
+            print(canonical(result))
+        elif a.op=="record-decision":
+            from .governance import record
+            print(canonical(record(path,a.query,a.scope,a.field,a.until,sys.stdin.read(601),a.output)))
+        elif a.op=="ledger":
             from .ledger import report
             print(json.dumps(report(a.input),indent=2))
         elif a.op=="select-tests":
@@ -202,7 +232,13 @@ def main(argv=None):
         else:
             engine=Engine(path)
             start=time.perf_counter()
-            if a.op=="route":
+            if a.op=="prefetch":
+                from .anticipate import prefetch
+                raw=canonical(prefetch(engine,a.query,a.scope,a.budget))
+            elif a.op=="drift":
+                from .governance import drift
+                raw=drift(path,a.query,a.scope,a.budget,a.base,a.candidate)
+            elif a.op=="route":
                 from .routing import deliver
                 raw=deliver(engine,a.query,a.scope,a.budget,a.since)
             else:
@@ -213,6 +249,8 @@ def main(argv=None):
                 ms=round((time.perf_counter()-start)*1000,2)
                 print(canonical(dict(cache=engine.last_cache,elapsed_ms=ms,
                                      tokens=count(raw,config(path)))),file=sys.stderr)
+            if a.op=="drift":
+                return {"drift":1,"match":0}.get(json.loads(raw)["status"],3)
     except KeyboardInterrupt:
         return 130
     except (ValueError,FileExistsError,ModuleNotFoundError) as e:

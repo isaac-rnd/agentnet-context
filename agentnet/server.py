@@ -59,6 +59,29 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None):
         return ask("examples" if examples else "brief",ticket,scope=scope,
                    budget=budget if budget is not None else (4000 if examples else 1500))
 
+    cfg=config(path)
+    if cfg.get("repositories"):
+        @mcp.tool(annotations=hints, structured_output=False)
+        def service_impact(key: str, snapshot: str, budget: int = 4000) -> str:
+            """Trace possible changes across service boundaries from a cited code ID."""
+            return ask("services",key,snapshot=snapshot,budget=budget)
+
+    if cfg.get("decision_notes"):
+        @mcp.tool(annotations=hints, structured_output=False)
+        def decision_context(ticket: str, scope: dict[str,str] | None = None, budget: int = 4000) -> str:
+            """Read current operator rationales. Always check the governing rule."""
+            return ask("decisions",ticket,scope=scope or {},budget=budget)
+
+    if cfg.get("guards") or (base and candidate):
+        @mcp.tool(annotations=hints, structured_output=False)
+        def rule_drift(ticket: str, scope: dict[str,str] | None = None, budget: int = 4000) -> str:
+            """Check configured guards and operator-supplied observations. Missing checks are unknown."""
+            from .governance import drift
+            try:
+                return observe(["drift",ticket,scope,budget],drift(path,ticket,scope or {},budget,base,candidate),budget)
+            except Exception:
+                raise ValueError("Check observation paths, guards and freshness.") from None
+
     if base and candidate:
         from .behavior import evaluate
         from .pr import render

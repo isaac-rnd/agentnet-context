@@ -39,6 +39,26 @@ class TestMCP(Fixture):
                 self.assertEqual(json.loads(report.content[0].text)["status"],"unknown")
         asyncio.run(check())
 
+    def test_intelligence(self):
+        from agentnet.store import sync
+        path=self.root/"autonomous.json"
+        snapshot=sync(path)["snapshot"]
+        async def check():
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+            params=StdioServerParameters(command=sys.executable,args=["-m","agentnet","-c",str(path),"serve"])
+            async with asyncio.timeout(40), stdio_client(params) as (r,w), ClientSession(r,w) as client:
+                await client.initialize()
+                ticket={"ticket":"OPS-12"}
+                for name,query,field,value in [
+                    ("rule_drift",ticket,"status","drift"),
+                    ("decision_context",ticket,"status","review"),
+                    ("service_impact",{"key":"repo/dispatch.py","snapshot":snapshot},"downstream",["alerts","delivery"])]:
+                    response=await client.call_tool(name,query)
+                    self.assertFalse(response.isError)
+                    self.assertEqual(json.loads(response.content[0].text)[field],value)
+        asyncio.run(check())
+
     def test_stdio(self):
         asyncio.run(self.exercise())
 

@@ -1,0 +1,163 @@
+"""Reviewable team decisions and explicit, evidence-backed drift checks."""
+import ast
+from contextlib import closing
+from datetime import date
+import json
+from pathlib import Path
+import re
+from textwrap import dedent
+
+from .behavior import binding, check, diff, reviewed, read_json
+from .engine import fit, node, resolve
+from .features import canonical
+from .scan import SENSITIVE_PATTERN
+from .store import config, connect, require_fresh
+
+
+def record(path,ticket,scope,field,until,text,output):
+    from .dashboard import private_write
+    today = date.today()
+    path,output = Path(path),Path(output)
+    if output.parent.resolve()!=path.parent.resolve() or output.suffix!=".json":
+        raise ValueError("Choose a new JSON manifest beside the original")
+    if not 1<=len(text.strip())<=600 or SENSITIVE_PATTERN.search(text) or "\0" in text:
+        raise ValueError("Write a short, non-sensitive decision rationale")
+    with closing(connect(path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        raw = path.read_bytes()
+        cfg = config(path)
+        if "access_file" in cfg or any("provider" in s for s in cfg.get("sources",[])):
+            raise ValueError("Record decisions in a private local manifest only")
+        st = require_fresh(db,cfg)
+        check(db,cfg,st,ticket,scope,today)
+        rules,_ = resolve(db,cfg,st,ticket,scope,today)
+        if field not in rules or not today<date.fromisoformat(until)<=date.fromisoformat(rules[field]["until"]):
+            raise ValueError("Choose an active field and a future expiry within its approval window")
+        rule = rules[field]
+        note = dict(ticket=ticket,scope=scope,field=field,owner=rule["owner"],source=rule["id"],
+                    revision=st["versions"][rule["id"]],created=today.isoformat(),until=until,
+                    binding=binding(cfg,st,ticket,scope,today),rationale=text.strip())
+        manifest = json.loads(raw)
+        notes = manifest.setdefault("decision_notes",[])
+        if len(notes)>=128:
+            raise ValueError("Archive old decisions before adding more")
+        notes.append(note)
+        require_fresh(db,config(path))
+        if path.read_bytes()!=raw:
+            raise ValueError("Manifest changed. Review the decision again")
+        private_write(output,json.dumps(manifest,indent=2)+"\n")
+        return dict(output=str(output),source=note["source"],until=until)
+
+
+def decisions(cfg,st,ticket,scope,day,rules):
+    current = binding(cfg,st,ticket,scope,day)
+    for note in reversed(cfg.get("decision_notes",[])):
+        rule = rules.get(note["field"])
+        if (note["ticket"]==ticket and note["scope"]==scope and rule and
+                date.fromisoformat(note["created"])<=day<date.fromisoformat(note["until"])<=date.fromisoformat(rule["until"])
+                and note["binding"]==current and note["source"]==rule["id"]
+                and note["revision"]==st["versions"][rule["id"]] and note["owner"]==rule["owner"]):
+            yield {k:note[k] for k in ("field","owner","source","revision","created","until","rationale")}
+
+
+OPS = {ast.GtE:">=",ast.LtE:"<=",ast.Lt:"<",ast.Gt:">",ast.Eq:"==",ast.NotEq:"!="}
+
+
+def guards(db,cfg,st,ticket,scope,rules):
+    for spec in cfg.get("guards",[]):
+        if spec["ticket"]!=ticket or spec.get("scope",{})!=scope:
+            continue
+        rule = rules.get(spec["field"])
+        item = dict(field=spec["field"],target=spec["target"],status="unknown")
+        marker = spec["quote"]
+        value = spec["expected"]
+        if (not rule or spec["source"]!=rule["id"] or spec["revision"]!=st["versions"].get(rule["id"])
+                or type(value) is not int or spec["operator"] not in OPS.values()
+                or not marker or rule["rule"].count(marker)!=1
+                or re.findall(r"(?<!\w)-?\d+(?:\.\d+)?",marker)!=[str(value)]):
+            yield dict(item,reason="Review the policy anchor")
+            continue
+        item.update(source=rule["id"],revision=spec["revision"],owner=rule["owner"],quote=marker,
+                    variable=spec["variable"],expected=[spec["operator"],value])
+        row = node(db,spec["target"])
+        if (not row or row["kind"]!="symbol" or not row["origin"].endswith(".py")
+                or node(db,row["id"]+"/1~part")):
+            yield dict(item,reason="Review the code anchor")
+            continue
+        try:
+            fn = ast.parse(dedent(row["body"])).body[0]
+        except (SyntaxError,IndexError,RecursionError):
+            fn = None
+        matches = []
+        if isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):
+            # A single literal comparison inside an if condition of this function.
+            stack = list(fn.body)
+            while stack:
+                n = stack.pop()
+                if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
+                    continue
+                stack.extend(ast.iter_child_nodes(n))
+                if isinstance(n,ast.If):
+                    # Negation and disjunction can invert or bypass a comparison.
+                    terms = n.test.values if isinstance(n.test,ast.BoolOp) and isinstance(n.test.op,ast.And) else [n.test]
+                    for comp in ast.walk(n.test):
+                        if (isinstance(comp,ast.Compare) and isinstance(comp.left,ast.Name)
+                                and comp.left.id==spec["variable"]):
+                            matches.append(comp if comp in terms else None)
+        if len(matches)==1 and matches[0] is not None:
+            comp = matches[0]
+            rhs = comp.comparators[0]
+            op = OPS.get(type(comp.ops[0]))
+            if len(comp.ops)==1 and op and isinstance(rhs,ast.Constant) and type(rhs.value) is int:
+                actual = [op,rhs.value]
+                yield dict(item,status="match" if actual==item["expected"] else "drift",
+                           observed=actual,line=row["line"]+comp.lineno-1,code_revision=row["rev"])
+                continue
+        yield dict(item,reason="Require one supported literal comparison")
+
+
+def inspect(db,cfg,st,ticket,scope,day,budget,op,observations=None):
+    result = dict(snapshot=st["snapshot"],ticket=ticket,scope=scope,as_of=day.isoformat())
+    try:
+        check(db,cfg,st,ticket,scope,day)
+    except ValueError as error:
+        return fit(cfg,dict(result,status="clarify",reason=str(error)),None,budget)
+    rules,_ = resolve(db,cfg,st,ticket,scope,day)
+    if op=="decisions":
+        return fit(cfg,dict(result,status="review",warning="Team rationale only. Current policy governs."),
+                   decisions(cfg,st,ticket,scope,day,rules),budget)
+    rows = list(guards(db,cfg,st,ticket,scope,rules))
+    if observations:
+        try:
+            table = reviewed(cfg,st,ticket,scope,day)
+            result["review"] = table["review"]
+            checked = diff(st,table,day,*observations)
+            result["outcomes"] = checked.get("counts",{})
+            if "cases" not in checked:
+                rows.append(dict(status="unknown",reason=checked["reason"]))
+            for case in checked.get("cases",[]):
+                outcome = case["outcome"]
+                status = ("unknown" if outcome=="unknown" else "match"
+                          if outcome in ("preserved","intended_change") else "drift")
+                rows.append(dict(case=case["id"],status=status,outcome=outcome))
+        except ValueError:
+            rows.append(dict(status="unknown",reason="Review case bindings before comparison"))
+    statuses = [r["status"] for r in rows]
+    status = "drift" if "drift" in statuses else "unknown" if not rows or "unknown" in statuses else "match"
+    result.update(status=status,unknown=statuses.count("unknown"),checked=len(rows),
+                  warning="Limited to configured comparisons and supplied observations. Check semantics and run tests.")
+    rows.sort(key=lambda r:["drift","unknown","match"].index(r["status"]))
+    return fit(cfg,result,rows,budget)
+
+
+def drift(path,ticket,scope,budget,base=None,candidate=None):
+    if bool(base)!=bool(candidate) or not 128<=budget<=16000:
+        raise ValueError("Use both observation files or neither and a valid budget")
+    observations = (read_json(base),read_json(candidate)) if base else None
+    with closing(connect(path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        cfg = config(path)
+        st = require_fresh(db,cfg)
+        result = inspect(db,cfg,st,ticket,scope,date.today(),budget,"drift",observations)
+        require_fresh(db,config(path))
+        return canonical(result)

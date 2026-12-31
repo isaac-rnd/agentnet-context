@@ -113,6 +113,17 @@ def route(db,cfg,st,q,scope,day,budget):
             out.setdefault("status","review")
             out.update(route=mode,reason={"graph":"Dependency search","flat":"Lexical and semantic search",
                                          "lexical":"Term lookup"}[mode])
+    if tickets and out.get("rules") and out.get("status") in ("inspect","unmapped"):
+        from .governance import decisions, inspect
+        notes=list(decisions(cfg,st,ticket,scope,day,out["rules"]))
+        if notes:
+            out["decision_context"]=notes
+        if cfg.get("guards"):
+            report=inspect(db,cfg,st,ticket,scope,day,budget,"drift")
+            if report.get("checked"):
+                out["guard_check"]=report["status"]
+    from .anticipate import adapt
+    adapt(db,cfg,out,q,scope,day)
     # Added routing fields must also count toward the response budget.
     return fit(cfg,out,None,budget)
 
@@ -151,6 +162,9 @@ def deliver(engine,query,scope=None,budget=4000,since=None):
     result=json.loads(engine.query("route",query,scope=scope,budget=budget))
     if result["status"] in ("incomplete","clarify"):
         return canonical(result)
+    from .anticipate import warm, identity, intent
+    if config(engine.path).get("intelligence"):
+        warm(engine,result)
     with closing(connect(engine.path)) as db:
         db.execute("BEGIN IMMEDIATE")
         cfg=config(engine.path)
@@ -163,6 +177,10 @@ def deliver(engine,query,scope=None,budget=4000,since=None):
         prior=db.execute("SELECT data FROM receipts WHERE id=? AND binding=? AND expires>?",
                          (since,binding,now)).fetchone()
         current=pack(result)
+        if cfg.get("intelligence") and result["route"]!="exact":
+            from datetime import date
+            current.update(task=intent(result,query,scope or {}),day=date.today().isoformat(),
+                           items=[identity(r) for r in result.get("evidence",[]) if r["kind"] in ("symbol","test")])
         handle=secrets.token_hex(16)
         full=dict(result,receipt=handle,delivery="full")
         output=full

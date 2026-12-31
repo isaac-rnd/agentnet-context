@@ -1,0 +1,75 @@
+{
+  "root": "orders",
+  "repositories": {
+    "alerts": "alerts",
+    "delivery": "delivery"
+  },
+  "allow_folder": true,
+  "sources": [
+    {
+      "id": "OPS-12",
+      "kind": "ticket",
+      "path": "records/event.md"
+    },
+    {
+      "id": "SLA-3",
+      "kind": "policy",
+      "path": "records/event-rule.md"
+    },
+    {
+      "id": "OLD-1",
+      "kind": "policy",
+      "path": "records/event-legacy.md"
+    }
+  ],
+  "rules": [
+    {
+      "source": "SLA-3",
+      "tickets": [
+        "OPS-12"
+      ],
+      "owner": "Operations",
+      "field": "alert_time",
+      "from": "2026-01-01",
+      "until": "2035-01-01",
+      "sha256": "6d21199aa569a9844a9b4df996976dcf1739ddd27275774addb636cbc145cafd"
+    }
+  ],
+  "intelligence": true,
+  "guards": [
+    {
+      "ticket": "OPS-12",
+      "field": "alert_time",
+      "source": "src/SLA-3",
+      "revision": "6d21199aa569a9844a9b4df996976dcf1739ddd27275774addb636cbc145cafd",
+      "quote": "Express alerts must trigger at 45 minutes.",
+      "target": "repo/dispatch.py:1#signal_delay",
+      "variable": "minutes",
+      "operator": ">=",
+      "expected": 45
+    }
+  ],
+  "service_links": [
+    {
+      "from": "repo@alerts/worker.py:1#register_alerts",
+      "to": "repo@delivery/pager.py:1#forward_event",
+      "contract": "pager-forward",
+      "send": "orders.delay.v1",
+      "receive": "orders.delay.v1"
+    }
+  ],
+  "decision_notes": [
+    {
+      "ticket": "OPS-12",
+      "scope": {},
+      "field": "alert_time",
+      "owner": "Operations",
+      "source": "src/SLA-3",
+      "revision": "6d21199aa569a9844a9b4df996976dcf1739ddd27275774addb636cbc145cafd",
+      "created": "2026-01-01",
+      "until": "2035-01-01",
+      "binding": "f2bbc4821e557c62104d1575dc938e41a7a95098521122ef270c86dc35bffe60",
+      "rationale": "The notification team needs a lead time of 15 minutes before the one-hour deadline. Keep the change limited to express orders."
+    }
+  ]
+}

@@ -160,6 +160,12 @@ def fit(cfg, result, candidates, budget):
 
 def generate(db,cfg,st,op,q,scope,day,mode,budget):
     out = {"snapshot":st["snapshot"]}
+    if op=="services":
+        from .services import impact
+        return impact(db,cfg,st,q,budget)
+    if op=="decisions":
+        from .governance import inspect
+        return inspect(db,cfg,st,q,scope,day,budget,op)
     if op == "route":
         from .routing import route
         return route(db,cfg,st,q,scope,day,budget)
@@ -323,7 +329,8 @@ class Engine:
             # A brief cached before column packing has a different response schema.
             cache_op = "examples/2" if op == "examples" else op
             k=digest([st["snapshot"],st.get("memory_generation") if op=="recall" else None,
-                      st["writer"] if op == "timeline" else None,cache_op,q,scope,mode,budget,day.isoformat()])
+                      st["writer"] if op == "timeline" else None,
+                      st.get("learning_generation") if op=="route" else None,cache_op,q,scope,mode,budget,day.isoformat()])
             now=time.time()
             expiry, raw=self.memory.get(k,(0,None))
             self.last_cache="memory"
@@ -340,6 +347,8 @@ class Engine:
             db.commit()
             db.execute("BEGIN IMMEDIATE")
             after=require_fresh(db,config(self.path))
+            if op=="route" and after.get("learning_generation")!=st.get("learning_generation"):
+                raise ValueError("Feedback changed. Retry.")
             if op == "recall" and after.get("memory_generation") != st.get("memory_generation"):
                 raise ValueError("Notes changed. Retry.")
             if after["writer"]!=st["writer"] or expiry<=time.time() or cfg!=config(self.path):
