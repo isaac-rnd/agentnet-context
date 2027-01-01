@@ -10,7 +10,7 @@ import time
 from .features import canonical, count, digest, nearest, terms
 from .mapping import infer
 from .discovery import conflicts, discover
-from .store import config, connect, require_fresh, state
+from .store import config, connect, governing, require_fresh, state
 
 FIELDS = "id,kind,name,body,origin,line,rev"
 
@@ -88,32 +88,41 @@ def candidate_pairs(db, ranked, signals, known):
     return pairs
 
 
-def resolve(db, cfg, st, ticket, scope, day):
+def resolve(db, cfg, st, ticket, scope, day, targets=None):
+    """Active reviewed rules for one ticket, or for code that a reviewer linked to them."""
     current, missing, problems = {}, set(), set()
     for r in cfg.get("rules",[]):
-        if ticket not in r["tickets"] or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
+        wanted = ticket in r["tickets"] if targets is None else not targets.isdisjoint(r.get("targets",[]))
+        if not wanted or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
             continue
         conditions = r.get("scope",{})
         if any(k in scope and scope[k] != v for k,v in conditions.items()):
             continue
         missing.update(conditions.keys()-scope.keys())
         key = "src/"+r["source"]
-        if r["sha256"] != st["versions"].get(key):
+        revision, text = governing(db,st["versions"],r)
+        if revision is None and "section" in r:
+            problems.add(f"Section '{r['section']}' is missing from {r['source']}. It may have been renamed. Review it before proceeding.")
+            continue
+        if r["sha256"] != revision:
             problems.add("A governed source changed. Review its revision before proceeding.")
             continue
         if r["field"] in current:
             problems.add("Multiple governing records for "+r["field"]+". Resolve overlap.")
             continue
-        chunks = list(db.execute("SELECT body FROM node WHERE origin=? ORDER BY rowid",(key,)))
-        if len(chunks)!=1:
+        if text is None:
             problems.add("Select one bounded policy section for "+r["field"]+".")
             continue
         current[r["field"]] = dict(id=key,revision=r["sha256"][:16],owner=r["owner"],
-                                    until=r["until"],rule=chunks[0][0])
+                                    until=r["until"],rule=text)
+        if "section" in r:
+            current[r["field"]]["section"] = r["section"]
+        if "check" in r:
+            current[r["field"]]["check"] = r["check"]
     problems.update(conflicts(current))
     if missing:
         problems.add("Specify " + ", ".join(sorted(missing)) + ".")
-    if not current and not problems:
+    if not current and not problems and targets is None:
         problems.add("Which approved policy and exclusions apply to this request?")
     return current, sorted(problems)
 

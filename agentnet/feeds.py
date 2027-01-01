@@ -5,6 +5,7 @@ import os
 from urllib.parse import unquote, urlencode, urlsplit
 
 from . import connectors
+from .documents import REVISION
 from .features import digest
 
 
@@ -100,7 +101,7 @@ def plan(cfg, old, getter, started, output, verified):
             headers["Authorization"] = os.environ[auth]
         if "permission_seconds" in cfg:
             connectors.verify_reader(selected[0], getter, headers, verified)
-        binding = digest([host, base, headers, selected, cfg.get("_grant")])
+        binding = digest([host, base, headers, selected, cfg.get("_grant"), REVISION])
         prior = old.get("feeds", {}).get(binding, {}) if old.get("ready") else {}
         full = (not prior or started - prior["full_at"] >= cfg.get("fresh_seconds",900)
                 or "permission_seconds" in cfg)

@@ -8,7 +8,7 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import connectors, syntax, temporal, assisted, feeds, memory
+from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
@@ -16,6 +16,12 @@ from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, histor
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS endpoint(kind TEXT,contract TEXT,role TEXT,origin TEXT,line INTEGER,rev TEXT);
 CREATE TABLE IF NOT EXISTS handoff(key TEXT PRIMARY KEY,snapshot TEXT,day TEXT,expires REAL,payload TEXT);
+CREATE TABLE IF NOT EXISTS section(origin TEXT, ordinal INTEGER, last INTEGER, path TEXT,
+ level INTEGER, line INTEGER, size INTEGER, sha TEXT, body TEXT, PRIMARY KEY(origin,ordinal));
+CREATE UNIQUE INDEX IF NOT EXISTS section_path ON section(origin,path);
+CREATE TABLE IF NOT EXISTS fact(origin TEXT, ordinal INTEGER, id TEXT, kind TEXT, data TEXT);
+CREATE INDEX IF NOT EXISTS fact_origin ON fact(origin,ordinal);
+CREATE TABLE IF NOT EXISTS verdict(id TEXT PRIMARY KEY, who TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS full_unit(id TEXT PRIMARY KEY,body TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(session TEXT PRIMARY KEY,task TEXT,item TEXT,vote INTEGER,day INTEGER);
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
@@ -35,7 +41,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
 CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
 CREATE INDEX IF NOT EXISTS incoming ON edge(dst);
 CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY,payload TEXT,expires REAL,used REAL);
-"""
+""" + collect.SCHEMA
 
 
 def config(path):
@@ -75,22 +81,37 @@ def config(path):
     if type(cfg.get("intelligence",False)) is not bool:
         raise ValueError("intelligence must be boolean")
     if (cfg.get("intelligence") or cfg.get("decision_notes")) and (
-            "access_file" in cfg or any("provider" in x for x in cfg.get("sources",[]))):
+            "access_file" in cfg or connectors.remote(cfg)):
         raise ValueError("Persistent learning and notes require a private local index")
     memory.validate(cfg)
     temporal.validate(cfg)
     assisted.validate(cfg)
+    collect.validate(cfg)
     connectors.validate_readers(cfg)
     ticket_ids = {x["id"] for x in cfg.get("sources", []) if x["kind"] == "ticket"}
     for r in cfg.get("rules", []):
-        if not isinstance(r.get("tickets"), list) or any(t not in ticket_ids for t in r["tickets"]):
+        if not isinstance(r.get("tickets"), list) or any(
+                t not in ticket_ids and not collect.covers(cfg,t,"ticket") for t in r["tickets"]):
             raise ValueError("Rules must bind to an explicit list of configured ticket IDs")
-        if r["source"] not in {x["id"] for x in cfg["sources"] if x["kind"] == "policy"}:
+        targets = r.get("targets", [])
+        if not isinstance(targets, list) or len(targets) > 20 or not all(
+                isinstance(t, str) and re.fullmatch(r"repo(?:@[a-z][a-z0-9_-]{0,47})?/[^#\n]{1,300}#[\w$]{1,200}", t) for t in targets):
+            raise ValueError("Write rule targets as repo/path.py#function")
+        check = r.get("check")
+        if check is not None and not (isinstance(check, dict) and set(check) == {"target","variable","operator","expected","quote"}
+                and check["target"] in targets and type(check["expected"]) is int
+                and check["operator"] in (">=","<=","<",">","==","!=") and isinstance(check["variable"],str)
+                and isinstance(check["quote"],str) and check["quote"]):
+            raise ValueError("A rule check needs one of its targets, a variable, operator, whole number and quote")
+        if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] in ("policy", "doc")}
+                and not collect.covers(cfg,r["source"],"policy")):
             raise ValueError("Unknown policy source")
-        if not (r["field"] and r["owner"] and r["tickets"] and
+        if not (r["field"] and r["owner"] and (r["tickets"] or targets) and
                 re.fullmatch("[0-9a-f]{64}", r["sha256"]) and
                 dt.date.fromisoformat(r["from"]) < dt.date.fromisoformat(r["until"])):
             raise ValueError("Rule needs an owner, digest, field, scope and valid interval")
+        if "section" in r and not (isinstance(r["section"],str) and len(r["section"])<=500):
+            raise ValueError("Name one section of the policy source")
         if not isinstance(r.get("scope",{}),dict) or not all(
                 isinstance(v,str) and v for v in r.get("scope",{}).values()):
             raise ValueError("Scope values must be nonempty strings")
@@ -137,6 +158,50 @@ def put(db, k, value):
     db.execute("INSERT OR REPLACE INTO state VALUES(?,?)", (k,canonical(value)))
 
 
+def governed_tickets(cfg):
+    """Tickets that a person selected, directly or by binding a reviewed rule to them."""
+    return ({s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket"}
+            | {t for r in cfg.get("rules",[]) for t in r["tickets"]})
+
+
+def governing(db, versions, rule):
+    """Current digest and bounded text of the record, or named section, that a rule reviewed."""
+    origin = "src/"+rule["source"]
+    if "section" not in rule:
+        rows = db.execute("SELECT body FROM node WHERE origin=? ORDER BY rowid LIMIT 2",(origin,)).fetchall()
+        return versions.get(origin), rows[0][0] if len(rows)==1 else None
+    found = db.execute("SELECT ordinal,last,size,sha FROM section WHERE origin=? AND path=?",
+                       (origin,rule["section"])).fetchone()
+    if not found or origin not in versions:
+        return None, None
+    if found["size"]>6000:
+        return found["sha"], None
+    parts = db.execute("SELECT body FROM section WHERE origin=? AND ordinal BETWEEN ? AND ? ORDER BY ordinal",
+                       (origin,found["ordinal"],found["last"]))
+    return found["sha"], "\n".join(p[0] for p in parts).rstrip()
+
+
+def store_sections(db, records, batch, changed, removed):
+    """Replace sections of changed records and report what moved for review."""
+    delta = dict(added=0,changed=0,removed=0)
+    for origin in sorted(changed | removed):
+        before = dict(db.execute("SELECT path,sha FROM section WHERE origin=?",(origin,)).fetchall())
+        db.execute("DELETE FROM section WHERE origin=?",(origin,))
+        db.execute("DELETE FROM fact WHERE origin=?",(origin,))
+        found = documents.sections(batch[origin][0]) if origin in records and origin in batch else []
+        db.executemany("""INSERT INTO section(origin,ordinal,last,path,level,line,size,sha,body)
+                          VALUES(:origin,:ordinal,:last,:path,:level,:line,:size,:sha,:body)""",
+                       [dict(s,origin=origin) for s in found])
+        if origin in records and records[origin]["kind"] in ("policy","doc"):
+            db.executemany("INSERT INTO fact VALUES(?,?,?,?,?)",[(origin,s["ordinal"],f["id"],f["kind"],canonical(f))
+                           for s in found for f in facts.find(s["body"])])
+        after = {s["path"]:s["sha"] for s in found}
+        delta["added"] += len(after.keys()-before.keys())
+        delta["removed"] += len(before.keys()-after.keys())
+        delta["changed"] += sum(before[k]!=after[k] for k in before.keys() & after.keys())
+    return delta
+
+
 def require_fresh(db, cfg):
     st = state(db)
     if not st.get("ready") or time.time() >= st["expires"] or st["stamp"] != inventory(cfg)[2]:
@@ -144,20 +209,49 @@ def require_fresh(db, cfg):
     return st
 
 
-def gather(cfg, files, getter, db, old, validators, checkpoints, started):
+def remote_binding(cfg):
+    """Identify what was fetched, so a local refresh never answers for records it has not read."""
+    return digest([cfg.get("collections", []), [s for s in cfg.get("sources", []) if "provider" in s],
+                   documents.REVISION, __version__])
+
+
+def retained(db, origin, revision):
+    """Rebuild a fetched record from the index, or fail when it is not byte for byte the same."""
+    for query in ("SELECT body FROM node WHERE origin=? LIMIT 2", "SELECT body FROM section WHERE origin=? ORDER BY ordinal"):
+        rows = [r[0] for r in db.execute(query, (origin,))]
+        for text in ("\n".join(rows), "".join(rows)):
+            if rows and digest(text.encode()) == revision:
+                return text
+    raise ValueError("A connected record must be read again. Run sync.")
+
+
+def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local=False):
     batch = {}
     verified = set()
-    actions = feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
+    actions = {} if local else feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
     for origin,path in files.items():
         raw = path.read_bytes()
-        text = raw.decode("utf-8", errors="replace")
+        if origin.startswith("src/") and path.suffix.lower() in documents.CONVERTED:
+            # Bind review to extracted text. Layout-only edits do not need a new approval.
+            text, found = documents.convert(path.name, raw)
+            if found:
+                notes[origin[4:]] = found
+            raw = text.encode()
+        else:
+            text = raw.decode("utf-8", errors="replace")
         if SENSITIVE_PATTERN.search(text) or "\x00" in text:
             if origin.startswith("src/"):
                 raise ValueError("Record looks sensitive or binary")
             continue
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
-        if "provider" in s:
+        if "provider" in s and local:
+            key = "src/" + s["id"]
+            if key in old["versions"]:
+                batch[key] = (retained(db, key, old["versions"][key]), old["versions"][key])
+                if old.get("notes", {}).get(s["id"]):
+                    notes[s["id"]] = old["notes"][s["id"]]
+        elif "provider" in s:
             action = actions.get(s["id"])
             if action == "deleted":
                 continue
@@ -166,6 +260,8 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started):
                 prior = db.execute("SELECT body FROM node WHERE origin=? LIMIT 2", (key,)).fetchall()
                 if len(prior) == 1 and digest(prior[0][0].encode()) == old["versions"][key]:
                     batch[key] = (prior[0][0], old["versions"][key])
+                    if old.get("notes", {}).get(s["id"]):
+                        notes[s["id"]] = old["notes"][s["id"]]
                     continue
             tag = old.get("validators", {}).get(s["id"]) if not action else None
             previous = None
@@ -174,8 +270,13 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started):
                                   ("src/" + s["id"],)).fetchall()
                 if len(rows) == 1 and digest(rows[0][0].encode()) == rows[0][1]:
                     previous = [*tag, *rows[0]]
+            found = []
             text, rev = connectors.fetch(s, getter, previous=previous, validators=validators,
-                                         verified=verified)
+                                         verified=verified, notes=found)
+            if previous and [text, rev] == previous[2:] and not found:
+                found = old.get("notes", {}).get(s["id"], [])
+            if found:
+                notes[s["id"]] = found
             if SENSITIVE_PATTERN.search(text):
                 raise ValueError("Remote record looks sensitive")
             batch["src/"+s["id"]] = (text,rev)
@@ -248,54 +349,90 @@ def rebuild(db, cfg, batch, old, changed_model):
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", syntax.resolve(parsed, keys))
         else:
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
-    return len(changed),len(removed)
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", collect.links(db))
+    return len(changed),len(removed),store_sections(db,records,batch,changed,removed)
 
 
-def sync(path, getter=None):
+def sync(path, getter=None, local=False):
+    """Refresh the index. With local, read only files on this computer and keep fetched records and their deadline."""
     with closing(connect(path)) as db:
+        def permitted(current):
+            until = current.get("local_until")
+            if until is not None and time.time()>=until:
+                raise ValueError("Local access suspended or expired. Operator must renew access.")
+            return until
+        before = state(db)
+        permitted(before)
+        # Long reads finish first. The current index stays readable until its own deadline.
+        staged = None if local else collect.prepare(db, config(path), before, getter)
+        started = time.time()
         db.execute("BEGIN IMMEDIATE")
         old = state(db)
-        deadline = old.get("local_until")
-        if deadline is not None and time.time()>=deadline:
-            raise ValueError("Local access suspended or expired. Operator must renew access.")
-        # Mark invalid before any external reads. A crash requires a new sync.
+        deadline = permitted(old)
         writer_id = time.time_ns()
-        put(db,"ready",False)
-        put(db,"writer",writer_id)
-        db.commit()
-        cfg = config(path)
-        started = time.time()
+        if local:
+            # One transaction. Readers keep the previous index until this commits, and a failure changes nothing.
+            cfg = config(path)
+            distant = connectors.remote(cfg)
+            if old.get("ready") and started < old["expires"] and old["stamp"] == inventory(cfg)[2]:
+                # Another agent refreshed while this one waited.
+                db.rollback()
+                return dict(snapshot=old["snapshot"], changed=0)
+            if "permission_seconds" in cfg or "access_file" in cfg or (distant and (
+                    not old.get("ready") or started >= old["expires"] or old.get("remote") != remote_binding(cfg))):
+                raise ValueError("Connected records must be read again. Run sync.")
+            staged = collect.keep(cfg, old)
+        else:
+            if old.get("writer") != staged["writer"]:
+                raise ValueError("Another refresh took precedence")
+            # Mark invalid before any external reads. A crash requires a new sync.
+            put(db,"ready",False)
+            put(db,"writer",writer_id)
+            db.commit()
+            cfg = config(path)
+            if digest(cfg.get("collections",[])) != staged["config"]:
+                raise ValueError("Connected collections changed during sync. Retry.")
         head, files, stamp = inventory(cfg)
-        validators, checkpoints = {}, {}
+        validators, checkpoints, notes = {}, {}, {}
         try:
-            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started)
+            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local)
         except Exception:
             if "permission_seconds" in cfg:
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
+                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
-        if (head["main"] if isinstance(head, dict) else head) != "folder":
-            batch.update(history(cfg, batch))
-        versions = {k:v[1] for k,v in batch.items()}
-        model = digest([__version__, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
+        model = digest([__version__, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
-                        [(s["id"],s["kind"]) for s in cfg.get("sources",[])]])
-        db.execute("BEGIN IMMEDIATE")
-        if state(db)["writer"] != writer_id:
-            raise ValueError("Another refresh took precedence")
-        changed,removed = rebuild(db,cfg,batch,old.get("versions",{}),model!=old.get("model"))
+                        [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
+                        [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])
+        if not local:
+            db.execute("BEGIN IMMEDIATE")
+            if state(db)["writer"] != writer_id:
+                raise ValueError("Another refresh took precedence")
+        gathered = {"src/"+r[0] for r in db.execute("SELECT id FROM item")}
+        specs, collected, found, report, marks = collect.apply(db, cfg, staged)
+        if local:
+            report, validators, checkpoints = old.get("collected", {}), old.get("validators", {}), old.get("feeds", {})
+            started = old["synced"] if distant else started
+        batch.update(collected)
+        notes.update(found)
+        # Collected records join retrieval. Only the manifest decides what governs.
+        wide = dict(cfg, sources=cfg.get("sources",[])+specs)
+        if (head["main"] if isinstance(head, dict) else head) != "folder":
+            batch.update(history(wide, batch))
+        versions = {k:v[1] for k,v in batch.items()}
+        changed,removed,sections = rebuild(db,wide,batch,old.get("versions",{}),model!=old.get("model"))
         from .topology import reconcile
         reconciliation=reconcile(db,batch)
         if inventory(config(path))[2] != stamp:
             raise ValueError("Sources changed during sync. Retry.")
-        expires = (started + cfg.get("fresh_seconds",900) if any(
-            "provider" in s for s in cfg.get("sources",[])) else 1e20)
-        expires = min(expires, cfg.get("_expires", 1e20))
+        expires = started + cfg.get("fresh_seconds",900) if connectors.remote(cfg) else 1e20
+        expires = min(expires, old["expires"] if local and distant else 1e20, cfg.get("_expires", 1e20))
         if deadline is not None:
             expires = min(expires,deadline)
         access = None
@@ -307,7 +444,7 @@ def sync(path, getter=None):
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
-        if old.get("snapshot") != snapshot or "access_file" in cfg or any("provider" in s for s in cfg.get("sources",[])):
+        if old.get("snapshot") != snapshot or "access_file" in cfg or connectors.remote(cfg):
             db.execute("DELETE FROM handoff")
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
@@ -327,15 +464,16 @@ def sync(path, getter=None):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
-        return dict(reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
-                    deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions),
-                    access=access,snapshot=snapshot,provider=cfg["provider"],head=head,changed=changed,removed=removed,
+        bulk = {"src/"+s["id"] for s in specs}
+        return dict(collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
+                    deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions and k not in gathered),
+                    access=access,snapshot=snapshot,sections=sections,notes={k:v for k,v in notes.items() if "src/"+k not in bulk},provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
                     edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
-                    records={k:v for k,v in versions.items() if k.startswith("src/")})
+                    records={k:v for k,v in versions.items() if k.startswith("src/") and k not in bulk})

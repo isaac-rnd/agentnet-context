@@ -6,6 +6,7 @@ import re
 import subprocess
 import stat
 
+from .documents import CONVERTED, MAX_BYTES
 from .features import digest
 from .jvm_ts import EXT, definitions
 from .inference import primary, python_edges, event_edges
@@ -88,7 +89,7 @@ def scan_root(cfg):
         stamps[key] = [st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
     for path, name in records.items():
         st = path.stat()
-        if st.st_size > 120_000:
+        if st.st_size > (MAX_BYTES if path.suffix.lower() in CONVERTED else 120_000):
             raise ValueError("Oversize record")
         key = "src/"+name
         files[key] = path

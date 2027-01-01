@@ -10,6 +10,127 @@ See [the complete example](../examples/agentnet.json). Keep the trusted manifest
 4. Run brief. Supply exact scope values as JSON strings. A rule without scope is global to its linked tickets. A missing scope value or overlapping rules for the same field triggers clarification. Distinct fields are included together. Contradictions within prose or across unrelated fields need human review.
 5. An edited policy will stop resolving until its new digest is reviewed. Effective intervals include the first date and exclude the last. CLI --as-of selects a policy date against the current index. It does not reconstruct a historical repository. MCP uses the server's local calendar date.
 
+## Add your own files
+
+Preview a file, then add it to the private manifest. The command validates the whole manifest before replacing it. It never approves a policy.
+
+```sh
+agentnet -c ../agentnet-private/project.json add "Delivery policy.docx" --id SLA-3 --kind policy --preview
+agentnet -c ../agentnet-private/project.json add "Delivery policy.docx" --id SLA-3 --kind policy
+agentnet -c ../agentnet-private/project.json sync
+```
+
+| Format | What is kept | Check yourself |
+| --- | --- | --- |
+| .md, .txt | The original text | Struck-through Markdown stays visible as written |
+| .html | Headings, lists, tables with spanned cells, links, code | Text hidden by an external stylesheet |
+| .docx | Headings, lists, tables, footnotes, accepted insertions | Headers, footers and images are not read |
+| .pdf | Text per page | Tables lose their columns. Strikethrough cannot be detected |
+
+Read the notes in the output. They report struck-through, hidden and deleted passages that were left out, and pages without text. A scanned PDF is refused until you run OCR. Files are limited to 8 MB and 120,000 characters of text. PowerPoint and Excel are not supported.
+
+PDF needs one optional package. Use `python -m pip install ".[files]"`.
+
+## Bind a rule to one section
+
+A record over about 1,800 characters cannot govern as a whole. List its sections, have the policy owner review one, and copy its name and digest into the rule.
+
+```sh
+agentnet -c ../agentnet-private/project.json sections SLA-3
+```
+
+```json
+{"source":"SLA-3","section":"Delivery policy > Express orders","sha256":"REVIEWED_SECTION_DIGEST","tickets":["OPS-12"],"field":"alert_time","owner":"Operations","from":"2026-01-01","until":"2027-01-01"}
+```
+
+A section includes its subsections, up to 6,000 characters. Edits elsewhere in the document leave the rule in force. An edit inside the section, or a renamed heading, pauses it until someone reviews it again. The rule does not include text from parent sections, so check whether an introduction limits who it applies to.
+
+## Connect a whole space or project
+
+Put the full Authorization header in an environment variable, preview, then connect. The command reads the collection once and counts it before changing the manifest.
+
+```sh
+agentnet -c ../agentnet-private/project.json connect confluence DOCS --tenant example --space ENG --auth-env ATLAS_AUTH --preview
+agentnet -c ../agentnet-private/project.json connect confluence DOCS --tenant example --space ENG --auth-env ATLAS_AUTH
+agentnet -c ../agentnet-private/project.json connect jira TRACK --tenant example --project OPS --auth-env ATLAS_AUTH
+agentnet -c ../agentnet-private/project.json sync
+agentnet -c ../agentnet-private/project.json connections
+```
+
+| Provider | Settings | Record IDs | What a later sync reads |
+| --- | --- | --- | --- |
+| Confluence Cloud | tenant or cloud_id, space key or ID | DOCS-12345 | The page list, then each page whose version changed |
+| Jira Cloud | tenant or cloud_id, project, optional jql | OPS-12 | Issues updated since the last sync |
+| GitHub | owner, repo | SHOP-12 for issues and pull requests | Items updated since the last sync |
+| GitLab | project, optional host for a self-managed server | LAB-12, LAB-mr-12, LAB-wiki-page | Items updated since the last sync, and all wiki pages |
+| Guru | collection name or ID | CARDS-id | All cards, comparing each one |
+
+Page links, Jira links and parents, and references such as #12 become graph edges. The name you choose is the prefix of each record ID.
+
+**Connected records support discovery. They never govern by themselves.** To let a Confluence or Guru page govern, [approve one of its sections](#find-and-approve-rules). Rules can name connected Jira, GitHub and GitLab tickets. An edit to the reviewed section, a Guru card that loses verification, or a deleted page pauses the rule.
+
+**What each status means**
+
+| Status | Meaning |
+| --- | --- |
+| ok | Complete as of this sync |
+| partial | Some pages are still to be read, or the provider's list left out items that still exist. The next sync continues |
+| stale | The provider could not be read. The last copy is kept for up to 24 hours |
+| lost | The provider refused access. All data from this collection was removed |
+| failed | No usable copy. Read the error |
+
+Deleted Confluence pages, Guru cards and GitLab wiki pages leave at the next sync. Deleted Jira, GitHub and GitLab issues leave at the daily full comparison. Set `reconcile_seconds` from 300 to 604800 in the manifest to change that interval. Restricting an issue has the same delay, so use a short interval for sensitive projects.
+
+Items that look sensitive, exceed 120,000 characters or have no text are set aside and listed under skipped. Each collection holds up to 2,000 items unless you raise `--limit`, to a maximum of 20,000.
+
+Collections need a single-user index. They cannot be combined with access_file, permission_seconds, handovers, decision notes or learning. [Team notes](#write-a-reason-down-once) do work with them. Run `watch` to keep the index fresh, because reads stop when remote data is older than `fresh_seconds`.
+
+**Tested so far.** GitLab was read live from public projects, including issues, merge requests, wikis and an incremental sync. Confluence, Jira, GitHub and Guru were tested against simulated services. Run `--preview` and compare the sample with the original before relying on them.
+
+## Find and approve rules
+
+After a sync, list what was found, then open the approval screen from your own terminal.
+
+```sh
+agentnet -c ../agentnet-private/project.json rules
+agentnet -c ../agentnet-private/project.json review --name "Maya Okafor"
+```
+
+For each section the screen shows the rules, reasons, owners and dates it contains, always as exact quotes. It suggests the code the rule may govern and says why. It also shows other pages with similar wording and a different number. When a rule has one whole number and a Python function compares one variable with a whole number, the two are shown side by side.
+
+Approving pins the complete section, not just the quoted sentence. Choose the code, the ticket, or both. Your name and the date are recorded in the manifest. The rules apply after you choose Finish.
+
+- **Ask without a ticket.** A question that leads to governed code returns the rule, its owner and a check. `match` means the number agrees. `drift` means it does not. The check compares one number and proves nothing else about the behavior.
+- **Edits pause the rule.** The section returns to the screen marked as changed. Other approvals are untouched.
+- **Dismissed sections stay hidden** until their text changes. Deleting the local index forgets them.
+
+**How good are the proposals?** Patterns find them. No language model is used. On 476 hand-labelled lines from 59 pages of a public company handbook that the finder had not been tuned on, 69% of its proposals were rules (95% interval 58 to 78) and it found 60% of the rules (49 to 69). The earlier keyword search reached 54% and 42%. One person wrote the labels and the finder together, so treat this as a first estimate. Some fixes were made afterwards. Run `python tools/eval_rules.py` to score the current version. Expect to dismiss about three in ten proposals, and do not assume that a page without proposals has no rules.
+
+Suggested code needs the same care. On 260 rule sections from unrelated company pages, three were wrongly linked to a code base they had nothing to do with.
+
+**The screen is for people.** It listens on your computer only, needs a one-time key, and refuses to start without a terminal. There is no MCP tool for approving. A program that runs with your account could still edit the manifest, so keep the manifest under your own change control.
+
+## Write a reason down once
+
+Some knowledge is not a rule and is not on any page, such as why a number was chosen. Save it as a note, and every later session gets it when the work touches that rule, function or ticket.
+
+```sh
+agentnet -p . notes add "The courier needs 15 minutes to reroute a van." --rule alert_time
+agentnet -p . notes add "A night job calls this by name." --code shop/dispatch.py#signal_delay
+agentnet -p . notes
+```
+
+You can also leave a note on the approval screen while you approve a rule.
+
+- **Private or shared.** A note is private to your computer by default, in a file beside the manifest. Add `--share` to save it in `.agentnet-notes.jsonl` in your repository. Commit that file, and teammates who use AgentNet get the note too. Your name is saved with it. Shared notes stay in Git history after you remove them.
+- **Notes outlast the index.** Syncing, connecting another source or rebuilding the index does not touch them.
+- **A note never overrides a rule.** It is delivered separately, marked as background, with its author and date.
+- **When a rule's text changes, its notes are held back.** The agent is only told how many need a look. Confirm them on the approval screen, or with `agentnet -p . notes keep ID`. Delete one with `notes remove ID`.
+- **When a function changes, its notes stay** and are marked as written for earlier code. If the function is renamed, `agentnet notes` shows that it was not found.
+- **Notes are for people to write.** The command needs a terminal, and there is no MCP tool for it. This stops an agent from saving its own guess through AgentNet. A program that runs with your account could still edit the files.
+
+A note holds up to 600 characters and a file up to 500 notes. Do not write secrets in notes. A filter rejects common patterns but cannot catch everything. Workspaces with an access grant do not support notes.
+
 ## Remote adapters
 
 The following are sample entries in the sources array. Replace all placeholders with your own authorized resources. Start with one. A local config can combine both local and remote entries. An unreachable selected record invalidates the refresh for the entire workspace.
@@ -35,7 +156,7 @@ auth_env is the **name** of an environment variable holding the entire Authoriza
 |---|---|
 | GitHub | [Issue](https://docs.github.com/en/rest/issues/issues) or [PR](https://docs.github.com/en/rest/pulls/pulls) title and body. Git checkout provides code. |
 | Jira Cloud | [One issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), key, summary and text within ADF description. |
-| Confluence Cloud | [One page](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/), title and storage HTML flattened to text. |
+| Confluence Cloud | [One page](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/), title and storage format with headings, tables, links, dates and code macros. |
 | Bitbucket Cloud | [PR title and description](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pullrequests/). |
 | GitLab.com | [Merge request](https://docs.gitlab.com/api/merge_requests/) using numeric project ID and project-local IID. |
 | SharePoint | [List item](https://learn.microsoft.com/en-us/graph/api/listitem-get) via Microsoft Graph, selected fields only. No binary document extraction. |

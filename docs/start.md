@@ -4,7 +4,7 @@ Download the [source archive](https://github.com/isaac-rnd/agentnet-context/arch
 
 ## One command
 
-Replace the example path with your project. For Claude Code, Copilot or filesystem events, include --clients.
+Replace the example path with your project. To connect Claude Code, Codex and Copilot CLI as well, [add --agents](#connect-claude-code-codex-and-copilot). Use --clients to install the connection support without changing any agent.
 
 ```sh
 python install.py /path/to/project --clients
@@ -49,6 +49,36 @@ code --install-extension agentnet-context-1.4.0.vsix
 The extension uses the onboarded private manifest, runs a local Python process and renders a snapshot in a webview. It has no Marketplace dependency. Build the package yourself with python tools/build_extension.py. The release harness exercises command handlers with a simulated editor API, a real installed CLI and Chromium. The [editor integration check](https://github.com/isaac-rnd/agentnet-context/actions/workflows/editor.yml) installs the VSIX and exercises the unpacked package in a separate VS Code development host on Linux.
 
 ## Connect Claude Code, Codex and Copilot
+
+Run one command in your project. It indexes the project if needed, starts AgentNet once to check that it answers, and then connects every supported agent it finds.
+
+```sh
+cd /path/to/project
+agentnet agents add
+```
+
+To install AgentNet and connect your agents together, run `python install.py /path/to/project --agents`.
+
+| Command | What it does |
+|---|---|
+| `agentnet agents` | Shows which agents are connected |
+| `agentnet agents add codex` | Connects only the agents you name: claude, codex or copilot |
+| `agentnet agents add --preview` | Prints the exact commands and runs nothing |
+| `agentnet agents remove` | Disconnects them |
+
+Restart the agent, then ask for a change in your own words.
+
+- **Your settings stay yours.** AgentNet uses each agent's own `mcp add` and `mcp remove` commands. It never edits their files, and it leaves an entry it did not create alone.
+- **Claude Code** keeps the entry private to this project. **Codex and Copilot CLI** keep one list for the whole computer. AgentNet finds the project from the folder the agent was started in, and offers no tools in projects you have not set up.
+- **Edits are read automatically.** You do not need a watcher for local files. AgentNet reads changed files again before each answer, without using the network. On a 1,500-file test project this took about 2 seconds after an edit and 0.03 seconds otherwise. New files appear once Git tracks them.
+- **Connected pages still expire**, after 15 minutes by default. AgentNet fetches them again only when their credentials are present in the agent's environment. Codex does not pass your environment on, so keep `agentnet -p . watch` running. Otherwise the agent is told to ask you to sync.
+- **In a linked Git worktree** the rules come from the main checkout, and so do code excerpts and checks. The agent is told this.
+
+The agent's model can read the text that AgentNet returns, including rules and connected pages. Each agent decides when to call a tool. AgentNet tells it when to, but cannot force it.
+
+`python tools/check_agents.py` connects the real programs in a temporary home folder and runs a session in each, with a scripted stand-in for the model. It was last run with Claude Code 2.1.358, Codex 0.180.0 and Copilot CLI 1.0.129 on Linux. Desktop apps and editor extensions were not tested. For VS Code use the preview below.
+
+### Set up by hand
 
 Run `agentnet -p . setup codex` to preview the Codex TOML configuration. For a fresh project use `agentnet -p . blueprint` to discover provisional rules and links. See [repository intelligence](repository.md) for history settings, client tests and shared plans.
 

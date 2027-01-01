@@ -43,10 +43,10 @@ Which customer gets the wrong result if a developer drops a region check? Run `p
 
 [Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.4.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
 
-From this source directory, install into a private environment and index your Git project.
+From this source directory, install into a private environment, index your Git project, and connect the coding agents you have installed (Claude Code, Codex, GitHub Copilot CLI). [See what it changes and how to undo it](docs/start.md#connect-claude-code-codex-and-copilot), or leave out --agents.
 
 ```sh
-python install.py /path/to/project --clients
+python install.py /path/to/project --agents
 ```
 
 **Guides from v0.9** · [Follow a 45-minute rule across three repositories](docs/intelligence.md) · [Prefetch and feedback](docs/intelligence.md#warm-the-next-read) · [Benchmark Claude Code and Copilot](docs/measurement.md)

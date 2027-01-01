@@ -18,6 +18,8 @@ Personalized PageRank restarts at the seeds with probability 0.15. Isolated mass
 
 ## Leave a private note
 
+For notes that work with connected sources and can be shared, use [team notes](connectors.md#write-a-reason-down-once). The handovers below are an older feature for local projects.
+
 In a private copy of the local manifest set `"handovers": true` at the top level, then sync. Keep that manifest and its SQLite directory outside the repository. Run these commands from its directory.
 
 ```sh

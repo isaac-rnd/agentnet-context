@@ -115,6 +115,42 @@ def main(argv=None):
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
     commands.add_parser("init").add_argument("root")
+    add=commands.add_parser("add",help="Add a Markdown, text, HTML, Word or PDF file to the private manifest")
+    add.add_argument("file",type=Path)
+    add.add_argument("--id",help="Source ID. Defaults to the file name")
+    add.add_argument("--kind",choices=["doc","policy","ticket","change","discussion"],default="doc")
+    add.add_argument("--preview",action="store_true",help="Show what would be read without changing the manifest")
+    link=commands.add_parser("connect",help="Connect a Confluence space, Jira project, GitHub or GitLab repository, or Guru collection")
+    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru"])
+    link.add_argument("name",help="Short name used as the prefix of record IDs")
+    for flag in ("tenant","cloud-id","space","project","jql","owner","repo","host","collection","auth-env"):
+        # --project also names the onboarded checkout, so keep the two apart.
+        link.add_argument("--"+flag,dest="at_"+flag.replace("-","_"))
+    link.add_argument("--kind",choices=["doc","policy"])
+    link.add_argument("--limit",type=int)
+    link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
+    commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    agents=commands.add_parser("agents",help="Connect Claude Code, Codex and GitHub Copilot to this project")
+    agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
+    agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
+    agents.add_argument("--preview",action="store_true",help="Show the commands without running them")
+    notes=commands.add_parser("notes",help="Write down a reason once, and every later session gets it")
+    notes.add_argument("action",choices=["list","add","keep","remove"],nargs="?",default="list")
+    notes.add_argument("text",nargs="?",help="The note to add, or the ID to keep or remove")
+    about=notes.add_mutually_exclusive_group()
+    about.add_argument("--rule",help="Name of an approved rule")
+    about.add_argument("--code",help="A function, such as shop/dispatch.py#signal_delay")
+    about.add_argument("--ticket",help="A connected ticket")
+    notes.add_argument("--share",action="store_true",help="Save in the repository so that your team gets it")
+    notes.add_argument("--name",help="Your name. Defaults to your system user name")
+    found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
+    found.add_argument("--limit",type=int,default=20)
+    found.add_argument("--source",help="Only this record")
+    screen=commands.add_parser("review",help="Open a local screen to approve or dismiss proposed rules")
+    screen.add_argument("--name",help="Reviewer to record. Defaults to your system user name")
+    screen.add_argument("--port",type=int,default=0)
+    screen.add_argument("--no-browser",action="store_true")
+    commands.add_parser("sections",help="List the sections of a source that a rule can bind to").add_argument("source")
     dash=commands.add_parser("dashboard",help="Export a private ticket review")
     dash.add_argument("ticket")
     dash.add_argument("output",type=Path)
@@ -146,6 +182,7 @@ def main(argv=None):
         if action=="serve":
             sub.add_argument("--reference",type=Path)
             sub.add_argument("--mutants",type=Path,nargs="+")
+            sub.add_argument("--here",action="store_true",help="Serve the onboarded project that contains the current folder")
         if action!="serve":
             sub.add_argument("ticket")
             sub.add_argument("--scope",type=json.loads,default={})
@@ -192,6 +229,15 @@ def main(argv=None):
                 raise ValueError("Check the client, session boundary and complete JSONL usage records.") from None
             print(canonical(result))
             return 0 if result["status"]=="completed" else 3
+        if a.op=="agents":
+            from .agents import manage
+            result=manage(a.action,a.clients,a.project or ".",a.preview)
+            print(json.dumps(result,indent=2))
+            return 3 if result["failed"] else 0
+        if a.op=="serve" and a.here:
+            from .server import serve_here
+            serve_here()
+            return 0
         if a.project:
             from .onboard import workspace
             root,path=workspace(a.project)
@@ -215,6 +261,46 @@ def main(argv=None):
                 result=request(path)
             print(canonical(result))
             return 3 if result["status"] in ("incomplete","clarify") else 0
+        if a.op=="add":
+            from .intake import add
+            print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
+            return 0
+        if a.op=="connect":
+            from .intake import connect_collection
+            keys=("tenant","cloud_id","space","project","jql","owner","repo","host","collection","auth_env","kind","limit")
+            spec=dict(id=a.name,provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            print(canonical(connect_collection(path,spec,a.preview)))
+            return 0
+        if a.op=="connections":
+            from .collect import status
+            print(canonical(status(path)))
+            return 0
+        if a.op=="notes":
+            from . import notes as people
+            if a.action=="list":
+                result=people.listing(path)
+            else:
+                people.person()
+                from getpass import getuser
+                who,text=a.name or getuser(),a.text or input("Note: " if a.action=="add" else "ID: ")
+                result=(people.add(path,text,who,a.rule,a.code,a.ticket,a.share) if a.action=="add" else
+                        people.change(path,text,a.action=="keep",who))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
+            return 0
+        if a.op=="rules":
+            from .proposals import listing
+            if not 1<=a.limit<=200:
+                raise ValueError("limit must be 1..200")
+            print(canonical(listing(path,a.limit,a.source)))
+            return 0
+        if a.op=="review":
+            from .review import run
+            print(canonical(run(path,a.name,not a.no_browser,a.port)))
+            return 0
+        if a.op=="sections":
+            from .intake import listing
+            print(canonical(listing(path,a.source)))
+            return 0
         if a.op=="onboard":
             from .onboard import onboard
             print(canonical(onboard(a.root)))

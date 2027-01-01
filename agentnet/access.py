@@ -53,6 +53,8 @@ def manage(path,suspend=False,resume=False,minutes=None,html=None):
                     "operator" if remote else "local")
             rows.append(dict(id=record["id"],provider=record.get("provider","file"),
                              kind=record["kind"],reader=reader))
+        rows.extend(dict(id=c["id"],provider=c["provider"],kind="collection",reader="operator")
+                    for c in (cfg or {}).get("collections",[]))
         expires=st.get("expires")
         report=dict(status=status,local_until=deadline,records=rows,
                     checked=st.get("synced") if status=="ready" else None,

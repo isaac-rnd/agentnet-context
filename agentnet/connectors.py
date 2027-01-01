@@ -4,13 +4,13 @@ import json
 import os
 import re
 import time
-from html.parser import HTMLParser
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
+from .documents import REVISION, from_adf, from_html
 from .features import digest
 
-# Provider, required path parameters, and optional fixed query. Wildcard crawling
-# is deliberately excluded. One config entry identifies one record or thread.
+# Provider, required path parameters, and optional fixed query. One entry identifies
+# one record or thread. Whole spaces and projects are handled in collect.py.
 ROUTES = {
     "github": ("api.github.com", "/repos/{owner}/{repo}/issues/{number}", {}),
     "github_pr": ("api.github.com", "/repos/{owner}/{repo}/pulls/{number}", {}),
@@ -24,6 +24,30 @@ ROUTES = {
     "teams": ("graph.microsoft.com", "/v1.0/teams/{team}/channels/{channel}/messages/{message}", {}),
     "slack": ("slack.com", "/api/conversations.replies", {"limit": "15"}),
 }
+
+
+class RemoteError(ValueError):
+    """An HTTP failure with enough detail to tell lost access from a temporary limit."""
+    def __init__(self, status, limited=False):
+        super().__init__(f"Remote HTTP {status}")
+        self.status, self.limited = status, limited or status == 429
+
+
+def remote(cfg):
+    return bool(cfg.get("collections")) or any("provider" in s for s in cfg.get("sources", []))
+
+
+def atlassian(spec):
+    """Site host for classic tokens, or the gateway that scoped tokens require."""
+    if "cloud_id" in spec:
+        if not isinstance(spec["cloud_id"], str) or not re.fullmatch("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", spec["cloud_id"]):
+            raise ValueError("Use the Atlassian cloud ID, a lowercase UUID")
+        product = "confluence" if spec["provider"] == "confluence" else "jira"
+        return "api.atlassian.com", f"/ex/{product}/{spec['cloud_id']}"
+    tenant = spec.get("tenant")
+    if not isinstance(tenant, str) or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", tenant):
+        raise ValueError("Invalid Atlassian tenant")
+    return tenant + ".atlassian.net", ""
 
 
 # Bind a private index to delegated readers. Hosts always come from endpoint().
@@ -71,27 +95,11 @@ def verify_reader(spec, getter, headers, verified):
         verified.add(key)
 
 
-class Plain(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.out = []
-
-    def handle_data(self, data):
-        self.out.append(data)
-
-
-def plain(html):
-    parser = Plain()
-    parser.feed(html or "")
-    return " ".join(parser.out)
-
-
-def adf(obj):
-    if isinstance(obj, str):
-        return obj
-    if not isinstance(obj, dict):
-        return ""
-    return " ".join([obj.get("text", "")] + [adf(child) for child in obj.get("content", [])]).strip()
+def extract(page, notes):
+    """Keep parser notes with the record so that a reviewer sees what was left out."""
+    if notes is not None:
+        notes.extend(page.notes())
+    return page.text()
 
 
 def endpoint(spec, cursor=None):
@@ -99,10 +107,8 @@ def endpoint(spec, cursor=None):
     host, path, params = ROUTES[provider]
     params = dict(params)
     if not host:
-        tenant = spec["tenant"]
-        if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", tenant):
-            raise ValueError("Invalid Atlassian tenant")
-        host = tenant + ".atlassian.net"
+        host, prefix = atlassian(spec)
+        path = prefix + path
     for key in re.findall(r"{(\w+)}", path):
         value = str(spec[key])
         if not value or value in (".", "..") or "/" in value or "\\" in value:
@@ -119,6 +125,18 @@ class RemoteRecord(dict):
     """Transport metadata stays separate from provider-controlled JSON fields."""
 
 
+class RemoteList(list):
+    """A page of results and the opaque token for the next one."""
+    following = None
+
+
+def listing(host, path):
+    path = path.split("?")[0]
+    return ((host == "api.github.com" and path.endswith("/issues")) or
+            (path.startswith("/api/v4/projects/") and path.endswith(("/issues", "/merge_requests", "/wikis"))) or
+            (host == "api.getguru.com" and path == "/api/v1/search/query"))
+
+
 def request(host, path, headers):
     for attempt in range(3):
         conn = http.client.HTTPSConnection(host, timeout=15)
@@ -133,13 +151,21 @@ def request(host, path, headers):
             if res.status == 304 and "If-None-Match" in headers:
                 return None
             if res.status != 200:
-                raise ValueError(f"Remote HTTP {res.status}")
-            body = res.read(4_000_001)
-            if len(body) > 4_000_000:
+                # Providers also answer 403 when a quota is spent. That is not a loss of access.
+                spent = res.status == 403 and (res.getheader("Retry-After") or res.getheader("X-RateLimit-Remaining") == "0")
+                raise RemoteError(res.status, bool(spent))
+            many = listing(host, path)
+            cap = 16_000_000 if many else 4_000_000
+            body = res.read(cap+1)
+            if len(body) > cap:
                 raise ValueError("Oversize remote response")
             payload = json.loads(body)
-            if isinstance(payload, list) and host == "api.github.com" and path.split("?")[0].endswith("/issues"):
-                return payload
+            if isinstance(payload, list) and many:
+                rows = RemoteList(payload)
+                link = re.search(r'<([^<>]{1,2000})>;\s*rel="?next', res.getheader("Link") or "")
+                if link:
+                    rows.following = (parse_qs(urlsplit(link[1]).query).get("token") or [None])[0]
+                return rows
             item = RemoteRecord(payload)
             tag = res.getheader("ETag")
             if isinstance(tag, str) and re.fullmatch(r'(?:W/)?"[!#-~]{0,240}"', tag):
@@ -149,7 +175,7 @@ def request(host, path, headers):
             conn.close()
 
 
-def normalize(spec, item):
+def normalize(spec, item, notes=None):
     p = spec["provider"]
     title = item.get("title", "")
     if p in ("github", "github_pr"):
@@ -159,23 +185,23 @@ def normalize(spec, item):
     elif p == "jira":
         fields = item["fields"]
         title = item["key"] + " " + fields["summary"]
-        text = adf(fields["description"])
+        text = extract(from_adf(fields["description"] or ""), notes)
     elif p == "confluence":
-        text = plain(item["body"]["storage"]["value"])
+        text = extract(from_html(item["body"]["storage"]["value"]), notes)
     elif p == "teams":
         if item.get("deletedDateTime"):
             raise ValueError("Deleted message")
-        text = plain(item["body"]["content"])
+        text = extract(from_html(item["body"]["content"]), notes)
     elif p == "sharepoint":
-        text = " ".join(plain(str(item["fields"][k])) for k in spec["fields"])
+        text = "\n\n".join(extract(from_html(str(item["fields"][k])), notes) for k in spec["fields"])
     elif p == "guru":
-        text = plain(item["content"])
+        text = extract(from_html(item["content"]), notes)
     else:
         raise ValueError("Unsupported record")
     return (title + "\n" + text).strip()
 
 
-def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
+def fetch(spec, getter=None, *, previous=None, validators=None, verified=None, notes=None):
     getter = getter or request
     p = spec["provider"]
     headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.8"}
@@ -191,7 +217,8 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
         validators = None
     # Only a complete single-response resource can be revalidated this way.
     conditional = p != "slack" and validators is not None
-    binding = digest([spec, headers])
+    # An older parser's text must not survive a 304 response.
+    binding = digest([spec, headers, REVISION])
     if conditional and previous and previous[0] == binding:
         headers["If-None-Match"] = previous[1]
     chunks, cursor = [], None
@@ -206,7 +233,7 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
         if conditional and getattr(item, "etag", None):
             validators[spec["id"]] = [binding, item.etag]
         if p != "slack":
-            chunks.append(normalize(spec, item))
+            chunks.append(normalize(spec, item, notes))
             break
         if not item.get("ok"):
             raise ValueError("Slack API error")

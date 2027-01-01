@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased · Connected business knowledge
+
+- [Team notes](docs/connectors.md#write-a-reason-down-once) keep a reason with the rule, function or ticket it explains. They work with connected sources, survive a rebuilt index, can be shared through Git, and are held back when their rule changes.
+- [Connect Claude Code, Codex and GitHub Copilot CLI with one command](docs/start.md#connect-claude-code-codex-and-copilot). `agentnet agents add` uses each agent's own settings commands, checks the result, and can be undone.
+- Connected agents read local edits before the next answer without a watcher or network access. Fetched pages keep their original deadline.
+- [Find rules in your documents and approve them on a local screen](docs/connectors.md#find-and-approve-rules). Each proposal shows the exact quote, its reason and owner, the code it may govern, pages that disagree, and any number that differs from the code.
+- Approved rules can govern code directly. A question without a ticket now returns the reviewed rule, and whether the code matches it.
+- Any document can hold a rule once a person reviews and pins its text. Chat, tickets and pull requests still cannot.
+- [Connect a whole Confluence space, Jira project, GitHub or GitLab repository, or Guru collection](docs/connectors.md#connect-a-whole-space-or-project) with one command. The first sync reads everything. Later syncs fetch what changed.
+- A failing collection no longer blocks the workspace, and agents can keep reading while collections are fetched. Lost access removes the data.
+- Ask about a connected ticket before anyone has reviewed a rule for it. The plan names related pages and likely code, and says that nothing governs yet.
+- Scoped Atlassian tokens work through the `cloud_id` setting, for collections and for single records.
+- [Add Markdown, text, HTML, Word and PDF files](docs/connectors.md#add-your-own-files) with one command. Word and HTML need no extra packages. PDF uses the optional files extra and runs in a separate process.
+- Keep headings, tables, lists, links, dates, statuses and code from Confluence, Jira, Guru, Teams and SharePoint. Struck-through, deleted and hidden text is left out and reported in notes.
+- [Bind a rule to one section](docs/connectors.md#bind-a-rule-to-one-section) of a long policy. Edits outside that section no longer pause it.
+- **Review after upgrading.** Text extracted from Confluence, Jira, Guru, Teams, SharePoint and local HTML changes, so its digest changes too. Affected rules ask for a new review. Markdown, GitHub, GitLab and Bitbucket records keep their digests.
+
 ## 1.4.0 · Adaptive Context Intelligence
 
 - Run [assist](docs/adaptive.md) before a model request. Choose a native file read, a scoped ticket brief, a provisional plan or clarification. Limit delivery by available context and task type.

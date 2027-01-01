@@ -1,0 +1,30 @@
+name: Agent setup
+on:
+  workflow_dispatch:
+  push:
+    paths: ['agentnet/**', 'tools/check_agents.py', '.github/workflows/agents.yml']
+permissions:
+  contents: read
+jobs:
+  real-programs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {agent: claude, package: '@anthropic-ai/claude-code@2.1.358'}
+          - {agent: codex, package: '@openai/codex@0.180.0'}
+          - {agent: copilot, package: '@github/copilot@1.0.129'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install '.[mcp]'
+      - run: npm install --global ${{ matrix.package }}
+      # A scripted stand-in replaces the model. No account or key is used.
+      - run: python tools/check_agents.py ${{ matrix.agent }}

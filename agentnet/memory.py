@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 import secrets
 
+from .connectors import remote
 from .features import digest
 from .scan import SENSITIVE_PATTERN
 
@@ -10,7 +11,7 @@ from .scan import SENSITIVE_PATTERN
 def validate(cfg):
     if type(cfg.get("handovers", False)) is not bool:
         raise ValueError("handovers must be boolean")
-    if cfg.get("handovers") and ("access_file" in cfg or any("provider" in s for s in cfg.get("sources",[]))):
+    if cfg.get("handovers") and ("access_file" in cfg or remote(cfg)):
         raise ValueError("Handovers require a private local workspace without grants")
 
 

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shlex
+import subprocess
 import sys
 
 from .dashboard import private_write
@@ -11,7 +12,7 @@ from .engine import Engine
 from .features import canonical,digest
 from .scan import git
 from .setup_client import setup
-from .store import config,connect,require_fresh,sync
+from .store import config,connect,governed_tickets,require_fresh,sync
 
 
 def workspace(root):
@@ -20,7 +21,10 @@ def workspace(root):
         root=root.parent
     if not root.is_dir():
         raise ValueError("Select an existing Git checkout")
-    root=Path(git(root,"rev-parse","--show-toplevel").decode().strip()).resolve()
+    try:
+        root=Path(git(root,"rev-parse","--show-toplevel").decode().strip()).resolve()
+    except subprocess.CalledProcessError:
+        raise ValueError("Open a folder inside a Git checkout") from None
     if not (root/".git").exists():
         raise ValueError("Select a Git checkout with a commit")
     path=Path.home()/".agentnet"/"projects"/digest(str(root))[:24]/"agentnet.json"
@@ -60,7 +64,7 @@ def hook(path,event,scope,focus=False,adaptive=False):
     if not event.get("cwd") or not Path(event["cwd"]).resolve().is_relative_to(Path(cfg["_root"])):
         return {}
     words=set(re.findall(r"[\w]+(?:-[\w]+)*",event["prompt"]))
-    ids=[s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket" and s["id"] in words]
+    ids=sorted(governed_tickets(cfg) & words)
     if not ids:
         return {}
     if len(ids)>1:

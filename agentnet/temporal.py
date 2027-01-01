@@ -1,6 +1,7 @@
 """Bounded observed decision states. Effective rule dates are separate from observation time."""
 import json
 from datetime import datetime, timezone
+from .connectors import remote
 from .features import canonical, digest
 
 
@@ -8,11 +9,12 @@ def validate(cfg):
     limit = cfg.get("decision_history", 0)
     if type(limit) is not int or not 0 <= limit <= 100:
         raise ValueError("decision_history must be an integer from 0 to 100")
-    if limit and (cfg.get("access_file") or any("provider" in s for s in cfg.get("sources", []))):
+    if limit and (cfg.get("access_file") or remote(cfg)):
         raise ValueError("Decision history requires a private local-only workspace without access grants")
 
 
 def record(db, cfg, snapshot, versions, started, previous):
+    from .store import governing
     from .engine import walk
     limit = cfg.get("decision_history", 0)
     # Scope by exact bindings to input files. Never carry history into another workspace.
@@ -33,13 +35,12 @@ def record(db, cfg, snapshot, versions, started, previous):
                 continue
             policy = "src/" + rule["source"]
             roots.append(policy)
-            revision = versions[policy]
-            row = db.execute("SELECT body FROM node WHERE id=?", (policy,)).fetchone()
+            revision, text = governing(db, versions, rule)
             rules.append(dict(source=policy, field=rule["field"], owner=rule["owner"],
                               scope=rule.get("scope", {}), valid_from=rule["from"],
                               valid_until=rule["until"], reviewed_sha256=rule["sha256"],
                               observed_sha256=revision, digest_matches=revision == rule["sha256"],
-                              excerpt=row[0][:240] if row else ""))
+                              excerpt=(text or "")[:240]))
         paths = walk(db, roots, hops=3, limit=40)
         related = []
         for k, path in paths.items():

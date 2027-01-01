@@ -7,10 +7,11 @@ import secrets
 import time
 
 from .behavior import active
+from .connectors import remote
 from .discovery import QUANTITY, signature, statements
 from .engine import evidence, fit, generate, node
 from .features import canonical, count, digest
-from .store import config, connect, require_fresh
+from .store import config, connect, governed_tickets, governing, require_fresh
 
 DEPENDENCY = re.compile(r"\b(callers?|callees?|calls?|depends?|dependencies|imports?|impact|downstream|upstream|affected)\b",re.I)
 
@@ -27,12 +28,10 @@ def question(db,cfg,st,ticket,scope,day,result):
     seen = defaultdict(list)
     for rule in active(cfg,ticket,scope,day):
         key = "src/"+rule["source"]
-        if rule["sha256"]!=st["versions"].get(key) or node(db,key+"/1~part"):
+        revision,text = governing(db,st["versions"],rule)
+        if rule["sha256"]!=revision or text is None:
             continue
-        record = node(db,key)
-        if not record:
-            continue
-        for line,quote in statements(record["body"]):
+        for line,quote in statements(text):
             sig=signature(quote)
             if not sig:
                 continue
@@ -67,7 +66,7 @@ def route(db,cfg,st,q,scope,day,budget):
     if not q:
         raise ValueError("Supply a query")
     words=set(re.findall(r"[\w]+(?:-[\w]+)*",q))
-    tickets=[s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket" and s["id"] in words]
+    tickets=sorted(governed_tickets(cfg) & words)
     out=dict(snapshot=st["snapshot"])
     inner=max(128,budget-160)
     if len(tickets)>1:
@@ -129,8 +128,11 @@ def route(db,cfg,st,q,scope,day,budget):
             out.update(route=mode,reason={"graph":"Dependency search","flat":"Lexical and semantic search",
                                          "lexical":"Term lookup"}[mode])
     if tickets and out.get("rules") and out.get("status") in ("inspect","unmapped"):
-        from .governance import decisions, inspect
-        notes=list(decisions(cfg,st,ticket,scope,day,out["rules"]))
+        from .governance import decisions, inspect, rule_checks
+        checks=list(rule_checks(db,out["rules"]))
+        if checks:
+            out["checks"]=checks
+        notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
         if notes:
             out["decision_context"]=notes
         if cfg.get("guards"):
@@ -188,7 +190,7 @@ def deliver(engine,query,scope=None,budget=4000,since=None):
         st=require_fresh(db,cfg)
         if st["snapshot"]!=result["snapshot"]:
             raise ValueError("Index changed during delivery")
-        protected="access_file" in cfg or any("provider" in s for s in cfg.get("sources",[]))
+        protected="access_file" in cfg or remote(cfg)
         binding=digest([cfg,query,scope or {},budget,result["route"],st["writer"] if protected else None])
         now=time.time()
         prior=db.execute("SELECT data FROM receipts WHERE id=? AND binding=? AND expires>?",
