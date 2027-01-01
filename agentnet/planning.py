@@ -7,9 +7,10 @@ import secrets
 import time
 
 from .discovery import statements
-from .engine import fit, node, rank, walk
+from .engine import fit, node, rank, resolve, walk
 from .features import canonical, count, digest, terms
 from .focus import focus
+from .governance import locate, rule_checks
 from .store import config, connect, governed_tickets, require_fresh
 from . import collect
 from .topology import contracts
@@ -107,6 +108,10 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
             seeds,text=exact or near[:3],query+" "+record["body"][:800]
         if not seeds:
             ranked,_=rank(db,cfg,text,"graph")
+            # A matching page with a reviewed rule leads straight to the code it governs.
+            governed={"src/"+r["source"]:r.get("targets",[]) for r in cfg.get("rules",[])}
+            seeds=[row["id"] for k in ranked[:8] for t in governed.get(node(db,k)["origin"],[]) if (row:=locate(db,t))][:3]
+        if not seeds:
             seeds=[k for k in ranked if not k.endswith("~part") and node(db,k)["kind"]=="symbol" and
                    set(terms(text)).intersection(terms(node(db,k)["name"]+" "+node(db,k)["body"]))][:3]
         core["authority"]="No governing ticket selected. Confirm candidate rules before editing."
@@ -117,6 +122,14 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         related_sources=sources(db,cfg,text,linked)
         if related_sources:
             core["related_sources"]=related_sources
+        rules,problems=resolve(db,cfg,st,None,scope,date.today(),{node(db,k)["origin"]+"#"+node(db,k)["name"] for k in seeds})
+        if problems:
+            size=budget_for(window,reserve,maximum,False,True,False)
+            return fit(cfg,dict(core,status="clarify",questions=problems),None,size["limit"])
+        if rules:
+            checks=list(rule_checks(db,rules))
+            core.update(status="inspect",rules=rules,authority="Reviewed rules apply to this code within the cited scope. Verify other candidates.",
+                        **({"checks":checks} if checks else {}))
         if len(exact)>1:
             core.update(status="clarify",questions=["Select the intended symbol or refine the task."],matches=exact)
     paths=walk(db,seeds[:3],2,60) if seeds else {}
@@ -139,7 +152,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         core["additional_files"]=max(0,len(affected-origins)-12)
     if st.get("reconciliation",{}).get("truncated"):
         core["incomplete_topology"]=True
-    sizing=budget_for(window,reserve,maximum,bool(exact),bool(tickets),bool(related))
+    sizing=budget_for(window,reserve,maximum,bool(exact),bool(tickets or core.get("rules")),bool(related))
     limit=max(128,sizing["limit"]-(120 if share else 0))
     tests=[key for key in paths if not key.endswith("~part") and node(db,key)["kind"]=="test"]
     for origin in sorted(affected-origins)[:12]:

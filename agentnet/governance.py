@@ -91,36 +91,71 @@ def guards(db,cfg,st,ticket,scope,rules):
                 or node(db,row["id"]+"/1~part")):
             yield dict(item,reason="Review the code anchor")
             continue
-        try:
-            fn = ast.parse(dedent(row["body"])).body[0]
-        except (SyntaxError,IndexError,RecursionError):
-            fn = None
-        matches = []
-        if isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):
-            # A single literal comparison inside an if condition of this function.
-            stack = list(fn.body)
-            while stack:
-                n = stack.pop()
-                if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
-                    continue
-                stack.extend(ast.iter_child_nodes(n))
-                if isinstance(n,ast.If):
-                    # Negation and disjunction can invert or bypass a comparison.
-                    terms = n.test.values if isinstance(n.test,ast.BoolOp) and isinstance(n.test.op,ast.And) else [n.test]
-                    for comp in ast.walk(n.test):
-                        if (isinstance(comp,ast.Compare) and isinstance(comp.left,ast.Name)
-                                and comp.left.id==spec["variable"]):
-                            matches.append(comp if comp in terms else None)
-        if len(matches)==1 and matches[0] is not None:
-            comp = matches[0]
-            rhs = comp.comparators[0]
-            op = OPS.get(type(comp.ops[0]))
-            if len(comp.ops)==1 and op and isinstance(rhs,ast.Constant) and type(rhs.value) is int:
-                actual = [op,rhs.value]
-                yield dict(item,status="match" if actual==item["expected"] else "drift",
-                           observed=actual,line=row["line"]+comp.lineno-1,code_revision=row["rev"])
-                continue
+        found = comparisons(row).get(spec["variable"])
+        if found:
+            yield dict(item,status="match" if found[0]==item["expected"] else "drift",
+                       observed=found[0],line=found[1],code_revision=row["rev"])
+            continue
         yield dict(item,reason="Require one supported literal comparison")
+
+
+def comparisons(row):
+    """Variables compared with one whole number in an if condition, as {name: ([operator, value], line)}."""
+    try:
+        fn = ast.parse(dedent(row["body"])).body[0]
+    except (SyntaxError,IndexError,RecursionError,ValueError):
+        return {}
+    matches = {}
+    if isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):
+        # A single literal comparison inside an if condition of this function.
+        stack = list(fn.body)
+        while stack:
+            n = stack.pop()
+            if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
+                continue
+            stack.extend(ast.iter_child_nodes(n))
+            if isinstance(n,ast.If):
+                # Negation and disjunction can invert or bypass a comparison.
+                terms = n.test.values if isinstance(n.test,ast.BoolOp) and isinstance(n.test.op,ast.And) else [n.test]
+                for comp in ast.walk(n.test):
+                    if isinstance(comp,ast.Compare) and isinstance(comp.left,ast.Name):
+                        matches.setdefault(comp.left.id,[]).append(comp if comp in terms else None)
+    result = {}
+    for name,found in matches.items():
+        comp = found[0]
+        if len(found)==1 and comp is not None and len(comp.ops)==1:
+            op,rhs = OPS.get(type(comp.ops[0])),comp.comparators[0]
+            if op and isinstance(rhs,ast.Constant) and type(rhs.value) is int:
+                result[name] = ([op,rhs.value],row["line"]+comp.lineno-1)
+    return result
+
+
+def locate(db,target):
+    """Find a reviewed target by file and name, so edits above it do not matter."""
+    origin,_,name = target.partition("#")
+    rows = db.execute("SELECT * FROM node WHERE origin=? AND name=? AND kind='symbol' AND id NOT LIKE '%~part' LIMIT 2",
+                      (origin,name)).fetchall()
+    return rows[0] if len(rows)==1 and not node(db,rows[0]["id"]+"/1~part") else None
+
+
+def rule_checks(db,rules):
+    """Take checks off resolved rules and compare each one with the indexed code."""
+    for field,rule in rules.items():
+        spec = rule.pop("check",None)
+        if not spec:
+            continue
+        item = dict(field=field,target=spec["target"],status="unknown",required=[spec["operator"],spec["expected"]])
+        row = locate(db,spec["target"])
+        if (rule["rule"].count(spec["quote"])!=1 or
+                re.findall(r"(?<!\w)-?\d+(?:\.\d+)?",spec["quote"])!=[str(spec["expected"])]):
+            yield dict(item,reason="Review the policy anchor")
+            continue
+        found = comparisons(row).get(spec["variable"]) if row and row["origin"].endswith(".py") else None
+        if not found:
+            yield dict(item,reason="Review the code anchor")
+            continue
+        yield dict(item,status="match" if found[0]==item["required"] else "drift",variable=spec["variable"],
+                   observed=found[0],line=found[1])
 
 
 def inspect(db,cfg,st,ticket,scope,day,budget,op,observations=None):

@@ -29,7 +29,7 @@ def choose(db,cfg,task):
     if linked:
         # Known from a connected project, but nobody has reviewed a rule for it.
         return "discovery",None
-    if BUSINESS.search(task):
+    if BUSINESS.search(task) and not any(r.get("targets") for r in cfg.get("rules",[])):
         return "clarify","Which configured ticket governs this business rule?"
     if CROSS.search(task):
         return "impact",None
@@ -58,6 +58,8 @@ def choose(db,cfg,task):
     if any(g["target"].startswith(origin+":") for g in cfg.get("guards",[])) or any(
             t.get("target","").startswith(origin[5:]+"#") for t in cfg.get("tables",[])):
         return "clarify","This file has reviewed behavior. Supply the governing ticket."
+    if any(t.startswith(origin+"#") for r in cfg.get("rules",[]) for t in r.get("targets",[])):
+        return "discovery",None
     if db.execute("SELECT 1 FROM endpoint WHERE origin=? LIMIT 1",(origin,)).fetchone():
         return "impact",None
     return "bypass",None
@@ -76,6 +78,9 @@ def assemble(db,cfg,st,task,scope,window,reserve,maximum,since):
     mode,key=choose(db,cfg,task)
     limit=min(window-reserve,maximum,{"bypass":256,"clarify":640,"policy":5400,
                                       "impact":4200,"discovery":2600}[mode])
+    if mode!="bypass" and any(r.get("targets") for r in cfg.get("rules",[])):
+        # A reviewed rule for the affected code must fit, whatever route led to it.
+        limit=min(window-reserve,maximum,5400) if mode!="clarify" else limit
     if mode=="bypass" and scope:
         return dict(status="clarify",questions=["Which ticket should apply to this scope?"])
     if mode=="bypass":
@@ -128,7 +133,7 @@ def assist(path,task,scope=None,window=16000,reserve=4000,maximum=5400,since=Non
         cfg=config(path)
         st=require_fresh(db,cfg)
         packet=assemble(db,cfg,st,task,scope,window,reserve,maximum,since)
-        limit=min(window-reserve,maximum,{"policy":5400,"impact":4200,"discovery":2600}.get(packet.get("mode"),maximum))
+        limit=min(window-reserve,maximum,5400 if "prefix" in packet else {"policy":5400,"impact":4200,"discovery":2600}.get(packet.get("mode"),maximum))
         def fits(reply):
             return count(canonical(reply),cfg)<=limit and count(prompt(reply),cfg)<=limit
         if not fits(packet):

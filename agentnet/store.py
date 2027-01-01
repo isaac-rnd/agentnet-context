@@ -8,7 +8,7 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import collect, connectors, documents, syntax, temporal, assisted, feeds, memory
+from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS handoff(key TEXT PRIMARY KEY,snapshot TEXT,day TEXT,e
 CREATE TABLE IF NOT EXISTS section(origin TEXT, ordinal INTEGER, last INTEGER, path TEXT,
  level INTEGER, line INTEGER, size INTEGER, sha TEXT, body TEXT, PRIMARY KEY(origin,ordinal));
 CREATE UNIQUE INDEX IF NOT EXISTS section_path ON section(origin,path);
+CREATE TABLE IF NOT EXISTS fact(origin TEXT, ordinal INTEGER, id TEXT, kind TEXT, data TEXT);
+CREATE INDEX IF NOT EXISTS fact_origin ON fact(origin,ordinal);
+CREATE TABLE IF NOT EXISTS verdict(id TEXT PRIMARY KEY, who TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS full_unit(id TEXT PRIMARY KEY,body TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(session TEXT PRIMARY KEY,task TEXT,item TEXT,vote INTEGER,day INTEGER);
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
@@ -90,14 +93,24 @@ def config(path):
         if not isinstance(r.get("tickets"), list) or any(
                 t not in ticket_ids and not collect.covers(cfg,t,"ticket") for t in r["tickets"]):
             raise ValueError("Rules must bind to an explicit list of configured ticket IDs")
-        if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] == "policy"}
+        targets = r.get("targets", [])
+        if not isinstance(targets, list) or len(targets) > 20 or not all(
+                isinstance(t, str) and re.fullmatch(r"repo(?:@[a-z][a-z0-9_-]{0,47})?/[^#\n]{1,300}#[\w$]{1,200}", t) for t in targets):
+            raise ValueError("Write rule targets as repo/path.py#function")
+        check = r.get("check")
+        if check is not None and not (isinstance(check, dict) and set(check) == {"target","variable","operator","expected","quote"}
+                and check["target"] in targets and type(check["expected"]) is int
+                and check["operator"] in (">=","<=","<",">","==","!=") and isinstance(check["variable"],str)
+                and isinstance(check["quote"],str) and check["quote"]):
+            raise ValueError("A rule check needs one of its targets, a variable, operator, whole number and quote")
+        if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] in ("policy", "doc")}
                 and not collect.covers(cfg,r["source"],"policy")):
             raise ValueError("Unknown policy source")
-        if not (r["field"] and r["owner"] and r["tickets"] and
+        if not (r["field"] and r["owner"] and (r["tickets"] or targets) and
                 re.fullmatch("[0-9a-f]{64}", r["sha256"]) and
                 dt.date.fromisoformat(r["from"]) < dt.date.fromisoformat(r["until"])):
             raise ValueError("Rule needs an owner, digest, field, scope and valid interval")
-        if "section" in r and not (isinstance(r["section"],str) and 1<=len(r["section"])<=500):
+        if "section" in r and not (isinstance(r["section"],str) and len(r["section"])<=500):
             raise ValueError("Name one section of the policy source")
         if not isinstance(r.get("scope",{}),dict) or not all(
                 isinstance(v,str) and v for v in r.get("scope",{}).values()):
@@ -174,10 +187,14 @@ def store_sections(db, records, batch, changed, removed):
     for origin in sorted(changed | removed):
         before = dict(db.execute("SELECT path,sha FROM section WHERE origin=?",(origin,)).fetchall())
         db.execute("DELETE FROM section WHERE origin=?",(origin,))
+        db.execute("DELETE FROM fact WHERE origin=?",(origin,))
         found = documents.sections(batch[origin][0]) if origin in records and origin in batch else []
         db.executemany("""INSERT INTO section(origin,ordinal,last,path,level,line,size,sha,body)
                           VALUES(:origin,:ordinal,:last,:path,:level,:line,:size,:sha,:body)""",
                        [dict(s,origin=origin) for s in found])
+        if origin in records and records[origin]["kind"] in ("policy","doc"):
+            db.executemany("INSERT INTO fact VALUES(?,?,?,?,?)",[(origin,s["ordinal"],f["id"],f["kind"],canonical(f))
+                           for s in found for f in facts.find(s["body"])])
         after = {s["path"]:s["sha"] for s in found}
         delta["added"] += len(after.keys()-before.keys())
         delta["removed"] += len(before.keys()-after.keys())
@@ -348,12 +365,12 @@ def sync(path, getter=None):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "section", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
+                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
-        model = digest([__version__, documents.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
+        model = digest([__version__, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
                         [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])

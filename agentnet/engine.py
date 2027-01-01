@@ -88,10 +88,12 @@ def candidate_pairs(db, ranked, signals, known):
     return pairs
 
 
-def resolve(db, cfg, st, ticket, scope, day):
+def resolve(db, cfg, st, ticket, scope, day, targets=None):
+    """Active reviewed rules for one ticket, or for code that a reviewer linked to them."""
     current, missing, problems = {}, set(), set()
     for r in cfg.get("rules",[]):
-        if ticket not in r["tickets"] or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
+        wanted = ticket in r["tickets"] if targets is None else not targets.isdisjoint(r.get("targets",[]))
+        if not wanted or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
             continue
         conditions = r.get("scope",{})
         if any(k in scope and scope[k] != v for k,v in conditions.items()):
@@ -115,10 +117,12 @@ def resolve(db, cfg, st, ticket, scope, day):
                                     until=r["until"],rule=text)
         if "section" in r:
             current[r["field"]]["section"] = r["section"]
+        if "check" in r:
+            current[r["field"]]["check"] = r["check"]
     problems.update(conflicts(current))
     if missing:
         problems.add("Specify " + ", ".join(sorted(missing)) + ".")
-    if not current and not problems:
+    if not current and not problems and targets is None:
         problems.add("Which approved policy and exclusions apply to this request?")
     return current, sorted(problems)
 

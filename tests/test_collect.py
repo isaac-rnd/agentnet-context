@@ -483,10 +483,11 @@ class TestUse(Workspace):
         self.sync()
         self.assertEqual(assist(self.path, "Fix OPS-12")["status"], "clarify")
 
-    def test_rules_cannot_reach_outside_connected_policy(self):
+    def test_rules_cannot_reach_outside_connected_pages(self):
         rule = dict(source="DOCS-1", tickets=["OPS-12"], owner="o", field="f", sha256="0"*64, until="2035-01-01")
         rule["from"] = "2026-01-01"
-        for specs, change in (((CONFLUENCE, JIRA), {}), ((self.policy, JIRA), dict(tickets=["ABC-1"])), ((self.policy, JIRA), dict(source="OTHER-1"))):
+        for specs, change in (((CONFLUENCE, JIRA), dict(source="OPS-12")), ((CONFLUENCE, JIRA), dict(tickets=["ABC-1"])),
+                              ((CONFLUENCE, JIRA), dict(source="OTHER-1")), ((GITHUB, JIRA), dict(source="SHOP-1"))):
             with self.subTest(change), self.assertRaises(ValueError):
                 self.save(*specs, rules=[dict(rule, **change)])
                 config(self.path)

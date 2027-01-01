@@ -6,7 +6,7 @@ from .anticipate import adapt
 from .behavior import reviewed
 from .engine import fit, generate, node
 from .features import canonical, count
-from .governance import decisions, inspect
+from .governance import decisions, inspect, rule_checks
 
 
 def factor(rows):
@@ -55,6 +55,9 @@ def focus(db,cfg,st,ticket,scope,day,budget):
     notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
     if notes:
         out["decision_context"]=notes
+    checks=list(rule_checks(db,out["rules"]))
+    if checks:
+        out["checks"]=checks
     if cfg.get("guards"):
         report=inspect(db,cfg,st,ticket,scope,day,16000,"drift")
         if report.get("checked") or report.get("status")=="incomplete":

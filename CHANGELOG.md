@@ -2,6 +2,9 @@
 
 ## Unreleased · Connected business knowledge
 
+- [Find rules in your documents and approve them on a local screen](docs/connectors.md#find-and-approve-rules). Each proposal shows the exact quote, its reason and owner, the code it may govern, pages that disagree, and any number that differs from the code.
+- Approved rules can govern code directly. A question without a ticket now returns the reviewed rule, and whether the code matches it.
+- Any document can hold a rule once a person reviews and pins its text. Chat, tickets and pull requests still cannot.
 - [Connect a whole Confluence space, Jira project, GitHub or GitLab repository, or Guru collection](docs/connectors.md#connect-a-whole-space-or-project) with one command. The first sync reads everything. Later syncs fetch what changed.
 - A failing collection no longer blocks the workspace, and agents can keep reading while collections are fetched. Lost access removes the data.
 - Ask about a connected ticket before anyone has reviewed a rule for it. The plan names related pages and likely code, and says that nothing governs yet.

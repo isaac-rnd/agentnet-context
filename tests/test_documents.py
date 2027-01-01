@@ -330,7 +330,7 @@ class TestGovernance(Workspace):
         self.assertFalse(next(s for s in listing(self.path, "SLA-3")["sections"] if s["section"] == "Delivery")["bindable"])
 
     def test_section_name_is_validated(self):
-        for value in ("", 7, "x"*501):
+        for value in ([], 7, "x"*501):
             with self.subTest(value=value):
                 self.save(section=value)
                 with self.assertRaisesRegex(ValueError, "section"):

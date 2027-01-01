@@ -70,13 +70,13 @@ def validate(cfg):
 
 
 def covers(cfg, name, kind):
-    """Could this ID come from a connected collection of that kind? The pinned digest still decides."""
+    """Could this ID come from a connected collection? The digest that a person pinned still decides."""
     for s in cfg.get("collections", []):
         if kind == "ticket":
             pattern = {"jira": re.escape(str(s.get("project")))+r"-\d+", "github": re.escape(s["id"])+r"-\d+",
                        "gitlab": re.escape(s["id"])+r"-\d+"}.get(s["provider"])
         else:
-            pattern = re.escape(s["id"])+r"-[\w-]+" if s.get("kind") == "policy" else None
+            pattern = re.escape(s["id"])+r"-[\w-]+" if s["provider"] in ("confluence", "guru") else None
         if pattern and re.fullmatch(pattern, name):
             return True
     return False

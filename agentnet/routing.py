@@ -128,7 +128,10 @@ def route(db,cfg,st,q,scope,day,budget):
             out.update(route=mode,reason={"graph":"Dependency search","flat":"Lexical and semantic search",
                                          "lexical":"Term lookup"}[mode])
     if tickets and out.get("rules") and out.get("status") in ("inspect","unmapped"):
-        from .governance import decisions, inspect
+        from .governance import decisions, inspect, rule_checks
+        checks=list(rule_checks(db,out["rules"]))
+        if checks:
+            out["checks"]=checks
         notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
         if notes:
             out["decision_context"]=notes

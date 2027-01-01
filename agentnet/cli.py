@@ -130,6 +130,13 @@ def main(argv=None):
     link.add_argument("--limit",type=int)
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
+    found.add_argument("--limit",type=int,default=20)
+    found.add_argument("--source",help="Only this record")
+    screen=commands.add_parser("review",help="Open a local screen to approve or dismiss proposed rules")
+    screen.add_argument("--name",help="Reviewer to record. Defaults to your system user name")
+    screen.add_argument("--port",type=int,default=0)
+    screen.add_argument("--no-browser",action="store_true")
     commands.add_parser("sections",help="List the sections of a source that a rule can bind to").add_argument("source")
     dash=commands.add_parser("dashboard",help="Export a private ticket review")
     dash.add_argument("ticket")
@@ -244,6 +251,16 @@ def main(argv=None):
         if a.op=="connections":
             from .collect import status
             print(canonical(status(path)))
+            return 0
+        if a.op=="rules":
+            from .proposals import listing
+            if not 1<=a.limit<=200:
+                raise ValueError("limit must be 1..200")
+            print(canonical(listing(path,a.limit,a.source)))
+            return 0
+        if a.op=="review":
+            from .review import run
+            print(canonical(run(path,a.name,not a.no_browser,a.port)))
             return 0
         if a.op=="sections":
             from .intake import listing

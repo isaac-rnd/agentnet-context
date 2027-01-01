@@ -67,7 +67,7 @@ agentnet -c ../agentnet-private/project.json connections
 
 Page links, Jira links and parents, and references such as #12 become graph edges. The name you choose is the prefix of each record ID.
 
-**Connected records support discovery. They never govern by themselves.** To let a Confluence or Guru page govern, connect it with `--kind policy`, list its sections, and pin the reviewed digest in a rule. Rules can name connected Jira, GitHub and GitLab tickets. An edit to the reviewed section, a Guru card that loses verification, or a deleted page pauses the rule.
+**Connected records support discovery. They never govern by themselves.** To let a Confluence or Guru page govern, [approve one of its sections](#find-and-approve-rules). Rules can name connected Jira, GitHub and GitLab tickets. An edit to the reviewed section, a Guru card that loses verification, or a deleted page pauses the rule.
 
 **What each status means**
 
@@ -86,6 +86,29 @@ Items that look sensitive, exceed 120,000 characters or have no text are set asi
 Collections need a single-user index. They cannot be combined with access_file, permission_seconds, handovers, decision notes or learning. Run `watch` to keep the index fresh, because reads stop when remote data is older than `fresh_seconds`.
 
 **Tested so far.** GitLab was read live from public projects, including issues, merge requests, wikis and an incremental sync. Confluence, Jira, GitHub and Guru were tested against simulated services. Run `--preview` and compare the sample with the original before relying on them.
+
+## Find and approve rules
+
+After a sync, list what was found, then open the approval screen from your own terminal.
+
+```sh
+agentnet -c ../agentnet-private/project.json rules
+agentnet -c ../agentnet-private/project.json review --name "Maya Okafor"
+```
+
+For each section the screen shows the rules, reasons, owners and dates it contains, always as exact quotes. It suggests the code the rule may govern and says why. It also shows other pages with similar wording and a different number. When a rule has one whole number and a Python function compares one variable with a whole number, the two are shown side by side.
+
+Approving pins the complete section, not just the quoted sentence. Choose the code, the ticket, or both. Your name and the date are recorded in the manifest. The rules apply after you choose Finish.
+
+- **Ask without a ticket.** A question that leads to governed code returns the rule, its owner and a check. `match` means the number agrees. `drift` means it does not. The check compares one number and proves nothing else about the behavior.
+- **Edits pause the rule.** The section returns to the screen marked as changed. Other approvals are untouched.
+- **Dismissed sections stay hidden** until their text changes. Deleting the local index forgets them.
+
+**How good are the proposals?** Patterns find them. No language model is used. On 476 hand-labelled lines from 59 pages of a public company handbook that the finder had not been tuned on, 69% of its proposals were rules (95% interval 58 to 78) and it found 60% of the rules (49 to 69). The earlier keyword search reached 54% and 42%. One person wrote the labels and the finder together, so treat this as a first estimate. Some fixes were made afterwards. Run `python tools/eval_rules.py` to score the current version. Expect to dismiss about three in ten proposals, and do not assume that a page without proposals has no rules.
+
+Suggested code needs the same care. On 260 rule sections from unrelated company pages, three were wrongly linked to a code base they had nothing to do with.
+
+**The screen is for people.** It listens on your computer only, needs a one-time key, and refuses to start without a terminal. There is no MCP tool for approving. A program that runs with your account could still edit the manifest, so keep the manifest under your own change control.
 
 ## Remote adapters
 
