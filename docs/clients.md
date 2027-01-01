@@ -1,5 +1,7 @@
 # MCP clients
 
+For Claude Code, Codex and Copilot CLI, [one command sets everything up](start.md#connect-claude-code-codex-and-copilot). This page covers manual setup and every tool.
+
 Install the MCP extra in a virtual environment and sync the project using the CLI first. Activate the environment before running these examples or use absolute executable paths. Keep credentials out of the server's environment. Use synthetic data for the first check.
 
 ## Preview and test a connection

@@ -2,6 +2,8 @@
 
 ## Unreleased · Connected business knowledge
 
+- [Connect Claude Code, Codex and GitHub Copilot CLI with one command](docs/start.md#connect-claude-code-codex-and-copilot). `agentnet agents add` uses each agent's own settings commands, checks the result, and can be undone.
+- Connected agents read local edits before the next answer without a watcher or network access. Fetched pages keep their original deadline.
 - [Find rules in your documents and approve them on a local screen](docs/connectors.md#find-and-approve-rules). Each proposal shows the exact quote, its reason and owner, the code it may govern, pages that disagree, and any number that differs from the code.
 - Approved rules can govern code directly. A question without a ticket now returns the reviewed rule, and whether the code matches it.
 - Any document can hold a rule once a person reviews and pins its text. Chat, tickets and pull requests still cannot.

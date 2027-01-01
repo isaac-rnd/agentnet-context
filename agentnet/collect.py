@@ -462,6 +462,13 @@ def prepare(db, cfg, old, getter=None, now=None):
     return dict(writer=old.get("writer"), config=digest(cfg.get("collections", [])), sets=staged)
 
 
+def keep(cfg, old):
+    """Stage no change at all, for a refresh that only reads local files."""
+    marks = old.get("collections", {})
+    return dict(sets={s["id"]: dict(binding=marks.get(s["id"], {}).get("binding"), reset=False, changed=[], removed=[],
+                                    mark=marks.get(s["id"]), status={}) for s in cfg.get("collections", [])})
+
+
 def apply(db, cfg, staged):
     """Commit staged items inside the index transaction. Return specs, text, notes and a report."""
     report, marks = {}, {}

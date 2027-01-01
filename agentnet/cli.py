@@ -130,6 +130,10 @@ def main(argv=None):
     link.add_argument("--limit",type=int)
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    agents=commands.add_parser("agents",help="Connect Claude Code, Codex and GitHub Copilot to this project")
+    agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
+    agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
+    agents.add_argument("--preview",action="store_true",help="Show the commands without running them")
     found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
     found.add_argument("--limit",type=int,default=20)
     found.add_argument("--source",help="Only this record")
@@ -169,6 +173,7 @@ def main(argv=None):
         if action=="serve":
             sub.add_argument("--reference",type=Path)
             sub.add_argument("--mutants",type=Path,nargs="+")
+            sub.add_argument("--here",action="store_true",help="Serve the onboarded project that contains the current folder")
         if action!="serve":
             sub.add_argument("ticket")
             sub.add_argument("--scope",type=json.loads,default={})
@@ -215,6 +220,15 @@ def main(argv=None):
                 raise ValueError("Check the client, session boundary and complete JSONL usage records.") from None
             print(canonical(result))
             return 0 if result["status"]=="completed" else 3
+        if a.op=="agents":
+            from .agents import manage
+            result=manage(a.action,a.clients,a.project or ".",a.preview)
+            print(json.dumps(result,indent=2))
+            return 3 if result["failed"] else 0
+        if a.op=="serve" and a.here:
+            from .server import serve_here
+            serve_here()
+            return 0
         if a.project:
             from .onboard import workspace
             root,path=workspace(a.project)

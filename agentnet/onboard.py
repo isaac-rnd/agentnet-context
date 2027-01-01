@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import shlex
+import subprocess
 import sys
 
 from .dashboard import private_write
@@ -20,7 +21,10 @@ def workspace(root):
         root=root.parent
     if not root.is_dir():
         raise ValueError("Select an existing Git checkout")
-    root=Path(git(root,"rev-parse","--show-toplevel").decode().strip()).resolve()
+    try:
+        root=Path(git(root,"rev-parse","--show-toplevel").decode().strip()).resolve()
+    except subprocess.CalledProcessError:
+        raise ValueError("Open a folder inside a Git checkout") from None
     if not (root/".git").exists():
         raise ValueError("Select a Git checkout with a commit")
     path=Path.home()/".agentnet"/"projects"/digest(str(root))[:24]/"agentnet.json"

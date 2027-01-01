@@ -209,10 +209,26 @@ def require_fresh(db, cfg):
     return st
 
 
-def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes):
+def remote_binding(cfg):
+    """Identify what was fetched, so a local refresh never answers for records it has not read."""
+    return digest([cfg.get("collections", []), [s for s in cfg.get("sources", []) if "provider" in s],
+                   documents.REVISION, __version__])
+
+
+def retained(db, origin, revision):
+    """Rebuild a fetched record from the index, or fail when it is not byte for byte the same."""
+    for query in ("SELECT body FROM node WHERE origin=? LIMIT 2", "SELECT body FROM section WHERE origin=? ORDER BY ordinal"):
+        rows = [r[0] for r in db.execute(query, (origin,))]
+        for text in ("\n".join(rows), "".join(rows)):
+            if rows and digest(text.encode()) == revision:
+                return text
+    raise ValueError("A connected record must be read again. Run sync.")
+
+
+def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local=False):
     batch = {}
     verified = set()
-    actions = feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
+    actions = {} if local else feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
     for origin,path in files.items():
         raw = path.read_bytes()
         if origin.startswith("src/") and path.suffix.lower() in documents.CONVERTED:
@@ -229,7 +245,13 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes)
             continue
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
-        if "provider" in s:
+        if "provider" in s and local:
+            key = "src/" + s["id"]
+            if key in old["versions"]:
+                batch[key] = (retained(db, key, old["versions"][key]), old["versions"][key])
+                if old.get("notes", {}).get(s["id"]):
+                    notes[s["id"]] = old["notes"][s["id"]]
+        elif "provider" in s:
             action = actions.get(s["id"])
             if action == "deleted":
                 continue
@@ -331,7 +353,8 @@ def rebuild(db, cfg, batch, old, changed_model):
     return len(changed),len(removed),store_sections(db,records,batch,changed,removed)
 
 
-def sync(path, getter=None):
+def sync(path, getter=None, local=False):
+    """Refresh the index. With local, read only files on this computer and keep fetched records and their deadline."""
     with closing(connect(path)) as db:
         def permitted(current):
             until = current.get("local_until")
@@ -341,25 +364,38 @@ def sync(path, getter=None):
         before = state(db)
         permitted(before)
         # Long reads finish first. The current index stays readable until its own deadline.
-        staged = collect.prepare(db, config(path), before, getter)
+        staged = None if local else collect.prepare(db, config(path), before, getter)
         started = time.time()
         db.execute("BEGIN IMMEDIATE")
         old = state(db)
         deadline = permitted(old)
-        if old.get("writer") != staged["writer"]:
-            raise ValueError("Another refresh took precedence")
-        # Mark invalid before any external reads. A crash requires a new sync.
         writer_id = time.time_ns()
-        put(db,"ready",False)
-        put(db,"writer",writer_id)
-        db.commit()
-        cfg = config(path)
-        if digest(cfg.get("collections",[])) != staged["config"]:
-            raise ValueError("Connected collections changed during sync. Retry.")
+        if local:
+            # One transaction. Readers keep the previous index until this commits, and a failure changes nothing.
+            cfg = config(path)
+            distant = connectors.remote(cfg)
+            if old.get("ready") and started < old["expires"] and old["stamp"] == inventory(cfg)[2]:
+                # Another agent refreshed while this one waited.
+                db.rollback()
+                return dict(snapshot=old["snapshot"], changed=0)
+            if "permission_seconds" in cfg or "access_file" in cfg or (distant and (
+                    not old.get("ready") or started >= old["expires"] or old.get("remote") != remote_binding(cfg))):
+                raise ValueError("Connected records must be read again. Run sync.")
+            staged = collect.keep(cfg, old)
+        else:
+            if old.get("writer") != staged["writer"]:
+                raise ValueError("Another refresh took precedence")
+            # Mark invalid before any external reads. A crash requires a new sync.
+            put(db,"ready",False)
+            put(db,"writer",writer_id)
+            db.commit()
+            cfg = config(path)
+            if digest(cfg.get("collections",[])) != staged["config"]:
+                raise ValueError("Connected collections changed during sync. Retry.")
         head, files, stamp = inventory(cfg)
         validators, checkpoints, notes = {}, {}, {}
         try:
-            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started, notes)
+            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local)
         except Exception:
             if "permission_seconds" in cfg:
                 # Do not leave searchable records or cached answers after authorization fails.
@@ -374,11 +410,15 @@ def sync(path, getter=None):
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
                         [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])
-        db.execute("BEGIN IMMEDIATE")
-        if state(db)["writer"] != writer_id:
-            raise ValueError("Another refresh took precedence")
+        if not local:
+            db.execute("BEGIN IMMEDIATE")
+            if state(db)["writer"] != writer_id:
+                raise ValueError("Another refresh took precedence")
         gathered = {"src/"+r[0] for r in db.execute("SELECT id FROM item")}
         specs, collected, found, report, marks = collect.apply(db, cfg, staged)
+        if local:
+            report, validators, checkpoints = old.get("collected", {}), old.get("validators", {}), old.get("feeds", {})
+            started = old["synced"] if distant else started
         batch.update(collected)
         notes.update(found)
         # Collected records join retrieval. Only the manifest decides what governs.
@@ -392,7 +432,7 @@ def sync(path, getter=None):
         if inventory(config(path))[2] != stamp:
             raise ValueError("Sources changed during sync. Retry.")
         expires = started + cfg.get("fresh_seconds",900) if connectors.remote(cfg) else 1e20
-        expires = min(expires, cfg.get("_expires", 1e20))
+        expires = min(expires, old["expires"] if local and distant else 1e20, cfg.get("_expires", 1e20))
         if deadline is not None:
             expires = min(expires,deadline)
         access = None
@@ -424,7 +464,7 @@ def sync(path, getter=None):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
