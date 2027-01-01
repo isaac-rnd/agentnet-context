@@ -197,6 +197,30 @@ class TestApproval(Workspace):
         sync(self.path)
         self.assertEqual(assist(self.path, "Change signal_delay")["context"]["checks"][0]["status"], "unknown")
 
+    def test_a_page_with_two_rules_answers_with_the_one_that_was_asked_about(self):
+        self.write("code/battery.py", "def low_battery(car, percent):\n    if percent <= 10:\n        car.warn_driver()\n")
+        self.write("code/charging.py", "def stop_fast_charge(session, percent):\n    if percent >= 80:\n        session.stop()\n")
+        self.write("battery.md", "# Battery policy\n\n## Low battery warning\n\nThe app must warn the driver when the battery is at 20 percent or less.\n\n"
+                   "## Fast charging\n\nFast charging must stop when the battery is at 80 percent or more.\n")
+        document = json.loads(self.path.read_text())
+        document["sources"].append(dict(id="BAT", kind="policy", path="battery.md"))
+        self.path.write_text(json.dumps(document))
+        sync(self.path)
+        target = {"Low battery warning": "repo/battery.py#low_battery", "Fast charging": "repo/charging.py#stop_fast_charge"}
+        for order in (list(target), list(target)[::-1]):
+            self.path.write_text(json.dumps(dict(document, rules=[])))
+            sync(self.path)
+            session = review.Session(self.path, "Maya Okafor")
+            for name in order:
+                card = next(c for c in session.cards.values() if c["section"].endswith(name))
+                session.decide(dict(id=card["id"], action="approve", field=proposals.slug(name), owner="Battery team", targets=[target[name]], tickets=[],
+                                    until="2035-01-01", **{"from": "2026-01-01"}))
+            sync(self.path)
+            for task, field in (("Drivers say the low battery warning comes too late. Please fix it.", "low_battery_warning"),
+                                ("Fast charging stops too early", "fast_charging")):
+                with self.subTest(task, first=order[0]):
+                    self.assertEqual(list(assist(self.path, task)["prefix"]["rules"]), [field])
+
     def test_ticket_route_carries_the_check(self):
         self.approve(tickets=["OPS-12"])
         reply = assist(self.path, "Fix OPS-12")
