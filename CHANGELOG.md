@@ -2,6 +2,7 @@
 
 ## Unreleased · Connected business knowledge
 
+- [Team notes](docs/connectors.md#write-a-reason-down-once) keep a reason with the rule, function or ticket it explains. They work with connected sources, survive a rebuilt index, can be shared through Git, and are held back when their rule changes.
 - [Connect Claude Code, Codex and GitHub Copilot CLI with one command](docs/start.md#connect-claude-code-codex-and-copilot). `agentnet agents add` uses each agent's own settings commands, checks the result, and can be undone.
 - Connected agents read local edits before the next answer without a watcher or network access. Fetched pages keep their original deadline.
 - [Find rules in your documents and approve them on a local screen](docs/connectors.md#find-and-approve-rules). Each proposal shows the exact quote, its reason and owner, the code it may govern, pages that disagree, and any number that differs from the code.

@@ -129,12 +129,14 @@ APPROVE = """
 import json, sys
 from agentnet.review import Session
 from agentnet.store import sync
+from agentnet import notes
 path = sys.argv[1]
 session = Session(path, "Maya Okafor")
 card = next(iter(session.cards.values()))
 session.decide(dict(id=card["id"], action="approve", field="alert_time", owner="Operations", targets=["repo/dispatch.py#signal_delay"],
                     tickets=[], check=0, until=sys.argv[2], **{"from": sys.argv[3]}))
 sync(path)
+notes.add(path, "The courier needs 15 minutes to reroute a van.", "Maya Okafor", rule="alert_time")
 """
 
 
@@ -178,7 +180,7 @@ def check(client):
         command, extra = RUN[client](elsewhere.url)
         run(command, other, **extra)
         checks = dict(rule_reached_model="45 minutes" in json.dumps(first.get("prefix", {})), found_drift=state(first) == "drift",
-                      sees_edit_in_same_session=state(second) == "match", told_when_to_use=model.guided, repeat_is_safe=again == "already connected",
+                      team_note_reached_model="reroute a van" in json.dumps(first.get("context", {}).get("team_notes", {})), sees_edit_in_same_session=state(second) == "match", told_when_to_use=model.guided, repeat_is_safe=again == "already connected",
                       silent_in_other_projects=bool(elsewhere.requests) and not any("adaptive_context" in r for r in elsewhere.requests))
         removed = json.loads(run([*agentnet, "agents", "remove", client]).stdout)["agents"][0]["status"]
         listed = run([client, "mcp", "list"])

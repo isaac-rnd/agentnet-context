@@ -83,7 +83,7 @@ Deleted Confluence pages, Guru cards and GitLab wiki pages leave at the next syn
 
 Items that look sensitive, exceed 120,000 characters or have no text are set aside and listed under skipped. Each collection holds up to 2,000 items unless you raise `--limit`, to a maximum of 20,000.
 
-Collections need a single-user index. They cannot be combined with access_file, permission_seconds, handovers, decision notes or learning. Run `watch` to keep the index fresh, because reads stop when remote data is older than `fresh_seconds`.
+Collections need a single-user index. They cannot be combined with access_file, permission_seconds, handovers, decision notes or learning. [Team notes](#write-a-reason-down-once) do work with them. Run `watch` to keep the index fresh, because reads stop when remote data is older than `fresh_seconds`.
 
 **Tested so far.** GitLab was read live from public projects, including issues, merge requests, wikis and an incremental sync. Confluence, Jira, GitHub and Guru were tested against simulated services. Run `--preview` and compare the sample with the original before relying on them.
 
@@ -109,6 +109,27 @@ Approving pins the complete section, not just the quoted sentence. Choose the co
 Suggested code needs the same care. On 260 rule sections from unrelated company pages, three were wrongly linked to a code base they had nothing to do with.
 
 **The screen is for people.** It listens on your computer only, needs a one-time key, and refuses to start without a terminal. There is no MCP tool for approving. A program that runs with your account could still edit the manifest, so keep the manifest under your own change control.
+
+## Write a reason down once
+
+Some knowledge is not a rule and is not on any page, such as why a number was chosen. Save it as a note, and every later session gets it when the work touches that rule, function or ticket.
+
+```sh
+agentnet -p . notes add "The courier needs 15 minutes to reroute a van." --rule alert_time
+agentnet -p . notes add "A night job calls this by name." --code shop/dispatch.py#signal_delay
+agentnet -p . notes
+```
+
+You can also leave a note on the approval screen while you approve a rule.
+
+- **Private or shared.** A note is private to your computer by default, in a file beside the manifest. Add `--share` to save it in `.agentnet-notes.jsonl` in your repository. Commit that file, and teammates who use AgentNet get the note too. Your name is saved with it. Shared notes stay in Git history after you remove them.
+- **Notes outlast the index.** Syncing, connecting another source or rebuilding the index does not touch them.
+- **A note never overrides a rule.** It is delivered separately, marked as background, with its author and date.
+- **When a rule's text changes, its notes are held back.** The agent is only told how many need a look. Confirm them on the approval screen, or with `agentnet -p . notes keep ID`. Delete one with `notes remove ID`.
+- **When a function changes, its notes stay** and are marked as written for earlier code. If the function is renamed, `agentnet notes` shows that it was not found.
+- **Notes are for people to write.** The command needs a terminal, and there is no MCP tool for it. This stops an agent from saving its own guess through AgentNet. A program that runs with your account could still edit the files.
+
+A note holds up to 600 characters and a file up to 500 notes. Do not write secrets in notes. A filter rejects common patterns but cannot catch everything. Workspaces with an access grant do not support notes.
 
 ## Remote adapters
 

@@ -20,6 +20,7 @@ from .features import canonical
 from .intake import save
 from .proposals import build_rule, propose, slug
 from .store import config, connect, require_fresh, sync
+from . import notes
 
 
 class Session:
@@ -36,6 +37,11 @@ class Session:
                 raise ValueError("Review rules in the workspace without an access grant")
             require_fresh(db, cfg)
             found = propose(db, cfg, limit)
+            # A changed rule brings back the notes that were written for its earlier text.
+            held, _ = notes.load(self.path, cfg)
+            for card in found["proposals"]:
+                card["notes"] = [{k: n[k] for k in ("id", "text", "by", "at")} for n in held if card.get("changed") and
+                                 (n["about"].get("source"), n["about"].get("section")) == (card["source"], card["section"])]
         self.cards = {c["id"]: c for c in found["proposals"]}
         self.waiting = found["waiting"]
         self.known = sorted({s["id"] for s in cfg.get("sources", []) if s["kind"] == "ticket"})
@@ -62,6 +68,11 @@ class Session:
                     db.commit()
                 else:
                     rule = build_rule(card, request, self.who)
+                    text, keep = request.get("note") or "", request.get("keep") or []
+                    if text:
+                        text, _ = notes.check(text, self.who)
+                    if not isinstance(keep, list) or not set(map(str, keep)) <= {n["id"] for n in card["notes"]}:
+                        raise ValueError("Choose notes from this page")
                     raw = self.path.read_bytes()
                     document = json.loads(raw)
                     rules = document.setdefault("rules", [])
@@ -76,6 +87,11 @@ class Session:
                     rules.append(rule)
                     save(self.path, raw, document)
                     self.approved += 1
+                    if text:
+                        notes.write(self.path, config(self.path), text, self.who, dict(source=rule["source"], section=rule["section"], sha256=rule["sha256"]),
+                                    request.get("share") is True)
+                    for number in keep:
+                        notes.change(self.path, number, True, self.who, reviewed=True)
             del self.cards[card["id"]]
             self.waiting -= 1
             return dict(done=request["action"], left=len(self.cards))

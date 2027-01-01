@@ -134,6 +134,15 @@ def main(argv=None):
     agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
     agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
     agents.add_argument("--preview",action="store_true",help="Show the commands without running them")
+    notes=commands.add_parser("notes",help="Write down a reason once, and every later session gets it")
+    notes.add_argument("action",choices=["list","add","keep","remove"],nargs="?",default="list")
+    notes.add_argument("text",nargs="?",help="The note to add, or the ID to keep or remove")
+    about=notes.add_mutually_exclusive_group()
+    about.add_argument("--rule",help="Name of an approved rule")
+    about.add_argument("--code",help="A function, such as shop/dispatch.py#signal_delay")
+    about.add_argument("--ticket",help="A connected ticket")
+    notes.add_argument("--share",action="store_true",help="Save in the repository so that your team gets it")
+    notes.add_argument("--name",help="Your name. Defaults to your system user name")
     found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
     found.add_argument("--limit",type=int,default=20)
     found.add_argument("--source",help="Only this record")
@@ -265,6 +274,18 @@ def main(argv=None):
         if a.op=="connections":
             from .collect import status
             print(canonical(status(path)))
+            return 0
+        if a.op=="notes":
+            from . import notes as people
+            if a.action=="list":
+                result=people.listing(path)
+            else:
+                people.person()
+                from getpass import getuser
+                who,text=a.name or getuser(),a.text or input("Note: " if a.action=="add" else "ID: ")
+                result=(people.add(path,text,who,a.rule,a.code,a.ticket,a.share) if a.action=="add" else
+                        people.change(path,text,a.action=="keep",who))
+            print(json.dumps(result,indent=2,ensure_ascii=False))
             return 0
         if a.op=="rules":
             from .proposals import listing
