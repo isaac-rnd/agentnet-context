@@ -120,6 +120,16 @@ def main(argv=None):
     add.add_argument("--id",help="Source ID. Defaults to the file name")
     add.add_argument("--kind",choices=["doc","policy","ticket","change","discussion"],default="doc")
     add.add_argument("--preview",action="store_true",help="Show what would be read without changing the manifest")
+    link=commands.add_parser("connect",help="Connect a Confluence space, Jira project, GitHub or GitLab repository, or Guru collection")
+    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru"])
+    link.add_argument("name",help="Short name used as the prefix of record IDs")
+    for flag in ("tenant","cloud-id","space","project","jql","owner","repo","host","collection","auth-env"):
+        # --project also names the onboarded checkout, so keep the two apart.
+        link.add_argument("--"+flag,dest="at_"+flag.replace("-","_"))
+    link.add_argument("--kind",choices=["doc","policy"])
+    link.add_argument("--limit",type=int)
+    link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
+    commands.add_parser("connections",help="Show what is connected and how fresh it is")
     commands.add_parser("sections",help="List the sections of a source that a rule can bind to").add_argument("source")
     dash=commands.add_parser("dashboard",help="Export a private ticket review")
     dash.add_argument("ticket")
@@ -224,6 +234,16 @@ def main(argv=None):
         if a.op=="add":
             from .intake import add
             print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
+            return 0
+        if a.op=="connect":
+            from .intake import connect_collection
+            keys=("tenant","cloud_id","space","project","jql","owner","repo","host","collection","auth_env","kind","limit")
+            spec=dict(id=a.name,provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            print(canonical(connect_collection(path,spec,a.preview)))
+            return 0
+        if a.op=="connections":
+            from .collect import status
+            print(canonical(status(path)))
             return 0
         if a.op=="sections":
             from .intake import listing

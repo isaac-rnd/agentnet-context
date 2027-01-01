@@ -57,7 +57,7 @@ def address(url):
 class Page:
     """Ordered blocks plus notes about anything a reviewer would otherwise miss."""
     def __init__(self):
-        self.blocks, self.counts, self.extra = [], Counter(), []
+        self.blocks, self.counts, self.extra, self.links = [], Counter(), [], []
 
     def add(self, kind, text):
         if text.strip():
@@ -188,6 +188,9 @@ class Html(HTMLParser):
             self.imply(("p",), ("li", "td", "th", "div", "table"))
         if len(self.stack) >= 1000:
             raise ValueError("Document is nested too deeply")
+        linked = re.search(r"/wiki/(?:spaces/[^/]+/)?pages/(\d+)", target) if tag == "a" else None
+        if linked:
+            self.page.links.append(("page", linked[1], ""))
         buffer = self.buffer if self.cell is None else self.cell[0]
         self.stack.append([tag, flag, buffer, len(buffer), target])
         if self.skip:
@@ -238,6 +241,8 @@ class Html(HTMLParser):
             self.macros.append(a.get("ac:name", ""))
         elif tag in ("ri:page", "ri:attachment"):
             title = a.get("ri:content-title") or a.get("ri:filename") or ""
+            if a.get("ri:content-title"):
+                self.page.links.append(("title", a["ri:content-title"], a.get("ri:space-key", "")))
             for entry in reversed(self.stack):
                 if entry[0] == "ac:link":
                     entry[4] = title

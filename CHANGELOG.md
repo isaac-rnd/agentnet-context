@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased · Business documents
+## Unreleased · Connected business knowledge
 
+- [Connect a whole Confluence space, Jira project, GitHub or GitLab repository, or Guru collection](docs/connectors.md#connect-a-whole-space-or-project) with one command. The first sync reads everything. Later syncs fetch what changed.
+- A failing collection no longer blocks the workspace, and agents can keep reading while collections are fetched. Lost access removes the data.
+- Ask about a connected ticket before anyone has reviewed a rule for it. The plan names related pages and likely code, and says that nothing governs yet.
+- Scoped Atlassian tokens work through the `cloud_id` setting, for collections and for single records.
 - [Add Markdown, text, HTML, Word and PDF files](docs/connectors.md#add-your-own-files) with one command. Word and HTML need no extra packages. PDF uses the optional files extra and runs in a separate process.
 - Keep headings, tables, lists, links, dates, statuses and code from Confluence, Jira, Guru, Teams and SharePoint. Struck-through, deleted and hidden text is left out and reported in notes.
 - [Bind a rule to one section](docs/connectors.md#bind-a-rule-to-one-section) of a long policy. Edits outside that section no longer pause it.

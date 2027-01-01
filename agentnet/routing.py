@@ -7,10 +7,11 @@ import secrets
 import time
 
 from .behavior import active
+from .connectors import remote
 from .discovery import QUANTITY, signature, statements
 from .engine import evidence, fit, generate, node
 from .features import canonical, count, digest
-from .store import config, connect, governing, require_fresh
+from .store import config, connect, governed_tickets, governing, require_fresh
 
 DEPENDENCY = re.compile(r"\b(callers?|callees?|calls?|depends?|dependencies|imports?|impact|downstream|upstream|affected)\b",re.I)
 
@@ -65,7 +66,7 @@ def route(db,cfg,st,q,scope,day,budget):
     if not q:
         raise ValueError("Supply a query")
     words=set(re.findall(r"[\w]+(?:-[\w]+)*",q))
-    tickets=[s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket" and s["id"] in words]
+    tickets=sorted(governed_tickets(cfg) & words)
     out=dict(snapshot=st["snapshot"])
     inner=max(128,budget-160)
     if len(tickets)>1:
@@ -186,7 +187,7 @@ def deliver(engine,query,scope=None,budget=4000,since=None):
         st=require_fresh(db,cfg)
         if st["snapshot"]!=result["snapshot"]:
             raise ValueError("Index changed during delivery")
-        protected="access_file" in cfg or any("provider" in s for s in cfg.get("sources",[]))
+        protected="access_file" in cfg or remote(cfg)
         binding=digest([cfg,query,scope or {},budget,result["route"],st["writer"] if protected else None])
         now=time.time()
         prior=db.execute("SELECT data FROM receipts WHERE id=? AND binding=? AND expires>?",

@@ -8,7 +8,7 @@ import time
 from contextlib import closing
 
 from . import __version__
-from . import connectors, documents, syntax, temporal, assisted, feeds, memory
+from . import collect, connectors, documents, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
@@ -38,7 +38,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
 CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
 CREATE INDEX IF NOT EXISTS incoming ON edge(dst);
 CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY,payload TEXT,expires REAL,used REAL);
-"""
+""" + collect.SCHEMA
 
 
 def config(path):
@@ -78,17 +78,20 @@ def config(path):
     if type(cfg.get("intelligence",False)) is not bool:
         raise ValueError("intelligence must be boolean")
     if (cfg.get("intelligence") or cfg.get("decision_notes")) and (
-            "access_file" in cfg or any("provider" in x for x in cfg.get("sources",[]))):
+            "access_file" in cfg or connectors.remote(cfg)):
         raise ValueError("Persistent learning and notes require a private local index")
     memory.validate(cfg)
     temporal.validate(cfg)
     assisted.validate(cfg)
+    collect.validate(cfg)
     connectors.validate_readers(cfg)
     ticket_ids = {x["id"] for x in cfg.get("sources", []) if x["kind"] == "ticket"}
     for r in cfg.get("rules", []):
-        if not isinstance(r.get("tickets"), list) or any(t not in ticket_ids for t in r["tickets"]):
+        if not isinstance(r.get("tickets"), list) or any(
+                t not in ticket_ids and not collect.covers(cfg,t,"ticket") for t in r["tickets"]):
             raise ValueError("Rules must bind to an explicit list of configured ticket IDs")
-        if r["source"] not in {x["id"] for x in cfg["sources"] if x["kind"] == "policy"}:
+        if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] == "policy"}
+                and not collect.covers(cfg,r["source"],"policy")):
             raise ValueError("Unknown policy source")
         if not (r["field"] and r["owner"] and r["tickets"] and
                 re.fullmatch("[0-9a-f]{64}", r["sha256"]) and
@@ -140,6 +143,12 @@ def state(db):
 
 def put(db, k, value):
     db.execute("INSERT OR REPLACE INTO state VALUES(?,?)", (k,canonical(value)))
+
+
+def governed_tickets(cfg):
+    """Tickets that a person selected, directly or by binding a reviewed rule to them."""
+    return ({s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket"}
+            | {t for r in cfg.get("rules",[]) for t in r["tickets"]})
 
 
 def governing(db, versions, rule):
@@ -301,23 +310,35 @@ def rebuild(db, cfg, batch, old, changed_model):
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", syntax.resolve(parsed, keys))
         else:
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", collect.links(db))
     return len(changed),len(removed),store_sections(db,records,batch,changed,removed)
 
 
 def sync(path, getter=None):
     with closing(connect(path)) as db:
+        def permitted(current):
+            until = current.get("local_until")
+            if until is not None and time.time()>=until:
+                raise ValueError("Local access suspended or expired. Operator must renew access.")
+            return until
+        before = state(db)
+        permitted(before)
+        # Long reads finish first. The current index stays readable until its own deadline.
+        staged = collect.prepare(db, config(path), before, getter)
+        started = time.time()
         db.execute("BEGIN IMMEDIATE")
         old = state(db)
-        deadline = old.get("local_until")
-        if deadline is not None and time.time()>=deadline:
-            raise ValueError("Local access suspended or expired. Operator must renew access.")
+        deadline = permitted(old)
+        if old.get("writer") != staged["writer"]:
+            raise ValueError("Another refresh took precedence")
         # Mark invalid before any external reads. A crash requires a new sync.
         writer_id = time.time_ns()
         put(db,"ready",False)
         put(db,"writer",writer_id)
         db.commit()
         cfg = config(path)
-        started = time.time()
+        if digest(cfg.get("collections",[])) != staged["config"]:
+            raise ValueError("Connected collections changed during sync. Retry.")
         head, files, stamp = inventory(cfg)
         validators, checkpoints, notes = {}, {}, {}
         try:
@@ -332,22 +353,28 @@ def sync(path, getter=None):
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
-        if (head["main"] if isinstance(head, dict) else head) != "folder":
-            batch.update(history(cfg, batch))
-        versions = {k:v[1] for k,v in batch.items()}
         model = digest([__version__, documents.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
-                        [(s["id"],s["kind"]) for s in cfg.get("sources",[])]])
+                        [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
+                        [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])
         db.execute("BEGIN IMMEDIATE")
         if state(db)["writer"] != writer_id:
             raise ValueError("Another refresh took precedence")
-        changed,removed,sections = rebuild(db,cfg,batch,old.get("versions",{}),model!=old.get("model"))
+        gathered = {"src/"+r[0] for r in db.execute("SELECT id FROM item")}
+        specs, collected, found, report, marks = collect.apply(db, cfg, staged)
+        batch.update(collected)
+        notes.update(found)
+        # Collected records join retrieval. Only the manifest decides what governs.
+        wide = dict(cfg, sources=cfg.get("sources",[])+specs)
+        if (head["main"] if isinstance(head, dict) else head) != "folder":
+            batch.update(history(wide, batch))
+        versions = {k:v[1] for k,v in batch.items()}
+        changed,removed,sections = rebuild(db,wide,batch,old.get("versions",{}),model!=old.get("model"))
         from .topology import reconcile
         reconciliation=reconcile(db,batch)
         if inventory(config(path))[2] != stamp:
             raise ValueError("Sources changed during sync. Retry.")
-        expires = (started + cfg.get("fresh_seconds",900) if any(
-            "provider" in s for s in cfg.get("sources",[])) else 1e20)
+        expires = started + cfg.get("fresh_seconds",900) if connectors.remote(cfg) else 1e20
         expires = min(expires, cfg.get("_expires", 1e20))
         if deadline is not None:
             expires = min(expires,deadline)
@@ -360,7 +387,7 @@ def sync(path, getter=None):
             raise ValueError("Remote freshness window expired before sync completed")
         snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
                            head, versions])[:24]
-        if old.get("snapshot") != snapshot or "access_file" in cfg or any("provider" in s for s in cfg.get("sources",[])):
+        if old.get("snapshot") != snapshot or "access_file" in cfg or connectors.remote(cfg):
             db.execute("DELETE FROM handoff")
         if old.get("snapshot") != snapshot:
             db.execute("DELETE FROM cache")
@@ -380,15 +407,16 @@ def sync(path, getter=None):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(notes=notes,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
-        return dict(reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
-                    deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions),
-                    access=access,snapshot=snapshot,sections=sections,notes=notes,provider=cfg["provider"],head=head,changed=changed,removed=removed,
+        bulk = {"src/"+s["id"] for s in specs}
+        return dict(collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
+                    deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions and k not in gathered),
+                    access=access,snapshot=snapshot,sections=sections,notes={k:v for k,v in notes.items() if "src/"+k not in bulk},provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
                     edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
-                    records={k:v for k,v in versions.items() if k.startswith("src/")})
+                    records={k:v for k,v in versions.items() if k.startswith("src/") and k not in bulk})

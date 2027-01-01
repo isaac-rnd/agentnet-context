@@ -45,6 +45,48 @@ agentnet -c ../agentnet-private/project.json sections SLA-3
 
 A section includes its subsections, up to 6,000 characters. Edits elsewhere in the document leave the rule in force. An edit inside the section, or a renamed heading, pauses it until someone reviews it again. The rule does not include text from parent sections, so check whether an introduction limits who it applies to.
 
+## Connect a whole space or project
+
+Put the full Authorization header in an environment variable, preview, then connect. The command reads the collection once and counts it before changing the manifest.
+
+```sh
+agentnet -c ../agentnet-private/project.json connect confluence DOCS --tenant example --space ENG --auth-env ATLAS_AUTH --preview
+agentnet -c ../agentnet-private/project.json connect confluence DOCS --tenant example --space ENG --auth-env ATLAS_AUTH
+agentnet -c ../agentnet-private/project.json connect jira TRACK --tenant example --project OPS --auth-env ATLAS_AUTH
+agentnet -c ../agentnet-private/project.json sync
+agentnet -c ../agentnet-private/project.json connections
+```
+
+| Provider | Settings | Record IDs | What a later sync reads |
+| --- | --- | --- | --- |
+| Confluence Cloud | tenant or cloud_id, space key or ID | DOCS-12345 | The page list, then each page whose version changed |
+| Jira Cloud | tenant or cloud_id, project, optional jql | OPS-12 | Issues updated since the last sync |
+| GitHub | owner, repo | SHOP-12 for issues and pull requests | Items updated since the last sync |
+| GitLab | project, optional host for a self-managed server | LAB-12, LAB-mr-12, LAB-wiki-page | Items updated since the last sync, and all wiki pages |
+| Guru | collection name or ID | CARDS-id | All cards, comparing each one |
+
+Page links, Jira links and parents, and references such as #12 become graph edges. The name you choose is the prefix of each record ID.
+
+**Connected records support discovery. They never govern by themselves.** To let a Confluence or Guru page govern, connect it with `--kind policy`, list its sections, and pin the reviewed digest in a rule. Rules can name connected Jira, GitHub and GitLab tickets. An edit to the reviewed section, a Guru card that loses verification, or a deleted page pauses the rule.
+
+**What each status means**
+
+| Status | Meaning |
+| --- | --- |
+| ok | Complete as of this sync |
+| partial | Some pages are still to be read, or the provider's list left out items that still exist. The next sync continues |
+| stale | The provider could not be read. The last copy is kept for up to 24 hours |
+| lost | The provider refused access. All data from this collection was removed |
+| failed | No usable copy. Read the error |
+
+Deleted Confluence pages, Guru cards and GitLab wiki pages leave at the next sync. Deleted Jira, GitHub and GitLab issues leave at the daily full comparison. Set `reconcile_seconds` from 300 to 604800 in the manifest to change that interval. Restricting an issue has the same delay, so use a short interval for sensitive projects.
+
+Items that look sensitive, exceed 120,000 characters or have no text are set aside and listed under skipped. Each collection holds up to 2,000 items unless you raise `--limit`, to a maximum of 20,000.
+
+Collections need a single-user index. They cannot be combined with access_file, permission_seconds, handovers, decision notes or learning. Run `watch` to keep the index fresh, because reads stop when remote data is older than `fresh_seconds`.
+
+**Tested so far.** GitLab was read live from public projects, including issues, merge requests, wikis and an incremental sync. Confluence, Jira, GitHub and Guru were tested against simulated services. Run `--preview` and compare the sample with the original before relying on them.
+
 ## Remote adapters
 
 The following are sample entries in the sources array. Replace all placeholders with your own authorized resources. Start with one. A local config can combine both local and remote entries. An unreachable selected record invalidates the refresh for the entire workspace.

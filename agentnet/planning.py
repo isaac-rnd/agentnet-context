@@ -10,7 +10,8 @@ from .discovery import statements
 from .engine import fit, node, rank, walk
 from .features import canonical, count, digest, terms
 from .focus import focus
-from .store import config, connect, require_fresh
+from .store import config, connect, governed_tickets, require_fresh
+from . import collect
 from .topology import contracts
 
 
@@ -55,12 +56,30 @@ def budget_for(window,reserve,maximum,exact,governed,interfaces):
     return dict(complexity=level,limit=min(maximum,desired,window-reserve),window=window,reserve=reserve)
 
 
+def sources(db,cfg,text,linked):
+    """Connected records near this task. Titles and links only, so unreviewed prose is never delivered as policy."""
+    if not cfg.get("collections"):
+        return []
+    near=walk(db,["src/"+linked[0]],2,60) if linked else {}
+    ranked,_=rank(db,cfg,text,"graph")
+    found={}
+    for key in [*near,*ranked]:
+        row=node(db,key)
+        name=row["origin"][4:]
+        if row["origin"].startswith("src/") and name not in linked and name not in found and len(found)<5:
+            info=collect.details(db,name)
+            if info:
+                found[name]=dict(id=row["origin"],kind=row["kind"],**info,**({"linked":True} if key in near else {}))
+    return list(found.values())
+
+
 def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     if (not isinstance(query,str) or not query.strip() or len(query)>1000 or not isinstance(scope,dict)
             or len(canonical(scope))>1000 or not all(isinstance(v,str) for v in scope.values())):
         raise ValueError("Supply a task and a string scope")
     words=set(re.findall(r"[\w]+(?:-[\w]+)*",query))
-    tickets=[s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket" and s["id"] in words]
+    tickets=sorted(governed_tickets(cfg) & words)
+    linked=sorted(collect.tickets(db,words)) if not tickets else []
     names=list(dict.fromkeys(re.findall(r"[\w$]+",query)))[:30]
     if not names:
         raise ValueError("Use a task with searchable terms")
@@ -70,7 +89,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     if direct and direct["kind"]=="symbol" and not query.endswith("~part"):
         exact=[query]
     core=dict(snapshot=st["snapshot"],status="provisional")
-    if len(tickets)>1:
+    if len(tickets or linked)>1:
         size=budget_for(window,reserve,maximum,False,True,False)
         return fit(cfg,dict(core,status="clarify",questions=["Choose one governing ticket."]),None,size["limit"])
     if tickets:
@@ -81,12 +100,23 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         seeds=[p["id"] for p in core.get("evidence",[]) if p["kind"]=="symbol"]
         core["authority"]="Reviewed policy applies within the cited scope. Verify code candidates."
     else:
-        seeds=exact
+        seeds,text=exact,query
+        if linked:
+            record=node(db,"src/"+linked[0])
+            near=[k for k in walk(db,[record["id"]],2,60) if node(db,k)["kind"]=="symbol" and not k.endswith("~part")]
+            seeds,text=exact or near[:3],query+" "+record["body"][:800]
         if not seeds:
-            ranked,_=rank(db,cfg,query,"graph")
+            ranked,_=rank(db,cfg,text,"graph")
             seeds=[k for k in ranked if not k.endswith("~part") and node(db,k)["kind"]=="symbol" and
-                   set(terms(query)).intersection(terms(node(db,k)["name"]+" "+node(db,k)["body"]))][:3]
+                   set(terms(text)).intersection(terms(node(db,k)["name"]+" "+node(db,k)["body"]))][:3]
         core["authority"]="No governing ticket selected. Confirm candidate rules before editing."
+        if linked:
+            core["authority"]="No reviewed rule governs this ticket. Confirm expected behavior with its owner before editing."
+            core["linked_ticket"]=dict(id=linked[0],**collect.details(db,linked[0]),excerpt=record["body"][:900],
+                                       clipped=len(record["body"])>900 or bool(node(db,record["id"]+"/1~part")),reviewed=False)
+        related_sources=sources(db,cfg,text,linked)
+        if related_sources:
+            core["related_sources"]=related_sources
         if len(exact)>1:
             core.update(status="clarify",questions=["Select the intended symbol or refine the task."],matches=exact)
     paths=walk(db,seeds[:3],2,60) if seeds else {}

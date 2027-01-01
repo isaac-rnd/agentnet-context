@@ -11,7 +11,7 @@ from .engine import Engine
 from .features import canonical,digest
 from .scan import git
 from .setup_client import setup
-from .store import config,connect,require_fresh,sync
+from .store import config,connect,governed_tickets,require_fresh,sync
 
 
 def workspace(root):
@@ -60,7 +60,7 @@ def hook(path,event,scope,focus=False,adaptive=False):
     if not event.get("cwd") or not Path(event["cwd"]).resolve().is_relative_to(Path(cfg["_root"])):
         return {}
     words=set(re.findall(r"[\w]+(?:-[\w]+)*",event["prompt"]))
-    ids=[s["id"] for s in cfg.get("sources",[]) if s["kind"]=="ticket" and s["id"] in words]
+    ids=sorted(governed_tickets(cfg) & words)
     if not ids:
         return {}
     if len(ids)>1:

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from textwrap import dedent
 
+from .connectors import remote
 from .behavior import binding, check, diff, reviewed, read_json
 from .engine import fit, node, resolve
 from .features import canonical
@@ -26,7 +27,7 @@ def record(path,ticket,scope,field,until,text,output):
         db.execute("BEGIN IMMEDIATE")
         raw = path.read_bytes()
         cfg = config(path)
-        if "access_file" in cfg or any("provider" in s for s in cfg.get("sources",[])):
+        if "access_file" in cfg or remote(cfg):
             raise ValueError("Record decisions in a private local manifest only")
         st = require_fresh(db,cfg)
         check(db,cfg,st,ticket,scope,today)

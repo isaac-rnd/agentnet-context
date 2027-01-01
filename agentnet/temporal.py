@@ -1,6 +1,7 @@
 """Bounded observed decision states. Effective rule dates are separate from observation time."""
 import json
 from datetime import datetime, timezone
+from .connectors import remote
 from .features import canonical, digest
 
 
@@ -8,7 +9,7 @@ def validate(cfg):
     limit = cfg.get("decision_history", 0)
     if type(limit) is not int or not 0 <= limit <= 100:
         raise ValueError("decision_history must be an integer from 0 to 100")
-    if limit and (cfg.get("access_file") or any("provider" in s for s in cfg.get("sources", []))):
+    if limit and (cfg.get("access_file") or remote(cfg)):
         raise ValueError("Decision history requires a private local-only workspace without access grants")
 
 
