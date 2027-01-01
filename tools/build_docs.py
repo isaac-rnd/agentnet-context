@@ -16,12 +16,17 @@ from agentnet.store import sync
 
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
-    "start": "Install & onboard",
+    "quickstart": "Start here",
+    "start": "Set up AgentNet",
+    "connectors": "Documents, rules, notes",
+    "examples": "Demos",
+    "changelog": "What's new",
+    "advanced-setup": "Advanced setup",
+    "advanced-sources": "Advanced sources",
     "adaptive": "Adaptive context",
     "repository": "Repository intelligence",
     "verification": "Focus & verification",
     "preflight": "Patch preflight",
-    "quickstart": "Quickstart",
     "intelligence": "Autonomous context",
     "measurement": "Client benchmarks",
     "routing": "Routing and deltas",
@@ -31,8 +36,7 @@ GUIDES = {
     "mapping": "Business to code",
     "decisions": "Decision history",
     "requirements": "Rules across services",
-    "clients": "Claude Code & Copilot",
-    "connectors": "Sources & rules",
+    "clients": "Agent tools",
     "embeddings": "Local models",
     "architecture": "Design & validation",
     "comparison": "Evaluation results",
@@ -40,8 +44,9 @@ GUIDES = {
     "evaluation": "Measure a task",
     "replay": "Open-source trials",
     "contributing": "Contributing",
-    "changelog": "Changelog",
 }
+# Guides from here on are for people who need more than the basics.
+ADVANCED = "advanced-setup"
 SOURCES = {name: ROOT / ("CHANGELOG.md" if name == "changelog" else "docs/index.md" if name=="quickstart" else f"docs/{name}.md")
            for name in GUIDES}
 OUTPUT = ROOT / "site"
@@ -67,7 +72,7 @@ def build():
     shutil.rmtree(OUTPUT)
     OUTPUT.mkdir()
     (OUTPUT / ".agentnet-docs").touch()
-    for asset in ("guide.css", "guide.js"):
+    for asset in ("guide.css", "guide.js", "review-screen.png"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     from agentnet.savings import export as savings
     savings([ROOT/"examples/paired-usage.json"],OUTPUT/"savings.html")
@@ -148,7 +153,7 @@ def build():
             return 'href="' + escape(href + ("#" + fragment if fragment else "")) + '"'
 
         body = re.sub(r'href="([^"]*)"', link, body)
-        nav = "".join(f'<a href="{n}.html" aria-current="{str(key == n).lower()}">{escape(t)}</a>'
+        nav = "".join(("</div><b>Advanced</b><div>" if n == ADVANCED else "")+f'<a href="{n}.html" aria-current="{str(key == n).lower()}">{escape(t)}</a>'
                       for n, t in GUIDES.items())
         toc = "".join(f'<a href="#{anchor}">{title}</a>'
                       for anchor, title in re.findall(r'<h2 id="([^"]+)">(.+?)</h2>', body))
@@ -160,7 +165,7 @@ def build():
 <path stroke="#54dfbb" stroke-width="2" fill="none" d="M5 24L15 6L27 24L5 24L20 16"/>
 <g fill="#54dfbb"><circle cx="5" cy="24" r="4"/><circle cx="15" cy="6" r="4"/><circle cx="27" cy="24" r="4"/></g></svg>
 AgentNet <span>Context</span></a><small>v{__version__}</small><a href="{REPO}">GitHub ↗</a></header>
-<div class="layout"><nav aria-label="Guides"><b>Documentation</b>{nav}</nav>
+<div class="layout"><nav aria-label="Guides"><b>Documentation</b><div>{nav}</div></nav>
 <main><article>{body}</article><footer><a href="{REPO}/edit/main/{source.relative_to(ROOT)}">Edit this guide ↗</a>
 <a href="{REPO}/issues">Report an issue ↗</a></footer></main>
 <aside><b>On this page</b>{toc}</aside></div></body></html>"""

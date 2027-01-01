@@ -2,6 +2,9 @@
 
 ## Unreleased · Connected business knowledge
 
+- New, shorter [README](README.md), [setup guide](docs/start.md) and [documents guide](docs/connectors.md). Advanced material moved to its own pages.
+- Commands find your project from the folder you are in, so you no longer need `-p` or `-c`.
+- The installer makes the `agentnet` command available, includes PDF support and prints the next steps.
 - [Team notes](docs/connectors.md#write-a-reason-down-once) keep a reason with the rule, function or ticket it explains. They work with connected sources, survive a rebuilt index, can be shared through Git, and are held back when their rule changes.
 - [Connect Claude Code, Codex and GitHub Copilot CLI with one command](docs/start.md#connect-claude-code-codex-and-copilot). `agentnet agents add` uses each agent's own settings commands, checks the result, and can be undone.
 - Connected agents read local edits before the next answer without a watcher or network access. Fetched pages keep their original deadline.
@@ -14,7 +17,7 @@
 - Scoped Atlassian tokens work through the `cloud_id` setting, for collections and for single records.
 - [Add Markdown, text, HTML, Word and PDF files](docs/connectors.md#add-your-own-files) with one command. Word and HTML need no extra packages. PDF uses the optional files extra and runs in a separate process.
 - Keep headings, tables, lists, links, dates, statuses and code from Confluence, Jira, Guru, Teams and SharePoint. Struck-through, deleted and hidden text is left out and reported in notes.
-- [Bind a rule to one section](docs/connectors.md#bind-a-rule-to-one-section) of a long policy. Edits outside that section no longer pause it.
+- [Bind a rule to one section](docs/advanced-sources.md#bind-a-rule-to-one-section) of a long policy. Edits outside that section no longer pause it.
 - **Review after upgrading.** Text extracted from Confluence, Jira, Guru, Teams, SharePoint and local HTML changes, so its digest changes too. Affected rules ask for a new review. Markdown, GitHub, GitLab and Bitbucket records keep their digests.
 
 ## 1.4.0 · Adaptive Context Intelligence
@@ -77,7 +80,7 @@
 
 ## 0.6.0 · Developer preview
 
-- Add [incremental SharePoint and GitHub reads](docs/connectors.md#incremental-sharepoint-and-github-reads) with bounded pagination, transactional cursors and deletion tracking.
+- Add [incremental SharePoint and GitHub reads](docs/advanced-sources.md#incremental-sharepoint-and-github-reads) with bounded pagination, transactional cursors and deletion tracking.
 - Explore ranked paths and local communities. Keep opt-in [private ticket handovers](docs/workspace.md) across sessions.
 - Export a private [developer dashboard](docs/workspace.md#review-a-policy-in-the-dashboard) with graph navigation, revision review and retrieval diagnostics. Apply reviewed revisions to a separate manifest through the CLI.
 - Compare [definition lookup and external agent results](docs/comparison.md). Recognize production modules under _pytest as implementation code.
@@ -90,7 +93,7 @@ Reinstall and sync once. Existing configurations retain direct reads. [Previous 
 
 - Add optional Tree-sitter analysis for Java, JavaScript, TypeScript, TSX and Go with reusable syntax summaries.
 - Keep bounded local decision history and inspect cited relationship proposals from an optional local Ollama model. See [the guide](docs/decisions.md).
-- Refresh on [filesystem events and signed GitHub notifications](docs/connectors.md#background-refresh) with periodic reconciliation.
+- Refresh on [filesystem events and signed GitHub notifications](docs/advanced-sources.md#background-refresh) with periodic reconciliation.
 - Publish [three open-source coding tasks](docs/replay.md) with pinned inputs, MCP retrieval ranks and patch validation.
 
 ### Migrating from 0.4
