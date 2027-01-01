@@ -1,0 +1,102 @@
+name: Publish AgentNet 1.4 developer preview
+on:
+  push:
+    branches: [release/v1.4.0-preview]
+    paths: ['.github/workflows/preview-1.4.yml']
+permissions:
+  contents: read
+concurrency: agentnet-preview-1.4.0
+env:
+  SOURCE: 66a224098cfa4469bcaf5d5c1256b69aa795b3ab
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test pinned source and package the offline installer
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          python -m pip install '.[mcp,train,syntax,events]'
+          python -m unittest discover -q
+          python tools/eval_adaptive.py
+          python -m pip wheel --no-deps . -w dist
+          python tools/build_extension.py
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess, zipfile
+          names = subprocess.check_output(["git","ls-files","-z"]).decode().rstrip("\0").split("\0")
+          with zipfile.ZipFile("dist/AgentNet-Context-1.4.0.zip","w",zipfile.ZIP_DEFLATED) as archive:
+              for name in names + ["dist/agentnet_context-1.4.0-py3-none-any.whl","dist/agentnet-context-1.4.0.vsix"]:
+                  archive.write(name, "agentnet-context/"+name)
+          PY
+          python -m venv "$RUNNER_TEMP/demo"
+          "$RUNNER_TEMP/demo/bin/pip" install --no-index --no-deps dist/*.whl
+          (cd "$RUNNER_TEMP" && test "$(demo/bin/agentnet --version)" = 1.4.0)
+          cd dist
+          sha256sum *.whl *.vsix *.zip > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.repository == 'isaac-rnd/agentnet-context'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview
+      - name: Publish the verified developer preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: isaac-rnd/agentnet-context
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          cat > notes.md <<'NOTES'
+          **What happens when a delivery policy says 45 minutes but the code waits an hour?**
+
+          AgentNet Context links tickets, approved rules, code and tests for coding agents. In a live Codex check on a synthetic workspace, a single MCP call identified the 15-minute gap and both downstream repositories.
+
+          ## Try it locally
+
+          Download **AgentNet-Context-1.4.0.zip** below and extract it outside your project. Use Python 3.11+ with SQLite FTS5. Run the following in the extracted agentnet-context folder. The demo needs no model account.
+
+          ```sh
+          python -m agentnet -c examples/autonomous.json sync
+          python -m agentnet -c examples/autonomous.json assist OPS-12
+          python tools/eval_adaptive.py
+          ```
+
+          ## What changed
+
+          - Let the native reader handle simple local edits. Supply current, scoped evidence when a ticket governs the change.
+          - Reuse retained evidence after a freshness check. Keep checkout paths separate from knowledge graph identifiers.
+          - Connect the adaptive_context MCP tool or export the opt-in Claude Code hook and Copilot profile.
+
+          The three-repository exercise flagged six of six seeded mismatches and recognized all three matches. These are controlled checks. Live token and billing savings remain under evaluation.
+
+          ## Downloads and upgrades
+
+          The packaged ZIP includes the wheel and unsigned VS Code extension. The automatic GitHub source archives contain source only. Check asset hashes with SHA256SUMS. Reinstall the CLI, refresh your index and review client exports before enabling them. Keep credentials out of prompts. A connected coding model may receive retrieved evidence.
+
+          [Install and onboard](https://isaac-rnd.github.io/agentnet-context/start.html) · [Demo and evaluation](https://isaac-rnd.github.io/agentnet-context/adaptive.html) · [Report an issue](https://github.com/isaac-rnd/agentnet-context/issues)
+
+          Apache-2.0 · Developer preview
+          NOTES
+          gh release create v1.4.0 --target "$SOURCE" --prerelease --latest=false \
+            --title "AgentNet Context v1.4.0 · Adaptive Context Intelligence · Developer Preview" \
+            --notes-file notes.md AgentNet-Context-1.4.0.zip agentnet_context-1.4.0-py3-none-any.whl agentnet-context-1.4.0.vsix SHA256SUMS
+          gh release view v1.4.0 --json url,tagName,isPrerelease,assets
