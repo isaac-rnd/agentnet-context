@@ -11,6 +11,7 @@ from .engine import fit, node, rank, resolve, walk
 from .features import canonical, count, digest, terms
 from .focus import focus
 from .governance import locate, rule_checks
+from .proposals import keywords
 from .store import config, connect, governed_tickets, require_fresh
 from . import collect
 from .topology import contracts
@@ -74,6 +75,21 @@ def sources(db,cfg,text,linked):
     return list(found.values())
 
 
+def governed_targets(db,cfg,text,ranked):
+    """Code governed by the matching pages. A page can hold several rules, so keep the ones that fit the question."""
+    asked,targets=keywords(text),[]
+    for origin in dict.fromkeys(node(db,k)["origin"] for k in ranked):
+        rules=[r for r in cfg.get("rules",[]) if "src/"+r["source"]==origin and r.get("targets")]
+        said=[]
+        for r in rules:
+            row=db.execute("SELECT path,body FROM section WHERE origin=? AND path=?",(origin,r.get("section"))).fetchone()
+            said.append(keywords(" ".join([*(row or ()),r["field"],*(t.rpartition("#")[2] for t in r["targets"])])))
+        # A word that only one of the rules uses says more than a word they share.
+        fit_=[sum(1/sum(w in other for other in said) for w in asked & words) for words in said]
+        targets+=[t for r,score in zip(rules,fit_) if score==max(fit_) for t in r["targets"]]
+    return list(dict.fromkeys(targets))
+
+
 def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     if (not isinstance(query,str) or not query.strip() or len(query)>1000 or not isinstance(scope,dict)
             or len(canonical(scope))>1000 or not all(isinstance(v,str) for v in scope.values())):
@@ -109,8 +125,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         if not seeds:
             ranked,_=rank(db,cfg,text,"graph")
             # A matching page with a reviewed rule leads straight to the code it governs.
-            governed={"src/"+r["source"]:r.get("targets",[]) for r in cfg.get("rules",[])}
-            seeds=[row["id"] for k in ranked[:8] for t in governed.get(node(db,k)["origin"],[]) if (row:=locate(db,t))][:3]
+            seeds=[row["id"] for t in governed_targets(db,cfg,text,ranked[:8]) if (row:=locate(db,t))][:3]
         if not seeds:
             seeds=[k for k in ranked if not k.endswith("~part") and node(db,k)["kind"]=="symbol" and
                    set(terms(text)).intersection(terms(node(db,k)["name"]+" "+node(db,k)["body"]))][:3]
