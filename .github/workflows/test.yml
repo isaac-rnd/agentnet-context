@@ -23,6 +23,7 @@ jobs:
           node-version: '24'
       - run: python tools/check_predicates.py
         if: matrix.python == '3.12'
+      - run: python tools/eval_adaptive.py
       - run: python tools/demo_behavior.py
       - run: python tools/demo_history.py
       - run: python tools/eval_retrieval.py

@@ -48,6 +48,16 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None):
                 raise ValueError("Check policy, baseline, access and index freshness.") from None
 
     @mcp.tool(annotations=hints, structured_output=False)
+    def adaptive_context(task: str, scope: dict[str,str] | None = None, window: int = 16000,
+                         reserve: int = 4000, budget: int = 5400, since: str | None = None) -> str:
+        """For tickets or uncertain scope. Skip for obvious local edits. Pass since only for a retained fingerprint. Stop on clarify or incomplete."""
+        from .adaptive import assist
+        try:
+            return canonical(assist(path,task,scope,window,reserve,budget,since))
+        except Exception:
+            raise ValueError("Verify task, scope, budget, permission and freshness.") from None
+
+    @mcp.tool(annotations=hints, structured_output=False)
     def implementation_plan(query: str, scope: dict[str,str] | None = None, window: int = 16000,
                             reserve: int = 4000, budget: int = 5400) -> str:
         """Plan a change across code, candidate contracts and tests. Only a governing policy establishes requirements."""
@@ -75,7 +85,7 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None):
     @mcp.tool(annotations=hints, structured_output=False)
     def route_context(query: str, scope: dict[str,str] | None = None, budget: int = 4000,
                       since: str | None = None) -> str:
-        """Route a ticket, symbol or question. Pass since only if you retain prior rows. Delta reuse pairs are [new,old] indexes. Stop on clarify or incomplete."""
+        """Route a ticket, symbol or question. Reuse a complete_unit excerpt when sufficient. For primary checkout reads use checkout_path. The file and id fields are graph keys. Pass since only if you retain prior rows. Delta reuse pairs are [new,old] indexes. Stop on clarify or incomplete."""
         try:
             reply=deliver(engine,query,scope,budget,since)
             return observe(["route",query,scope,budget,since],reply,budget)

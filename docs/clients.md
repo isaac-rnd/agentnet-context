@@ -44,7 +44,7 @@ For the [native Copilot harness](https://code.visualstudio.com/docs/agents/refer
       "type": "stdio",
       "command": "C:/path/to/.venv/Scripts/python.exe",
       "args": ["-m","agentnet","-c","C:/path/to/agentnet.json","serve"],
-      "tools": ["route_context","change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact","explore_graph","recall_handover"]
+      "tools": ["adaptive_context","route_context","change_brief","discover_requirements","map_requirements","decision_timeline","extract_links","find_context","inspect_evidence","change_impact","explore_graph","recall_handover"]
     }
   }
 }
@@ -58,6 +58,7 @@ A cloud coding runner is separate from the local environment. This release provi
 
 | Tool | Input |
 |---|---|
+| adaptive_context | task, optional scope, window, reserve, budget and since. [Choose context](adaptive.md) and avoid repeat delivery. |
 | route_context | query, optional scope, budget and previous receipt as since. [Reconstruct the result](routing.md#apply-a-delta) before continuing. |
 | service_impact | code key and snapshot in a multi-repository workspace |
 | decision_context | ticket and scope when the manifest contains team decisions |

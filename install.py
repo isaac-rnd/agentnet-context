@@ -17,7 +17,7 @@ def install():
     a=parser.parse_args()
     source=Path(__file__).resolve().parent
     root=a.repo.resolve()
-    home=Path.home()/".agentnet"/"runtime"/"1.3.0"
+    home=Path.home()/".agentnet"/"runtime"/"1.4.0"
     if home.resolve().is_relative_to(root):
         raise SystemExit("Use a project outside the private runtime.")
     sub="Scripts" if sys.platform=="win32" else "bin"
@@ -25,7 +25,7 @@ def install():
     cli=python.with_name("agentnet.exe" if sys.platform=="win32" else "agentnet")
     if not python.exists():
         venv.create(home,with_pip=True)
-    wheel=source/"dist"/"agentnet_context-1.3.0-py3-none-any.whl"
+    wheel=source/"dist"/"agentnet_context-1.4.0-py3-none-any.whl"
     package=str(wheel if wheel.is_file() else source)
     extras=(["mcp","events"] if a.clients else [])+(["syntax"] if a.syntax else [])
     flags=["--no-index","--no-deps"] if wheel.is_file() and not extras else []

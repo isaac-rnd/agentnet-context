@@ -35,7 +35,7 @@ def setup(path, client, ticket=None, scope=None, examples=False, base=None, cand
         raise ValueError("Specify both observation paths or neither")
     command = sys.executable
     args = ["-I",str(Path(__file__).resolve().with_name("stdio.py")),"-c",str(path),"serve"]
-    tools = ["route_context","change_brief","inspect_evidence","find_context","change_impact"]
+    tools = ["adaptive_context","route_context","change_brief","inspect_evidence","find_context","change_impact"]
     tools.extend(["implementation_plan","resume_plan"])
     if any("target" in t for t in cfg.get("tables", [])):
         tools.append("patch_preflight")

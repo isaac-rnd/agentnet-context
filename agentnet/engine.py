@@ -329,8 +329,8 @@ class Engine:
                 raise ValueError("Index unavailable or stale. Operator must run sync.")
             if (op=="inspect" or snapshot is not None) and snapshot!=st["snapshot"]:
                 raise ValueError("Refresh the snapshot before inspection")
-            # A brief cached before column packing has a different response schema.
-            cache_op = "examples/2" if op == "examples" else op
+            # Earlier cached responses lack packed columns or checkout-relative paths.
+            cache_op = {"examples":"examples/2", "route":"route/2"}.get(op,op)
             k=digest([st["snapshot"],st.get("memory_generation") if op=="recall" else None,
                       st["writer"] if op == "timeline" else None,
                       st.get("learning_generation") if op in ("route","focus") else None,cache_op,q,scope,mode,budget,day.isoformat()])

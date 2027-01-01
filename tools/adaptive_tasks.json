@@ -1,0 +1,122 @@
+[
+  {
+    "project": "humanize-4.11.0",
+    "task": "For accessible empty states, natural_list([]) must return an empty string. Preserve all nonempty output."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Add keyword-only skip_none=False to first. When true skip only None lazily, retaining existing default and empty error semantics."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "In smart_truncate reject negative max_length with ValueError. Keep 0 unlimited and preserve the existing boundary and separator handling."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Add keyword-only inclusive=False to clamp. When enabled include exact floor/ceil values in clamping, floor winning ties. Retain callable formats and custom tokens."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Add keyword-only limit=None to ilen. For a nonnegative integer count at most that many elements without consuming extras. A negative limit raises ValueError before consuming."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Add keyword-only require_nonempty=False to slugify. If enabled raise ValueError when the final slug is empty including after stopword removal. Preserve default behavior."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "For backdated reports give naturalday a keyword-only today=None reference date. When passed a date or datetime use its calendar date for relative labels. Preserve formatting fallback."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Add keyword-only extra=None to repeat_last. With a nonnegative integer emit only that many extra copies after input, using default on empty input. Reject negatives with ValueError."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Fix CLI slugify_params to forward the parsed --regex-pattern to slugify. Preserve default CLI output."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Add a keyword-only grouping=None to intcomma for a custom output thousands separator. Support empty string to suppress grouping, preserving locale input parsing and rounding."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Add keyword-only step=1 to substrings. Step controls starting positions within each length, restarting at zero per length. Nonpositive step raises ValueError. Preserve generator inputs and output order."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "For editorial URLs add keyword-only max_words=0 to slugify. Cap the number of dash-delimited words after stopword removal before length truncation and separator conversion. Zero is unlimited, negatives raise ValueError."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Provide keyword-only ascii_only=False on scientific. In ASCII mode use a plain signed integer exponent (no plus or zero padding) after \" x 10^\". Preserve all other formatting and nonfinite handling."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Give count_cycle a keyword-only start=0 for display numbering. Start offsets cycle numbers only. Preserve finite counts, infinite mode and empty input."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Fix slugify for mixed valid and out-of-range decimal HTML character references. Decode each valid reference independently and drop invalid ones (above U+10FFFF or surrogates). Preserve decimal=False."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Add keyword-only capitalize=False to apnumber for sentence starts. Uppercase the first letter only for translated digits zero through nine. Preserve invalid input and all other results."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "In sliced support keyword-only from_end=False. When true align chunks at the right edge, returning a short first slice if needed, still in left-to-right order. Preserve strict validation and slice types."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Add --no-newline to the CLI main and argument parser. Suppress the trailing newline only when set. Preserve the existing default and combinations with --separator."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Add keyword-only short_bytes=False to naturalsize for device displays. When true show unscaled byte values with suffix \" B\" (including singular and negative). Preserve GNU mode and all scaled values."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Support keyword-only include_start=True on iterate. False should omit the seed and lazily yield transformed values only. Preserve existing behavior on StopIteration."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Fix smart_truncate with empty separator. Treat it as no delimiter, using simple prefix slicing even with word_boundary. Keep spaces untouched and 0 unlimited."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "For choice prompts add keyword-only conjunction=\"and\" and serial_comma=False to natural_list. Use the conjunction before the last item. Optional serial comma only for 3+ items. Preserve nonempty defaults."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Add keyword-only strict=False to distribute. In strict mode raise ValueError if items are not evenly divisible by n, before returning the group iterators. Preserve lazy default behavior."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Make add_uppercase_char nonmutating for callers. Return a fresh list even on empty input. Preserve the established ordering and deduplication of uppercase variants."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "In ordinal add keyword-only uppercase=False to use uppercase for ordinal suffixes. Keep invalid text unchanged and preserve English teen exceptions and defaults."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Support keyword-only strict=False on spy. When true raise ValueError if fewer than n items are available. Preserve iterator replay, zero and infinite-input behavior."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Make slugify handle single-pass stopwords iterators when lowercase=False. Preserve case-sensitive comparison, remove every occurrence and leave lowercase=True behavior alone."
+  },
+  {
+    "project": "humanize-4.11.0",
+    "task": "Support a keyword-only separator=\" \" on intword for the gap between the formatted number and the power name. Allow an empty separator. Preserve rounding to the next power, negatives and small numbers."
+  },
+  {
+    "project": "more-itertools-10.5.0",
+    "task": "Give split_at a keyword-only drop_empty=False to suppress empty list groups (leading, adjacent, trailing separators and empty input). Preserve keep_separator and maxsplit behavior including remainder content."
+  },
+  {
+    "project": "python-slugify-8.0.4",
+    "task": "Add keyword-only preserve_numbers=False to slugify. When enabled preserve digit-group boundaries at commas by replacing commas directly between digits with a word separator instead of merging digits. Preserve custom separator output and default behavior."
+  }
+]

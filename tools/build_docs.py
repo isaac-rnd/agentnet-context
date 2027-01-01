@@ -17,6 +17,7 @@ from agentnet.store import sync
 REPO = "https://github.com/isaac-rnd/agentnet-context"
 GUIDES = {
     "start": "Install & onboard",
+    "adaptive": "Adaptive context",
     "repository": "Repository intelligence",
     "verification": "Focus & verification",
     "preflight": "Patch preflight",
@@ -71,7 +72,7 @@ def build():
     from agentnet.savings import export as savings
     savings([ROOT/"examples/paired-usage.json"],OUTPUT/"savings.html")
     from tools.build_extension import package
-    package(OUTPUT / "agentnet-context-1.3.0.vsix")
+    package(OUTPUT / "agentnet-context-1.4.0.vsix")
     from agentnet.features import canonical
     sample=dict(checked=None,valid_until=None,status="Example",grant="required",
                 records=[dict(id=key,provider=provider,reader=reader,kind=kind) for key,provider,reader,kind in [

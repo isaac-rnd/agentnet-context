@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 · Adaptive Context Intelligence
+
+- Run [assist](docs/adaptive.md) before a model request. Choose a native file read, a scoped ticket brief, a provisional plan or clarification. Limit delivery by available context and task type.
+- Use adaptive_context over MCP, the optional --adaptive ticket hook or the updated Copilot profile. Retain a fingerprint to omit unchanged evidence after a fresh authorization check.
+- Keep stable policy text first in --prompt output. Return primary checkout paths separately from graph identifiers.
+- Reproduce the synthetic three-repository benchmark and the 30-task offline routing replay. See [measurements and limits](docs/adaptive.md#cost-target-and-baseline).
+- Reinstall the CLI and matching VSIX, run sync and review fresh client exports. [Previous documentation](https://github.com/isaac-rnd/agentnet-context/tree/0990fd7d9411e048bf3e47012accaac74da93a04/docs).
+
 ## 1.3.0 · Autonomous repository intelligence
 
 - [Discover rules and contracts](docs/repository.md) after onboarding. New private manifests include relevant Git subjects. Set discover_history to false to disable subject discovery.

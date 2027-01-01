@@ -21,7 +21,9 @@ def main(argv=None):
     for action in ("integrate","hook"):
         sub=commands.add_parser(action)
         sub.add_argument("--scope",type=json.loads,default={})
-        sub.add_argument("--focus",action="store_true",help="Include reviewed cases and code excerpts in the Claude hook")
+        style=sub.add_mutually_exclusive_group()
+        style.add_argument("--focus",action="store_true",help="Include reviewed cases and code excerpts in the Claude hook")
+        style.add_argument("--adaptive",action="store_true",help="Use a stable policy prefix for known tickets")
         if action=="integrate":
             sub.add_argument("output",type=Path)
     access=commands.add_parser("access")
@@ -70,6 +72,14 @@ def main(argv=None):
     feedback.add_argument("key")
     feedback.add_argument("--session",required=True)
     feedback.add_argument("--outcome",choices=["accepted","rejected"],required=True)
+    assist=commands.add_parser("assist",help="Select adaptive context before a model call")
+    assist.add_argument("task")
+    assist.add_argument("--scope",type=json.loads,default={})
+    assist.add_argument("--window",type=int,default=16000)
+    assist.add_argument("--reserve",type=int,default=4000)
+    assist.add_argument("--budget",type=int,default=5400)
+    assist.add_argument("--since",help="Fingerprint of evidence still in your context")
+    assist.add_argument("--prompt",action="store_true",help="Render prefix first, silent on bypass or reuse")
     route=commands.add_parser("route",help="Choose a lookup strategy and optionally request a delta")
     route.add_argument("query")
     route.add_argument("--scope",type=json.loads,default={})
@@ -187,6 +197,14 @@ def main(argv=None):
             root,path=workspace(a.project)
             if not path.is_file() or Path(config(path)["_root"])!=root:
                 raise ValueError("Run onboard for this project first")
+        if a.op=="assist":
+            from .adaptive import assist,prompt
+            result=assist(path,a.task,a.scope,a.window,a.reserve,a.budget,a.since)
+            if a.prompt:
+                sys.stdout.write(prompt(result))
+            else:
+                print(canonical(result))
+            return 3 if result["status"] in ("clarify","incomplete") else 0
         if a.op in ("blueprint","plan","resume-plan"):
             from .planning import request
             if a.op=="plan":
@@ -207,14 +225,14 @@ def main(argv=None):
             return 0
         if a.op=="integrate":
             from .onboard import integrate
-            print(canonical(integrate(path,a.output,a.scope,a.focus)))
+            print(canonical(integrate(path,a.output,a.scope,a.focus,a.adaptive)))
             return 0
         if a.op=="hook":
             from .onboard import hook
             raw=sys.stdin.read(131073)
             if len(raw)>131072:
                 raise ValueError("Hook input too large")
-            print(canonical(hook(path,json.loads(raw),a.scope,a.focus)))
+            print(canonical(hook(path,json.loads(raw),a.scope,a.focus,a.adaptive)))
             return 0
         if a.op=="brief":
             if a.examples:

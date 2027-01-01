@@ -72,7 +72,7 @@ class TestMCP(Fixture):
             self.assertTrue(info.protocolVersion)
             tools=(await client.list_tools()).tools
             self.assertEqual({t.name for t in tools},
-                             {"implementation_plan","resume_plan","route_context","change_brief","inspect_evidence","find_context","change_impact","discover_requirements","map_requirements","decision_timeline","extract_links","explore_graph","recall_handover"})
+                             {"adaptive_context","implementation_plan","resume_plan","route_context","change_brief","inspect_evidence","find_context","change_impact","discover_requirements","map_requirements","decision_timeline","extract_links","explore_graph","recall_handover"})
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             async def run(name,**args):
                 result=await client.call_tool(name,args)
@@ -85,6 +85,10 @@ class TestMCP(Fixture):
             fresh=await run("implementation_plan",query="RET-42",scope={"product":"shop"})
             self.assertEqual(reused["rules"],fresh["rules"])
             self.assertEqual(reused["snapshot"],fresh["snapshot"])
+            adaptive=await run("adaptive_context",task="RET-42",scope={"product":"shop"})
+            self.assertEqual(adaptive["prefix"]["rules"]["return_window"]["id"],"src/POL-9")
+            again=await run("adaptive_context",task="RET-42",scope={"product":"shop"},since=adaptive["fingerprint"])
+            self.assertEqual(again["status"],"reuse")
             route=await run("route_context",query="RET-42",scope={"product":"shop"})
             self.assertEqual(route["route"],"ticket")
             retry=await run("route_context",query="RET-42",scope={"product":"shop"},since=route["receipt"])

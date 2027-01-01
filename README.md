@@ -10,11 +10,26 @@ A ticket says “handle parcel delay.” The policy says express orders get a no
 
 AgentNet Context is an Apache-2.0, local-first retrieval engine for Claude Code, Codex, GitHub Copilot and other MCP clients. Use the CLI on its own or let the coding agent inspect the evidence on demand. Python 3.11+ and SQLite FTS5 are enough for offline retrieval. The MCP server and training command have optional dependencies.
 
-**v1.3.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
+**v1.4.0** · [Documentation](https://isaac-rnd.github.io/agentnet-context/) · [What's new](CHANGELOG.md) · [Local models](docs/embeddings.md) · [Connectors](docs/connectors.md) · [MCP setup](docs/clients.md)
 
 [Watch the walkthroughs](https://isaac-rnd.github.io/agentnet-context/#walkthroughs) · [Explore the graph](https://isaac-rnd.github.io/agentnet-context/graph.html)
 
-**New in v1.3** · [Plan a change](docs/repository.md) · [Explore the sample dashboard](https://isaac-rnd.github.io/agentnet-context/savings.html)
+## New in v1.4 · Adaptive Context Intelligence
+
+**The policy says 45 minutes. The code says 60. Which other services are affected?**
+
+One AgentNet tool call surfaced the threshold mismatch and both downstream repositories in our synthetic Codex demo. Try it locally with Python 3.11+ from the source directory.
+
+```sh
+python -m agentnet -c examples/autonomous.json sync
+python -m agentnet -c examples/autonomous.json assist OPS-12
+```
+
+Use the native reader for a simple edit, attach the governing evidence for a ticket, and reuse an unchanged packet on follow-up. The offline three-repository exercise flagged **6 of 6 seeded mismatches** and recognized **3 of 3 matching implementations**.
+
+[See how routing works](docs/adaptive.md) · [Reproduce the checks](tools/eval_adaptive.py) · [Benchmark baseline and target](docs/adaptive.md#cost-target-and-baseline)
+
+**v1.3** · [Plan a change](docs/repository.md) · [Explore the sample dashboard](https://isaac-rnd.github.io/agentnet-context/savings.html)
 
 Run `python tools/demo_blueprint.py` to trace one refund through an HTTP endpoint, database table and notification event. Inspect candidate rules, share a 15-minute plan across clients and see how a moved endpoint invalidates stale context.
 
@@ -26,7 +41,7 @@ Run `python tools/demo_verification.py` to compare focused context and challenge
 
 Which customer gets the wrong result if a developer drops a region check? Run `python tools/demo_preflight.py` to check six staged mistakes in a synthetic shop. AgentNet compares a restricted Python function with reviewed decisions and returns the first failure, a one-input contrast when available and a regression example. No client credentials required.
 
-[Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.3.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
+[Install and onboard](docs/start.md) · [VS Code extension](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.4.0.vsix) · [Connector console](https://isaac-rnd.github.io/agentnet-context/access.html)
 
 From this source directory, install into a private environment and index your Git project.
 

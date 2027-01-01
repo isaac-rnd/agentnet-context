@@ -94,6 +94,25 @@ class Repository(unittest.TestCase):
         self.assertEqual(ok["case_count"],112)
         self.assertEqual(ok["rules"]["return_window"]["id"],"src/POL-9")
 
+    def test_route_checkout_path(self):
+        sub=self.folder/"foreign"
+        sub.mkdir()
+        (sub/"billing.py").write_text("def foreign_refund(): return 2")
+        cfg=json.loads(self.path.read_text())
+        cfg.update(repositories={"secondary":"foreign"},allow_folder=True)
+        self.path.write_text(json.dumps(cfg))
+        sync(self.path)
+        engine=Engine(self.path)
+        def exact(q):
+            return json.loads(engine.query("route",q,budget=4000))["evidence"][0]
+        found=exact("refund_order")
+        self.assertEqual(found["file"],"repo/store/order.py")
+        self.assertEqual(found["checkout_path"],"store/order.py")
+        self.assertIn(found["excerpt"],(self.root/found["checkout_path"]).read_text())
+        other=exact("foreign_refund")
+        self.assertEqual(other["file"],"repo@secondary/billing.py")
+        self.assertNotIn("checkout_path",other)
+
     def test_long_exact_function(self):
         fn="def refund_order(order):\n"+("    # order accepted\n"*94)+"\n    return order"
         path=self.root/"store/order.py"

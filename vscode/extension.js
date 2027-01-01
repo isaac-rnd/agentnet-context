@@ -11,7 +11,7 @@ const panels = new Set();
 
 function interpreter() {
   const configured = vscode.workspace.getConfiguration('agentnet').inspect('python')?.globalValue;
-  const exe = configured || path.join(os.homedir(), '.agentnet','runtime','1.3.0',
+  const exe = configured || path.join(os.homedir(), '.agentnet','runtime','1.4.0',
     process.platform==='win32'?'Scripts/python.exe':'bin/python');
   if (!path.isAbsolute(exe)) throw Error('Select an absolute interpreter path in user settings.');
   return exe;

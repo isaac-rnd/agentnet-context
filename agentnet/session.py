@@ -10,7 +10,7 @@ from .features import digest
 from .ledger import CODEX, counter
 
 LIMIT=32_000_000
-READS={"change_brief","find_context","inspect_evidence","change_impact","route_context",
+READS={"adaptive_context","change_brief","find_context","inspect_evidence","change_impact","route_context",
        "patch_preflight","rule_drift","service_impact","decision_context","behavior_diff"}
 CLAUDE_FIELDS=("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens")
 

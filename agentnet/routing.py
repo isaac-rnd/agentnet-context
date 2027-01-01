@@ -104,6 +104,10 @@ def route(db,cfg,st,q,scope,day,budget):
                 body=whole[0] if whole else record["body"]
                 if whole or not node(db,keys[0]+"/1~part"):
                     item=dict(hits[0],excerpt=body,complete_unit=True,line=record["line"],file=record["origin"])
+                    # Graph IDs are namespaced. A file reader needs a path relative to its checkout.
+                    # Secondary checkout origins must never be offered as primary paths.
+                    if record["origin"].startswith("repo/"):
+                        item["checkout_path"]=record["origin"].removeprefix("repo/")
                     full=fit(cfg,dict(out),[item],inner)
                     if full.get("evidence"):
                         return full
