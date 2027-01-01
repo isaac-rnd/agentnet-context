@@ -50,7 +50,7 @@ def save(path, raw, document):
 def add(path, file, name=None, kind="doc", preview=False):
     path, file = Path(path).resolve(), Path(file)
     if file.is_symlink() or not file.is_file():
-        raise ValueError("Choose a regular file")
+        raise ValueError(f"No file found at {file}" if not file.exists() else "Choose a regular file")
     file = file.resolve()
     name = name or re.sub(r"\W+", "-", file.stem).strip("-")
     text, notes = read(file)

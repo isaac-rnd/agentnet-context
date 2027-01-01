@@ -20,3 +20,5 @@ table{display:block;overflow:auto;border-collapse:collapse;font-size:15px}td,th{
 footer{border-top:1px solid #dce6ea;margin-top:48px;padding-top:18px;font-size:14px;justify-content:space-between}
 @media(max-width:1040px){aside{display:none}.layout{grid-template-columns:195px minmax(0,1fr)}}
 @media(max-width:750px){.layout{display:block;margin:14px auto}nav{display:flex;overflow:auto;position:static;margin-bottom:26px}nav a{white-space:nowrap}nav b{display:none}.logo{font-size:16px}.logo svg{width:23px}header{gap:7px}header a{font-size:13px}small{font-size:10px;padding:2px 4px}pre{padding:40px 12px 16px}button{top:6px}}
+nav b:not(:first-child){display:block;margin-top:22px}article img{display:block;max-width:100%;height:auto;border:1px solid #d5dfe6;border-radius:12px;margin:22px 0}
+@media(max-width:750px){nav>div{display:contents}nav b:not(:first-child){display:none}}

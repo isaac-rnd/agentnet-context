@@ -1,6 +1,7 @@
 import argparse
 import json
 from pathlib import Path
+import socket
 import sys
 import time
 from contextlib import closing
@@ -10,13 +11,27 @@ from .engine import Engine
 from .store import config, connect, sync, require_fresh
 
 
+START = """Tell your coding agent what the business approved.
+
+start here, from inside your project:
+  agentnet onboard .          Set up this project
+  agentnet agents add         Connect Claude Code, Codex and Copilot
+  agentnet add FILE           Add a policy or other document
+  agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab or Guru
+  agentnet sync               Read what is new
+  agentnet review             Approve rules on a local screen
+  agentnet notes add TEXT     Write down a reason for your team
+  agentnet assist "QUESTION"  See what your agent would be told"""
+
+
 def main(argv=None):
-    parser=argparse.ArgumentParser(prog="agentnet")
+    parser=argparse.ArgumentParser(prog="agentnet",formatter_class=argparse.RawDescriptionHelpFormatter,description=START,
+                                   epilog="Run any command with --help to see its options. Guides: https://isaac-rnd.github.io/agentnet-context/")
     parser.add_argument("--version",action="version",version=__version__)
     target=parser.add_mutually_exclusive_group()
-    target.add_argument("-c","--config",default="agentnet.json")
-    target.add_argument("-p","--project",type=Path,help="Use an onboarded Git checkout")
-    commands=parser.add_subparsers(dest="op",required=True)
+    target.add_argument("-c","--config",help="Use this project file instead of the project you are in")
+    target.add_argument("-p","--project",type=Path,help="Use the project in this folder instead of the one you are in")
+    commands=parser.add_subparsers(dest="op",required=True,metavar="command",title="all commands")
     commands.add_parser("onboard").add_argument("root",nargs="?",default=".")
     for action in ("integrate","hook"):
         sub=commands.add_parser(action)
@@ -215,7 +230,7 @@ def main(argv=None):
         if name in ("brief","search"):
             sub.add_argument("--mode",choices=["graph","flat","lexical"],default="graph")
     a=parser.parse_args(argv)
-    path=Path(a.config)
+    path=Path(a.config or "agentnet.json")
     try:
         if a.op=="savings":
             from .savings import export
@@ -243,6 +258,11 @@ def main(argv=None):
             root,path=workspace(a.project)
             if not path.is_file() or Path(config(path)["_root"])!=root:
                 raise ValueError("Run onboard for this project first")
+        elif a.config is None and not path.is_file() and a.op not in ("init","onboard"):
+            # Without -c or -p, use the onboarded project that contains this folder.
+            from .live import locate
+            found=locate(".")
+            path=found[1] if found else path
         if a.op=="assist":
             from .adaptive import assist,prompt
             result=assist(path,a.task,a.scope,a.window,a.reserve,a.budget,a.since)
@@ -460,7 +480,21 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except (ValueError,FileExistsError,ModuleNotFoundError) as e:
-        print("AgentNet:",e,file=sys.stderr)
+        hint={401:" The access token was not accepted. Check it, and how the variable was set.",
+              403:" The token works but may not read this. Check its permissions.",
+              404:" Nothing was found there, or the token may not see it. Check the name and permissions."}.get(getattr(e,"status",None),"")
+        print("AgentNet:",str(e)+("."+hint if hint else ""),file=sys.stderr)
+        return 2
+    except (ConnectionError,TimeoutError,socket.gaierror):
+        print("AgentNet: The service could not be reached. Check your internet connection and the tenant or host name.",file=sys.stderr)
+        return 2
+    except FileNotFoundError as e:
+        if a.config is None and e.filename and Path(e.filename).name==path.name:
+            print("AgentNet: No project is set up here. Go to your project folder and run: agentnet onboard .",file=sys.stderr)
+        elif e.filename:
+            print("AgentNet: File not found:",e.filename,file=sys.stderr)
+        else:
+            print("AgentNet: FileNotFoundError Check config, source permissions and credentials.",file=sys.stderr)
         return 2
     except Exception as e:
         print("AgentNet:",type(e).__name__,"Check config, source permissions and credentials.",file=sys.stderr)

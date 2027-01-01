@@ -26,7 +26,7 @@ The saved checkout intentionally ends on the faulty implementation. Its comparis
 
 ## Review a decision table
 
-Keep trusted files outside every checkout. Start from a synced manifest with [reviewed policies](connectors.md). Inspect the ticket, exact scope, policy owner, source revision and effective dates. Prepare a JSON draft like [the returns table](../examples/cases/returns.json). Use synthetic, non-sensitive inputs. Values are scalar JSON. Null expected means unresolved. The runner name should include its version.
+Keep trusted files outside every checkout. Start from a synced manifest with [reviewed policies](advanced-sources.md#edit-the-project-file-by-hand). Inspect the ticket, exact scope, policy owner, source revision and effective dates. Prepare a JSON draft like [the returns table](../examples/cases/returns.json). Use synthetic, non-sensitive inputs. Values are scalar JSON. Null expected means unresolved. The runner name should include its version.
 
 ```json
 {

@@ -1,4 +1,4 @@
-# MCP clients
+# Agent tools and manual setup
 
 For Claude Code, Codex and Copilot CLI, [one command sets everything up](start.md#connect-claude-code-codex-and-copilot). This page covers manual setup and every tool.
 

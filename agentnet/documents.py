@@ -672,7 +672,7 @@ if __name__ == "__main__":
     try:
         answer = {"pages": pdf_pages(sys.stdin.buffer.read())}
     except ImportError:
-        answer = {"error": "PDF support needs the files extra. Run python -m pip install 'agentnet-context[files]'"}
+        answer = {"error": "PDF support is not installed. Run install.py again, or install the files extra"}
     except Exception as error:
         answer = {"error": "Encrypted PDF" if "ncrypt" in str(error) else "Unreadable PDF"}
     sys.stdout.write(json.dumps(answer))
