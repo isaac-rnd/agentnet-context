@@ -15,6 +15,7 @@ dependencies = []
 [project.optional-dependencies]
 syntax = ["tree-sitter==0.26.1", "tree-sitter-java==0.23.5", "tree-sitter-typescript==0.23.2",
           "tree-sitter-javascript==0.25.0", "tree-sitter-go==0.25.0"]
+files = ["pypdf>=6,<8"]
 events = ["watchfiles>=1.1,<2"]
 train = ["numpy>=1.26,<3"]
 mcp = ["mcp==1.29.0"]

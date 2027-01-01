@@ -13,6 +13,7 @@ def validate(cfg):
 
 
 def record(db, cfg, snapshot, versions, started, previous):
+    from .store import governing
     from .engine import walk
     limit = cfg.get("decision_history", 0)
     # Scope by exact bindings to input files. Never carry history into another workspace.
@@ -33,13 +34,12 @@ def record(db, cfg, snapshot, versions, started, previous):
                 continue
             policy = "src/" + rule["source"]
             roots.append(policy)
-            revision = versions[policy]
-            row = db.execute("SELECT body FROM node WHERE id=?", (policy,)).fetchone()
+            revision, text = governing(db, versions, rule)
             rules.append(dict(source=policy, field=rule["field"], owner=rule["owner"],
                               scope=rule.get("scope", {}), valid_from=rule["from"],
                               valid_until=rule["until"], reviewed_sha256=rule["sha256"],
                               observed_sha256=revision, digest_matches=revision == rule["sha256"],
-                              excerpt=row[0][:240] if row else ""))
+                              excerpt=(text or "")[:240]))
         paths = walk(db, roots, hops=3, limit=40)
         related = []
         for k, path in paths.items():

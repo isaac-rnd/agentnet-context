@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Business documents
+
+- [Add Markdown, text, HTML, Word and PDF files](docs/connectors.md#add-your-own-files) with one command. Word and HTML need no extra packages. PDF uses the optional files extra and runs in a separate process.
+- Keep headings, tables, lists, links, dates, statuses and code from Confluence, Jira, Guru, Teams and SharePoint. Struck-through, deleted and hidden text is left out and reported in notes.
+- [Bind a rule to one section](docs/connectors.md#bind-a-rule-to-one-section) of a long policy. Edits outside that section no longer pause it.
+- **Review after upgrading.** Text extracted from Confluence, Jira, Guru, Teams, SharePoint and local HTML changes, so its digest changes too. Affected rules ask for a new review. Markdown, GitHub, GitLab and Bitbucket records keep their digests.
+
 ## 1.4.0 · Adaptive Context Intelligence
 
 - Run [assist](docs/adaptive.md) before a model request. Choose a native file read, a scoped ticket brief, a provisional plan or clarification. Limit delivery by available context and task type.

@@ -10,6 +10,41 @@ See [the complete example](../examples/agentnet.json). Keep the trusted manifest
 4. Run brief. Supply exact scope values as JSON strings. A rule without scope is global to its linked tickets. A missing scope value or overlapping rules for the same field triggers clarification. Distinct fields are included together. Contradictions within prose or across unrelated fields need human review.
 5. An edited policy will stop resolving until its new digest is reviewed. Effective intervals include the first date and exclude the last. CLI --as-of selects a policy date against the current index. It does not reconstruct a historical repository. MCP uses the server's local calendar date.
 
+## Add your own files
+
+Preview a file, then add it to the private manifest. The command validates the whole manifest before replacing it. It never approves a policy.
+
+```sh
+agentnet -c ../agentnet-private/project.json add "Delivery policy.docx" --id SLA-3 --kind policy --preview
+agentnet -c ../agentnet-private/project.json add "Delivery policy.docx" --id SLA-3 --kind policy
+agentnet -c ../agentnet-private/project.json sync
+```
+
+| Format | What is kept | Check yourself |
+| --- | --- | --- |
+| .md, .txt | The original text | Struck-through Markdown stays visible as written |
+| .html | Headings, lists, tables with spanned cells, links, code | Text hidden by an external stylesheet |
+| .docx | Headings, lists, tables, footnotes, accepted insertions | Headers, footers and images are not read |
+| .pdf | Text per page | Tables lose their columns. Strikethrough cannot be detected |
+
+Read the notes in the output. They report struck-through, hidden and deleted passages that were left out, and pages without text. A scanned PDF is refused until you run OCR. Files are limited to 8 MB and 120,000 characters of text. PowerPoint and Excel are not supported.
+
+PDF needs one optional package. Use `python -m pip install ".[files]"`.
+
+## Bind a rule to one section
+
+A record over about 1,800 characters cannot govern as a whole. List its sections, have the policy owner review one, and copy its name and digest into the rule.
+
+```sh
+agentnet -c ../agentnet-private/project.json sections SLA-3
+```
+
+```json
+{"source":"SLA-3","section":"Delivery policy > Express orders","sha256":"REVIEWED_SECTION_DIGEST","tickets":["OPS-12"],"field":"alert_time","owner":"Operations","from":"2026-01-01","until":"2027-01-01"}
+```
+
+A section includes its subsections, up to 6,000 characters. Edits elsewhere in the document leave the rule in force. An edit inside the section, or a renamed heading, pauses it until someone reviews it again. The rule does not include text from parent sections, so check whether an introduction limits who it applies to.
+
 ## Remote adapters
 
 The following are sample entries in the sources array. Replace all placeholders with your own authorized resources. Start with one. A local config can combine both local and remote entries. An unreachable selected record invalidates the refresh for the entire workspace.
@@ -35,7 +70,7 @@ auth_env is the **name** of an environment variable holding the entire Authoriza
 |---|---|
 | GitHub | [Issue](https://docs.github.com/en/rest/issues/issues) or [PR](https://docs.github.com/en/rest/pulls/pulls) title and body. Git checkout provides code. |
 | Jira Cloud | [One issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), key, summary and text within ADF description. |
-| Confluence Cloud | [One page](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/), title and storage HTML flattened to text. |
+| Confluence Cloud | [One page](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/), title and storage format with headings, tables, links, dates and code macros. |
 | Bitbucket Cloud | [PR title and description](https://developer.atlassian.com/cloud/bitbucket/rest/api-group-pullrequests/). |
 | GitLab.com | [Merge request](https://docs.gitlab.com/api/merge_requests/) using numeric project ID and project-local IID. |
 | SharePoint | [List item](https://learn.microsoft.com/en-us/graph/api/listitem-get) via Microsoft Graph, selected fields only. No binary document extraction. |

@@ -10,7 +10,7 @@ from .behavior import active
 from .discovery import QUANTITY, signature, statements
 from .engine import evidence, fit, generate, node
 from .features import canonical, count, digest
-from .store import config, connect, require_fresh
+from .store import config, connect, governing, require_fresh
 
 DEPENDENCY = re.compile(r"\b(callers?|callees?|calls?|depends?|dependencies|imports?|impact|downstream|upstream|affected)\b",re.I)
 
@@ -27,12 +27,10 @@ def question(db,cfg,st,ticket,scope,day,result):
     seen = defaultdict(list)
     for rule in active(cfg,ticket,scope,day):
         key = "src/"+rule["source"]
-        if rule["sha256"]!=st["versions"].get(key) or node(db,key+"/1~part"):
+        revision,text = governing(db,st["versions"],rule)
+        if rule["sha256"]!=revision or text is None:
             continue
-        record = node(db,key)
-        if not record:
-            continue
-        for line,quote in statements(record["body"]):
+        for line,quote in statements(text):
             sig=signature(quote)
             if not sig:
                 continue
@@ -130,7 +128,7 @@ def route(db,cfg,st,q,scope,day,budget):
                                          "lexical":"Term lookup"}[mode])
     if tickets and out.get("rules") and out.get("status") in ("inspect","unmapped"):
         from .governance import decisions, inspect
-        notes=list(decisions(cfg,st,ticket,scope,day,out["rules"]))
+        notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
         if notes:
             out["decision_context"]=notes
         if cfg.get("guards"):

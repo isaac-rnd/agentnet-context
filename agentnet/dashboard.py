@@ -9,23 +9,20 @@ import time
 from .engine import node
 from .features import canonical, digest
 from .relevance import analyze
-from .store import config, connect, require_fresh
+from .store import config, connect, governing, require_fresh
 
 
 def reviews(db,cfg,state,ticket):
     for index,rule in enumerate(cfg.get("rules",[])):
         if ticket not in rule["tickets"]:
             continue
-        key = "src/"+rule["source"]
-        rows = db.execute("SELECT body,rev FROM node WHERE origin=? LIMIT 2",(key,)).fetchall()
-        revision = state["versions"].get(key)
-        complete = (len(rows)==1 and rows[0]["rev"]==revision and
-                    digest(rows[0]["body"].encode())==revision)
+        revision,text = governing(db,state["versions"],rule)
+        complete = text is not None and digest(text.encode())==revision
         receipt = None
         if complete and revision!=rule["sha256"] and "access_file" not in cfg:
             receipt = dict(snapshot=state["snapshot"],ticket=ticket,index=index,
                            rule=digest(rule),source=rule["source"],before=rule["sha256"],after=revision)
-        yield dict(rule=rule,text=rows[0]["body"] if complete else None,
+        yield dict(rule=rule,text=text if complete else None,
                    revision=revision,receipt=receipt)
 
 

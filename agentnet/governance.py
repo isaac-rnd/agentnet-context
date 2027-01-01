@@ -11,7 +11,7 @@ from .behavior import binding, check, diff, reviewed, read_json
 from .engine import fit, node, resolve
 from .features import canonical
 from .scan import SENSITIVE_PATTERN
-from .store import config, connect, require_fresh
+from .store import config, connect, governing, require_fresh
 
 
 def record(path,ticket,scope,field,until,text,output):
@@ -35,7 +35,7 @@ def record(path,ticket,scope,field,until,text,output):
             raise ValueError("Choose an active field and a future expiry within its approval window")
         rule = rules[field]
         note = dict(ticket=ticket,scope=scope,field=field,owner=rule["owner"],source=rule["id"],
-                    revision=st["versions"][rule["id"]],created=today.isoformat(),until=until,
+                    revision=reviewed_revision(db,st,rule),created=today.isoformat(),until=until,
                     binding=binding(cfg,st,ticket,scope,today),rationale=text.strip())
         manifest = json.loads(raw)
         notes = manifest.setdefault("decision_notes",[])
@@ -49,14 +49,20 @@ def record(path,ticket,scope,field,until,text,output):
         return dict(output=str(output),source=note["source"],until=until)
 
 
-def decisions(cfg,st,ticket,scope,day,rules):
+def reviewed_revision(db,st,rule):
+    """Full digest behind a resolved rule, whether it governs a record or one section."""
+    spec = dict(source=rule["id"][4:],**({"section":rule["section"]} if "section" in rule else {}))
+    return governing(db,st["versions"],spec)[0]
+
+
+def decisions(db,cfg,st,ticket,scope,day,rules):
     current = binding(cfg,st,ticket,scope,day)
     for note in reversed(cfg.get("decision_notes",[])):
         rule = rules.get(note["field"])
         if (note["ticket"]==ticket and note["scope"]==scope and rule and
                 date.fromisoformat(note["created"])<=day<date.fromisoformat(note["until"])<=date.fromisoformat(rule["until"])
                 and note["binding"]==current and note["source"]==rule["id"]
-                and note["revision"]==st["versions"][rule["id"]] and note["owner"]==rule["owner"]):
+                and note["revision"]==reviewed_revision(db,st,rule) and note["owner"]==rule["owner"]):
             yield {k:note[k] for k in ("field","owner","source","revision","created","until","rationale")}
 
 
@@ -71,7 +77,7 @@ def guards(db,cfg,st,ticket,scope,rules):
         item = dict(field=spec["field"],target=spec["target"],status="unknown")
         marker = spec["quote"]
         value = spec["expected"]
-        if (not rule or spec["source"]!=rule["id"] or spec["revision"]!=st["versions"].get(rule["id"])
+        if (not rule or spec["source"]!=rule["id"] or spec["revision"]!=reviewed_revision(db,st,rule)
                 or type(value) is not int or spec["operator"] not in OPS.values()
                 or not marker or rule["rule"].count(marker)!=1
                 or re.findall(r"(?<!\w)-?\d+(?:\.\d+)?",marker)!=[str(value)]):
@@ -125,7 +131,7 @@ def inspect(db,cfg,st,ticket,scope,day,budget,op,observations=None):
     rules,_ = resolve(db,cfg,st,ticket,scope,day)
     if op=="decisions":
         return fit(cfg,dict(result,status="review",warning="Team rationale only. Current policy governs."),
-                   decisions(cfg,st,ticket,scope,day,rules),budget)
+                   decisions(db,cfg,st,ticket,scope,day,rules),budget)
     rows = list(guards(db,cfg,st,ticket,scope,rules))
     if observations:
         try:

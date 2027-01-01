@@ -115,6 +115,12 @@ def main(argv=None):
     train.add_argument("phrases",type=Path)
     train.add_argument("output",type=Path)
     commands.add_parser("init").add_argument("root")
+    add=commands.add_parser("add",help="Add a Markdown, text, HTML, Word or PDF file to the private manifest")
+    add.add_argument("file",type=Path)
+    add.add_argument("--id",help="Source ID. Defaults to the file name")
+    add.add_argument("--kind",choices=["doc","policy","ticket","change","discussion"],default="doc")
+    add.add_argument("--preview",action="store_true",help="Show what would be read without changing the manifest")
+    commands.add_parser("sections",help="List the sections of a source that a rule can bind to").add_argument("source")
     dash=commands.add_parser("dashboard",help="Export a private ticket review")
     dash.add_argument("ticket")
     dash.add_argument("output",type=Path)
@@ -215,6 +221,14 @@ def main(argv=None):
                 result=request(path)
             print(canonical(result))
             return 3 if result["status"] in ("incomplete","clarify") else 0
+        if a.op=="add":
+            from .intake import add
+            print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
+            return 0
+        if a.op=="sections":
+            from .intake import listing
+            print(canonical(listing(path,a.source)))
+            return 0
         if a.op=="onboard":
             from .onboard import onboard
             print(canonical(onboard(a.root)))

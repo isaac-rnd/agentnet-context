@@ -52,7 +52,7 @@ def focus(db,cfg,st,ticket,scope,day,budget):
         if partition is None or count(canonical(partition),cfg)>=count(canonical(cases),cfg):
             partition=dict(cases=cases)
         out.update(review=table["review"],case_count=len(cases),decisions=partition)
-    notes=list(decisions(cfg,st,ticket,scope,day,out["rules"]))
+    notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
     if notes:
         out["decision_context"]=notes
     if cfg.get("guards"):

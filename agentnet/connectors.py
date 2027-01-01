@@ -4,9 +4,9 @@ import json
 import os
 import re
 import time
-from html.parser import HTMLParser
 from urllib.parse import quote, urlencode
 
+from .documents import REVISION, from_adf, from_html
 from .features import digest
 
 # Provider, required path parameters, and optional fixed query. Wildcard crawling
@@ -71,27 +71,11 @@ def verify_reader(spec, getter, headers, verified):
         verified.add(key)
 
 
-class Plain(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.out = []
-
-    def handle_data(self, data):
-        self.out.append(data)
-
-
-def plain(html):
-    parser = Plain()
-    parser.feed(html or "")
-    return " ".join(parser.out)
-
-
-def adf(obj):
-    if isinstance(obj, str):
-        return obj
-    if not isinstance(obj, dict):
-        return ""
-    return " ".join([obj.get("text", "")] + [adf(child) for child in obj.get("content", [])]).strip()
+def extract(page, notes):
+    """Keep parser notes with the record so that a reviewer sees what was left out."""
+    if notes is not None:
+        notes.extend(page.notes())
+    return page.text()
 
 
 def endpoint(spec, cursor=None):
@@ -149,7 +133,7 @@ def request(host, path, headers):
             conn.close()
 
 
-def normalize(spec, item):
+def normalize(spec, item, notes=None):
     p = spec["provider"]
     title = item.get("title", "")
     if p in ("github", "github_pr"):
@@ -159,23 +143,23 @@ def normalize(spec, item):
     elif p == "jira":
         fields = item["fields"]
         title = item["key"] + " " + fields["summary"]
-        text = adf(fields["description"])
+        text = extract(from_adf(fields["description"] or ""), notes)
     elif p == "confluence":
-        text = plain(item["body"]["storage"]["value"])
+        text = extract(from_html(item["body"]["storage"]["value"]), notes)
     elif p == "teams":
         if item.get("deletedDateTime"):
             raise ValueError("Deleted message")
-        text = plain(item["body"]["content"])
+        text = extract(from_html(item["body"]["content"]), notes)
     elif p == "sharepoint":
-        text = " ".join(plain(str(item["fields"][k])) for k in spec["fields"])
+        text = "\n\n".join(extract(from_html(str(item["fields"][k])), notes) for k in spec["fields"])
     elif p == "guru":
-        text = plain(item["content"])
+        text = extract(from_html(item["content"]), notes)
     else:
         raise ValueError("Unsupported record")
     return (title + "\n" + text).strip()
 
 
-def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
+def fetch(spec, getter=None, *, previous=None, validators=None, verified=None, notes=None):
     getter = getter or request
     p = spec["provider"]
     headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.8"}
@@ -191,7 +175,8 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
         validators = None
     # Only a complete single-response resource can be revalidated this way.
     conditional = p != "slack" and validators is not None
-    binding = digest([spec, headers])
+    # An older parser's text must not survive a 304 response.
+    binding = digest([spec, headers, REVISION])
     if conditional and previous and previous[0] == binding:
         headers["If-None-Match"] = previous[1]
     chunks, cursor = [], None
@@ -206,7 +191,7 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None):
         if conditional and getattr(item, "etag", None):
             validators[spec["id"]] = [binding, item.etag]
         if p != "slack":
-            chunks.append(normalize(spec, item))
+            chunks.append(normalize(spec, item, notes))
             break
         if not item.get("ok"):
             raise ValueError("Slack API error")
