@@ -15,6 +15,8 @@ EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".go", ".rs",
               ".yaml", ".yml", ".toml", ".properties", ".sql"}
 SKIP = {".git", ".venv", ".agentnet", ".private", "node_modules", "dist",
         "__pycache__", "vendor", "build", "target", "secrets", ".github"}
+# Raise this when the same file would be split or linked differently, so that existing indexes are rebuilt.
+REVISION = 2
 SENSITIVE_PATTERN = re.compile(r"(?im)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|token|secret)\s*[:=]\s*['\"]?[^\s]{8,}|gh[pousr]_[A-Za-z0-9]{25,})")
 
 

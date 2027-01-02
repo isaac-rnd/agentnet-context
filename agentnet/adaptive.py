@@ -3,6 +3,7 @@ from contextlib import closing
 from datetime import date
 import re
 
+from .applies import written
 from .collect import tickets as collected
 from .engine import node
 from .features import canonical, count, digest
@@ -39,6 +40,7 @@ def choose(db,cfg,task,noted=()):
     # Never guess at ambiguous symbols or suppress an explicit guard.
     # Avoid treating either half of a hyphenated English phrase as a symbol.
     names=sorted(set(re.findall(r"(?<![\w$-])[\w$]+(?![\w$-])",task)))
+    names=[n for n in names if written(n,task)] or ([""] if re.search(r"\.(?:py|ts|tsx|js|java|rs|go|md|sql)\b",task) else [])
     if not names or len(names)>100 or not EDIT.search(task):
         return "discovery",None
     fields=",".join("?" for _ in names)

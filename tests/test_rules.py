@@ -227,11 +227,11 @@ class TestApproval(Workspace):
         self.assertEqual((reply["mode"], reply["context"]["checks"][0]["status"]), ("policy", "drift"))
 
     def test_a_governed_file_is_never_waved_through(self):
-        self.assertEqual(assist(self.path, "Rename a variable in refund")["status"], "bypass")
+        self.assertEqual(assist(self.path, "Rename a variable in refund()")["status"], "bypass")
         session = review.Session(self.path, "Maya")
         session.decide(self.choice(id=self_id(session, "RET"), targets=["repo/returns.py#refund"], field="refund_days"))
         sync(self.path)
-        reply = assist(self.path, "Rename a variable in refund")
+        reply = assist(self.path, "Rename a variable in refund()")
         self.assertEqual((reply["status"], reply["context"]["checks"][0]["status"]), ("inspect", "drift"))
 
     def test_an_edit_pauses_the_rule_until_it_is_reviewed_again(self):
@@ -294,7 +294,7 @@ class TestApproval(Workspace):
 
     def test_manifest_rules_are_validated(self):
         rule = self.approve()
-        for change in (dict(targets=["dispatch.py"]), dict(targets="x"), dict(targets=[], check=None), dict(check=dict(rule["check"], expected="45")),
+        for change in (dict(targets=["dispatch.py"]), dict(targets="x"), dict(targets=[], check=None, approved_by=""), dict(check=dict(rule["check"], expected="45")),
                        dict(check=dict(rule["check"], target="repo/a.py#b")), dict(check=dict(rule["check"], extra=1))):
             document = json.loads(self.path.read_text())
             document["rules"] = [dict(rule, **change)]

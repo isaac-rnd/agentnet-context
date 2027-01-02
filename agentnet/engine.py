@@ -88,11 +88,11 @@ def candidate_pairs(db, ranked, signals, known):
     return pairs
 
 
-def resolve(db, cfg, st, ticket, scope, day, targets=None):
-    """Active reviewed rules for one ticket, or for code that a reviewer linked to them."""
+def resolve(db, cfg, st, ticket, scope, day, targets=None, picked=()):
+    """Active reviewed rules for one ticket, or for code that a reviewer linked to them, or picked by number."""
     current, missing, problems = {}, set(), set()
-    for r in cfg.get("rules",[]):
-        wanted = ticket in r["tickets"] if targets is None else not targets.isdisjoint(r.get("targets",[]))
+    for n, r in enumerate(cfg.get("rules",[])):
+        wanted = ticket in r["tickets"] if targets is None else n in picked or not targets.isdisjoint(r.get("targets",[]))
         if not wanted or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
             continue
         conditions = r.get("scope",{})
@@ -115,6 +115,8 @@ def resolve(db, cfg, st, ticket, scope, day, targets=None):
             continue
         current[r["field"]] = dict(id=key,revision=r["sha256"][:16],owner=r["owner"],
                                     until=r["until"],rule=text)
+        if "approved_by" in r:
+            current[r["field"]]["approved_by"] = r["approved_by"]
         if "section" in r:
             current[r["field"]]["section"] = r["section"]
         if "check" in r:

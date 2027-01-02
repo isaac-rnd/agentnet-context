@@ -235,8 +235,9 @@ def build_rule(card, choice, who, today=None):
     if not start < end or end <= today:
         raise ValueError("The end date must be in the future and after the start date")
     targets, tickets = choice.get("targets", []), choice.get("tickets", [])
-    if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in (targets, tickets)) or not targets and not tickets:
-        raise ValueError("Choose the code or the ticket that this rule governs")
+    if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in (targets, tickets)) or (
+            not targets and not tickets and choice.get("anywhere") is not True):
+        raise ValueError("Choose the code or the ticket that this rule governs, or confirm that it has none")
     if not set(targets) <= {c["target"] for c in card["code"]}:
         raise ValueError("Choose code from the suggested list")
     rule = dict(source=card["source"], section=card["section"], sha256=card["sha256"], tickets=sorted(set(tickets)), field=field, owner=owner,
