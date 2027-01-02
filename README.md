@@ -97,7 +97,7 @@ Something not working? See the [setup guide](docs/start.md#if-something-goes-wro
 ## Good to know
 
 - **You stay in control.** AgentNet only suggests rules. A person approves each one, and agents have no tool for it.
-- **Your agent suggests, you approve.** In a test with 60 rules from six business applications, an agent found the right line for all 48 rules that exist in the code, and suggested nothing for the other 12. That was one run with one model, so check what you approve. [How we measured](docs/evaluation.md#can-an-agent-find-the-number).
+- **Your agent suggests, you approve.** In a test with 60 rules for six business applications, two models found the right line for 48 and 44 of the 48 rules that exist in the code. One suggestion was wrong, so check what you approve. [How we measured](docs/evaluation.md#can-an-agent-find-the-number).
 - **The check compares numbers.** It does not understand everything around them, and it can be worked around. Keep your tests and reviews.
 - **Rules stay current.** If the approved text changes, the rule pauses until someone reviews it again.
 - **Check the suggestions.** In our test, about 3 in 10 suggestions were not rules, and some real rules were missed. [How we measured](docs/connectors.md#how-good-are-the-suggestions).
