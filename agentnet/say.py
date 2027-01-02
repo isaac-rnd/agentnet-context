@@ -140,6 +140,8 @@ def disconnect(r):
 
 def agents(r):
     out = [f"  {a['agent']:<16} {a['status']}" + (f". {a['reason']}" if a.get("reason") else "") + (f"\n{' '*19}{' '.join(a['command'])}" if a.get("command") else "") for a in r["agents"]] or ["No agent was found. Install Claude Code, Codex or GitHub Copilot CLI first."]
+    if r.get("edit_check"):
+        out.append(f"  Check after each edit: {r['edit_check']['status']}, in {r['edit_check']['file']}")
     return [*out, *(["", "Restart your agent in this project, then ask for a change in your own words.", "Its model can read what AgentNet returns: rules, pages and parts of your code."] if "tools" in r else [])]
 
 
