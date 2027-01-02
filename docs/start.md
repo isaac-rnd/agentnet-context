@@ -38,16 +38,17 @@ agentnet agents
 
 You should see `connected` next to your agents. If the `agentnet` command is not found, run the `export PATH` line that the installer printed.
 
-## 2. Add a document
-
-Choose a document that holds a business rule, such as a policy or a specification.
+## 2. Connect a document
 
 ```sh
-agentnet add path/to/delivery-policy.docx
-agentnet sync
+agentnet app
 ```
 
-`sync` reads everything that is new. You can also [connect Confluence, Jira, GitHub, GitLab or Guru](connectors.md#connect-a-whole-space-or-project).
+A page opens in your browser. Drop in a document that holds a business rule, such as a policy or a specification. You can also [connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket](connectors.md#connect-a-whole-space-or-project) there.
+
+![Before you connect a source, the app shows what it will read](app-sources.png)
+
+Do you prefer the terminal? `agentnet add FILE` adds a document and `agentnet sync` reads it.
 
 No document at hand? Save this as `delivery-policy.md`, outside your project, and add it:
 
@@ -63,18 +64,16 @@ Owner: Operations
 
 ## 3. Approve a rule
 
-```sh
-agentnet review
-```
-
-A page opens in your browser. For each suggestion:
+Open **Rules** in the app. For each suggestion:
 
 1. Read what the document says.
-2. Tick the code that the rule is about. If AgentNet found no code, enter a ticket number instead.
+2. Tick the code that the rule is about. If no code fits, enter a ticket number, or approve it without code.
 3. Check the owner and the dates.
 4. Choose **Approve rule**, or **Not a rule** to dismiss it.
 
-Choose **Finish** when you are done.
+Your decisions are applied a few seconds after the last one. Choose **Close** when you are done.
+
+Without the app, `agentnet review` opens only this step.
 
 ![The approval screen](review-screen.png)
 
@@ -90,7 +89,7 @@ The agent decides when to ask AgentNet. If it doesn't, say "check AgentNet first
 agentnet assist "Customers hear about late express orders too late"
 ```
 
-Look for `checks` in the answer. `match` means the code agrees with the approved number. `drift` means it does not.
+The answer shows the rule, who approved it, and whether the code agrees with the approved number. If a page may hold a rule that nobody has approved, the answer names the page.
 
 ## Connect Claude Code, Codex and Copilot
 
@@ -131,7 +130,9 @@ git pull
 python install.py /path/to/your/project --agents
 ```
 
-Some updates change how documents are read. In that case, AgentNet asks you to review the affected rules again.
+Then restart your agents. An agent that is still open keeps using the old version.
+
+Some updates change how documents are read. In that case, AgentNet asks you to review the affected rules again. If you see `Another version of AgentNet read this project`, run `agentnet sync` once.
 
 ## Remove
 
@@ -150,6 +151,9 @@ If `.local/bin/agentnet` exists in your home folder, delete that too.
 | `agentnet: command not found` | Run the `export PATH` line that the installer printed, or open a new terminal |
 | `No project is set up here` | Go to your project folder, then run `agentnet onboard .` |
 | `Index unavailable or stale` | Run `agentnet sync` |
+| `Approval is a human step` | Run the command in your own terminal, not inside an agent |
+| A connected service does not work | Run `agentnet doctor`. It tests each step and says what to change |
+| The browser says the address was already used | Each address works once. Stop `agentnet app` with Ctrl+C and start it again |
 | No suggestions on the approval screen | Run `agentnet sync` first. If there are still none, check that the page states a clear rule, such as "must" or "within 14 days" |
 | `clarify` in an answer | AgentNet needs a decision. Read the question it asks. Often a rule's text changed and needs a new review |
 | The agent never uses AgentNet | Restart it, run `agentnet agents`, then ask it to "check AgentNet first" |

@@ -42,6 +42,7 @@ GUIDES = {
     "comparison": "Evaluation results",
     "ledger": "Usage ledger",
     "evaluation": "Measure a task",
+    "benchmark": "Cost benchmark",
     "replay": "Open-source trials",
     "contributing": "Contributing",
 }
@@ -72,7 +73,7 @@ def build():
     shutil.rmtree(OUTPUT)
     OUTPUT.mkdir()
     (OUTPUT / ".agentnet-docs").touch()
-    for asset in ("guide.css", "guide.js", "review-screen.png"):
+    for asset in ("guide.css", "guide.js", "review-screen.png", "app-context.png", "app-sources.png"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     from agentnet.savings import export as savings
     savings([ROOT/"examples/paired-usage.json"],OUTPUT/"savings.html")

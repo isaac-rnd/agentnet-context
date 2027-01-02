@@ -46,6 +46,24 @@ python tools/trials.py report ../copilot-trial/trial.json
 
 The report keeps the two arms separate. It divides total observed spend, including rejected patches, by the number accepted. Missing cost data or zero accepted patches gives null. The tool prepares checkouts and validates operator-entered measurements. It does not launch either client or attest to the measurements. No live client cost comparison is available for this preview.
 
+## Real change requests
+
+This asks for changes that really happened in two open-source projects. The question is the maintainers' own changelog entry. AgentNet sees the code, documentation and past commits from **before** the change. An answer is right when it names a function that the maintainers then edited.
+
+| Project | Questions | Before | Version 1.5 |
+|---|---:|---:|---:|
+| Flask, after 2.0.0 | 85 | 24 | 48 |
+| Werkzeug, after 2.0.0 | 190 | 23 | 94 |
+| **Both** | **275** | **47** | **142** |
+
+So about half of the answers point to the right place, and half do not. We chose the settings on two other projects, Click and Jinja, but we looked at all four while fixing mistakes. No model ran, so this shows what an agent is given, not what it does with it.
+
+```sh
+git clone https://github.com/pallets/flask ../pallets/flask
+git clone https://github.com/pallets/werkzeug ../pallets/werkzeug
+python tools/eval_changes.py ../pallets
+```
+
 ## Compare returned context in v0.4
 
 ```sh

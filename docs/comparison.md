@@ -1,16 +1,16 @@
 # What did the graph improve?
 
-On twelve symbol lookup questions, all three modes found **9 of 12** targets in the first ten results. Lexical search was strongest at rank one. Start with lexical search when locating a specific definition. Use graph exploration when you need to trace a dependency or see how a ticket reaches a test.
+On twelve questions about where something is defined, graph search found **12 of 12** targets in the first ten results. Word search found 9 and graph exploration found 10. Before version 1.5, all three found 9. Use graph search to locate a definition, and exploration to trace a dependency or see how a ticket reaches a test.
 
 ## Local retrieval on upstream source
 
 | Python source | Indexed files | Nodes | Lexical hits | Graph hits | Explore hits |
 |---|---:|---:|---:|---:|---:|
-| Flask 3.1.1 | 25 | 458 | 1/4 | 1/4 | 1/4 |
-| Jinja2 3.1.6 | 22 | 724 | 4/4 | 4/4 | 4/4 |
-| pytest 8.4.2 | 71 | 2,200 | 4/4 | 4/4 | 4/4 |
+| Flask 3.1.1 | 25 | 458 | 1/4 | 4/4 | 2/4 |
+| Jinja2 3.1.6 | 25 | 884 | 4/4 | 4/4 | 4/4 |
+| pytest 8.4.2 | 72 | 2,227 | 4/4 | 4/4 | 4/4 |
 
-The three shared misses were Flask request dispatch, cookie session restoration and static file cache lifetime. All targets were present in the index. Across twelve questions, the exact function ranked first 9 times with lexical, 8 with graph search and 6 with personalized PageRank. This small, author-selected set measures definition lookup. It cannot establish how often a coding agent will produce an acceptable patch.
+Word search missed Flask request dispatch, cookie session restoration and static file cache lifetime. The exact function ranked first 9 times with word search, 10 with graph search and 5 with exploration. Exploration got worse at first place: it was 6 before. More files are indexed than before because a file that mentions a password is no longer left out. This small, author-selected set measures definition lookup. It cannot establish how often a coding agent will produce an acceptable patch.
 
 [Read every question, target and rank](large.json). The script checks source archive digests, indexes each src directory separately with the default hash encoder and gives each query a 6,000-unit response budget. A hit requires the pinned file, definition line and symbol, including a continuation of that symbol. Null means absent from the first ten returned rows. Use Python 3.12 and download the source archives from [Flask](https://pypi.org/project/Flask/3.1.1/#files), [Jinja2](https://pypi.org/project/Jinja2/3.1.6/#files) and [pytest](https://pypi.org/project/pytest/8.4.2/#files) into one directory.
 

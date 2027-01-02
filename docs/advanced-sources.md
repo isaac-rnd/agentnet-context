@@ -52,7 +52,7 @@ Connected collections need an index for one person. They cannot be combined with
 
 ## Connect single records
 
-Use this for one page, issue or message, and for SharePoint, Teams, Slack and Bitbucket. To connect everything in Confluence, Jira, GitHub, GitLab or Guru, [use one command instead](connectors.md#connect-a-whole-space-or-project).
+Use this for one page, issue or message, and for SharePoint, Teams and Slack. To connect everything in Confluence, Jira, GitHub, GitLab, Guru or Bitbucket, [use one command instead](connectors.md#connect-a-whole-space-or-project).
 
 The following are sample entries in the sources array. Replace all placeholders with your own authorized resources. Start with one. A local config can combine both local and remote entries. An unreachable selected record invalidates the refresh for the entire workspace.
 

@@ -1,6 +1,6 @@
 # Documents, rules and notes
 
-This page follows the order you will use: **add documents, approve rules, leave notes.** Run every command inside your project. If you haven't installed AgentNet yet, [start here](start.md).
+This page follows the order you will use: **add documents, approve rules, leave notes.** You can do all of it in your browser with `agentnet app`, or with the commands below. Run every command inside your project. If you haven't installed AgentNet yet, [start here](start.md).
 
 ## Add your own files
 
@@ -24,9 +24,22 @@ When you edit the file, run `agentnet sync` again.
 
 ## Connect a whole space or project
 
-Do this once for each service. There are three steps.
+**In your browser:** run `agentnet app`, choose a service, and paste a token. AgentNet lists what the token can read, and shows what it will read before you connect. It keeps the token in memory until you close the app.
+
+**In the terminal** there are three steps. Do this if you want to keep the pages fresh with `agentnet watch`.
 
 **1. Create a read-only access token** in the service, and put it in an environment variable. AgentNet saves the variable's name, never the token.
+
+| Service | Give the token only this |
+|---|---|
+| GitHub | A fine-grained token for the repositories you need, with read access to **Issues** and **Pull requests** |
+| GitLab | The scope `read_api` |
+| Jira | A token without scopes reads whatever you can read. With scopes, choose `read:jira-work` and also pass `--cloud-id` |
+| Confluence | The same. With scopes, choose `read:space:confluence` and `read:page:confluence`, and also pass `--cloud-id` |
+| Bitbucket | An API token with `read:workspace:bitbucket`, `read:repository:bitbucket` and `read:pullrequest:bitbucket` |
+| Guru | A user token. It reads whatever you can read |
+
+To find the cloud ID, open `https://YOUR-SITE.atlassian.net/_edge/tenant_info`.
 
 For **Confluence and Jira**, use your email address and an API token:
 
@@ -43,11 +56,17 @@ printf "Access token: "; read -rs GIT_KEY
 export GIT_AUTH="Bearer $GIT_KEY"
 ```
 
-For **Guru**, use the first example with your Guru email and token, and name the variable `GURU_AUTH`.
+For **Guru** and **Bitbucket**, use the first example with the email and token for that service, and name the variable `GURU_AUTH` or `BUCKET_AUTH`.
 
 These lines are for macOS and Linux. They last until you close the terminal.
 
 **2. Connect it.** The name in capitals, such as `DOCS`, is your choice. It becomes the start of each page's ID.
+
+Not sure what to enter? Let AgentNet list what your token can read:
+
+```sh
+agentnet connect confluence --tenant example --auth-env ATLAS_AUTH --list
+```
 
 ```sh
 # Confluence: example.atlassian.net, space ENG
@@ -64,9 +83,12 @@ agentnet connect gitlab LAB --project example/shop --auth-env GIT_AUTH
 
 # Guru: one collection
 agentnet connect guru CARDS --collection "Operations" --auth-env GURU_AUTH
+
+# Bitbucket: pull requests in example/shop
+agentnet connect bitbucket PULLS --owner example --repo shop --auth-env BUCKET_AUTH
 ```
 
-Add `--preview` to count what would be read without connecting it.
+Add `--preview` to count what would be read without connecting it, or `--check` to test every step.
 
 **3. Read it.**
 
@@ -85,6 +107,8 @@ The first sync reads everything. Later ones fetch only what changed. `agentnet c
 | lost | The service refused access, so its pages were removed. Check your token |
 | failed | Nothing could be read. The error says why |
 
+If something is wrong, run `agentnet doctor`. It tests the token, the list, the text, a second sync and deleted items for every service. Its report holds no tokens, names or text, so you can share it. To forget a source, run `agentnet disconnect DOCS`.
+
 **Keep it fresh.** Connected pages expire after 15 minutes. Leave this running in the terminal where you set the token:
 
 ```sh
@@ -93,22 +117,22 @@ agentnet watch
 
 Each source holds up to 2,000 items. Raise this with `--limit`, up to 20,000. Pages that look like they contain passwords are skipped.
 
+In your own Python files, AgentNet hides the value of a password or key and keeps the rest. Other files that look like they hold one are left out, and `agentnet sync` names them.
+
 Deleted or newly restricted Jira, GitHub and GitLab items can stay for up to a day. If that matters to you, [shorten the interval](advanced-sources.md#check-for-deleted-items-more-often).
 
 ## Find and approve rules
 
-```sh
-agentnet review
-```
-
-A page opens in your browser. Each suggestion shows:
+Open **Rules** in `agentnet app`, or run `agentnet review` for this step alone. Each suggestion shows:
 
 - what the document says, in its own words, with the reason and owner if it names them
 - the code it may be about, and why AgentNet thinks so
 - other pages that give a different number
 - the number in the document next to the number in the code, when both are clear
 
-Read the exact text, tick the code it is about, and choose **Approve rule**. Choose **Not a rule** to dismiss a suggestion. Choose **Finish** to apply your decisions.
+Read the exact text, tick the code it is about, and choose **Approve rule**. Choose **Not a rule** to dismiss a suggestion.
+
+A rule does not need code. Approve it without code when it is about how people work, or when the code does not exist yet.
 
 ![The approval screen](review-screen.png)
 
@@ -122,7 +146,8 @@ Read the exact text, tick the code it is about, and choose **Approve rule**. Cho
 
 - If the approved section changes, the rule pauses and comes back to this screen. Changes elsewhere in the document don't matter.
 - A dismissed suggestion stays hidden until its text changes.
-- When your agent works on that code, it gets the rule and a check. `match` means the numbers agree, and `drift` means they don't. The check compares one number. It doesn't prove that the rest of the code is right, so keep running your tests.
+- When your agent works on that code, or asks about the same subject, it gets the rule. If only a few words match, the agent gets the name of the rule as a possible one, not as an instruction. Unrelated requests get no rule.
+- For code, it also gets a check. `match` means the numbers agree, and `drift` means they don't. The check compares one number. It also follows a number that the file names once at the top, such as `REFUND_DAYS = 30`. It doesn't prove that the rest of the code is right, so keep running your tests.
 
 ### How good are the suggestions?
 
@@ -135,11 +160,13 @@ We tested it on 476 lines from 59 pages of a public company handbook:
 | Suggestions that were really rules | 69% | 54% |
 | Rules that were found | 60% | 42% |
 
+These are the scores of the first run, before we fixed what it got wrong. The script below scores the current version, and is higher because of those fixes.
+
 So expect to dismiss about 3 in 10 suggestions. If a page has no suggestions, it may still contain rules. The same author wrote the finder and labelled the test, so treat these numbers as a first estimate. You can [run the test yourself](../tools/eval_rules.py).
 
 ### Who can approve?
 
-Only a person at the computer. The screen needs a terminal and a one-time key, and agents have no tool for approving. Any program running under your account could still edit AgentNet's files, so don't treat this as protection against someone with access to your computer.
+Only a person at the computer. The app starts from a terminal and refuses to start inside Claude Code, Codex or Copilot. Its address works once, and agents have no tool for approving. Any program running under your account could still edit AgentNet's files, so don't treat this as protection against someone with access to your computer.
 
 ## Write a reason down once
 
@@ -169,7 +196,9 @@ Don't put passwords in notes. A note can have up to 600 characters.
 
 ## What has been tested
 
-GitLab was tested with live public projects during development. The automated tests for all five services use simulated ones. Before you rely on a source, use `--preview` and compare the sample with the original.
+GitHub, GitLab and Bitbucket were tested with live public repositories during development. The automated tests for all services use simulated ones. Before you rely on a source, run `agentnet doctor`, and compare the preview with the original.
+
+To run the tests against your own account, set `AGENTNET_LIVE_JIRA` or the name of another service to its settings as JSON, and run `python -m unittest tests.test_live`.
 
 ## Advanced
 
