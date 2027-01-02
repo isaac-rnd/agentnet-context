@@ -38,6 +38,11 @@ def service(host, path, headers):
 
 @patch.dict(os.environ, {"TEST_AUTH": "Bearer fixture"})
 class TestDiscover(unittest.TestCase):
+    def test_team_spaces_come_before_personal_ones(self):
+        reply = lambda host, path, headers: dict(results=[dict(key="~7120", name="Maya"), dict(key="ENG", name="Engineering")], _links={})
+        rows, _ = discover.choices(dict(AUTH, provider="confluence", tenant="acme"), reply)
+        self.assertEqual([(r["name"], r["detail"]) for r in rows], [("Engineering", "ENG"), ("Maya", "personal space")])
+
     def test_a_shortened_list_says_so(self):
         repo = lambda n, **more: dict(full_name=f"acme/r{n}", name=f"r{n}", owner=dict(login="acme"), **more)
 

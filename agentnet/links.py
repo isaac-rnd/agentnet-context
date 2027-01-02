@@ -438,7 +438,7 @@ def files_named(text):
 def mentioned(text):
     """Names that a text writes as code. A plain English word is never one of them."""
     out = {next(g for g in m.groups() if g) for m in MARKED.finditer(text)}
-    return out | {n for n in re.findall(r"(?<![\w.])[A-Za-z_]\w{2,}", text) if identifier(n)}
+    return out | {n for n in re.findall(r"(?<![\w.])[A-Za-z_]\w{2,}", text) if identifier(n) or re.fullmatch(r"_[A-Za-z]\w*[A-Za-z0-9]", n)}
 
 
 WHY = {"possible_call": ("calls", "is called by"), "overrides": ("replaces the method of its base class", "is replaced by"), "contains": ("contains", "is inside"),

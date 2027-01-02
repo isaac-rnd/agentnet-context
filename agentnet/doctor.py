@@ -52,7 +52,7 @@ def examine(spec, getter=None):
     def read():
         state["changed"], _, state["mark"], status = collect.pull(spec, None, {}, watched, time.time())
         if not state["changed"]:
-            raise Notice("Nothing was listed. Check the name and the token's access")
+            raise Notice("Nothing was listed. It is empty, or the token may not see its items")
         return f"{len(state['changed'])} items, {status['status']}"
 
     def parse():

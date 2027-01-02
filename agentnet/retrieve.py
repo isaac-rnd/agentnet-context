@@ -117,9 +117,16 @@ def similar(db, text, cfg):
             for n, key in enumerate(nearest(db, text, cfg)[:5])}
 
 
+def parts(db, origin):
+    """Every section of one record. A ticket often names the code below its first heading."""
+    return [r[0] for r in db.execute("SELECT id FROM unit WHERE origin=?", (origin,))]
+
+
 def search(db, text, named=(), top=TOP, near=()):
     """Return {unit: (score, words score, link)}. A link is (source unit, relation, target unit, basis)."""
-    words = [w for w in dict.fromkeys(terms(text)) if w not in FILLER and (len(w) > 1 or w.isdigit())][:32]
+    # The number in KAN-1 and a lone digit in a list say nothing about the subject.
+    plain = re.sub(r"\b[A-Z][A-Z0-9_]*-\d+\b", " ", text)
+    words = [w for w in dict.fromkeys(terms(plain)) if w not in FILLER and len(w) > 1][:32]
     score = {}
     if words:
         rows = db.execute("SELECT u.id,-bm25(words,10,3,1) FROM words JOIN unit u ON u.rid=words.rowid WHERE words MATCH ? ORDER BY 2 DESC,u.id LIMIT ?",
@@ -151,12 +158,12 @@ def search(db, text, named=(), top=TOP, near=()):
     return {k: (v, score.get(k, 0), via.get(k, (0, None))[1]) for k, v in total.items()}
 
 
-def code(db, found, limit=3):
-    """The best functions. An unreviewed ticket can add a function but never push out the best direct match."""
+def code(db, found, limit=3, asked=None):
+    """The best functions. An unreviewed ticket can add a function but never push out the best direct match, unless it is the ticket that was asked for."""
     rows = [(k, *v) for k, v in found.items() if (r := db.execute("SELECT kind FROM unit WHERE id=?", (k,)).fetchone()) and r[0] == "symbol"]
     rows.sort(key=lambda r: (-r[1], r[0]))
     direct = max((r for r in rows if r[2]), key=lambda r: (r[2], r[1]), default=None)
-    if direct and rows[0] is not direct and rows[0][3] and rows[0][3][0].startswith("src/"):
+    if direct and rows[0] is not direct and rows[0][3] and rows[0][3][0].startswith("src/") and not (asked and rows[0][3][0].startswith(asked+"@")):
         rows.remove(direct)
         rows.insert(0, direct)
     return rows[:limit]

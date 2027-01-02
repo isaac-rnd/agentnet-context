@@ -16,9 +16,11 @@ Add `--preview` to see what would be read without adding it.
 | Markdown, text | Everything | |
 | HTML | Headings, lists, tables, links and code | Styling |
 | Word (.docx) | Headings, lists, tables and footnotes | Headers, footers and images |
-| PDF | The text on each page | Table columns, and scans without text |
+| PDF | The text, with headings where the type is larger | Table columns, and scans without text |
 
-Crossed-out and hidden text is left out, and AgentNet tells you when that happens. A file can be up to 8 MB. PowerPoint and Excel are not supported.
+Crossed-out and hidden text is left out, and AgentNet tells you when that happens. A file can be up to 8 MB. Save older Word files as .docx, and PowerPoint or Excel files as PDF.
+
+In `agentnet app` you can drop several files at once. AgentNet keeps its own copy of each, so drop the file again when it changes.
 
 When you edit the file, run `agentnet sync` again.
 
@@ -147,7 +149,7 @@ A rule does not need code. Approve it without code when it is about how people w
 - If the approved section changes, the rule pauses and comes back to this screen. Changes elsewhere in the document don't matter.
 - A dismissed suggestion stays hidden until its text changes.
 - When your agent works on that code, or asks about the same subject, it gets the rule. If only a few words match, the agent gets the name of the rule as a possible one, not as an instruction. Unrelated requests get no rule.
-- For code, it also gets a check. `match` means the numbers agree, and `drift` means they don't. The check compares one number. It also follows a number that the file names once at the top, such as `REFUND_DAYS = 30`. It doesn't prove that the rest of the code is right, so keep running your tests.
+- For code, it also gets a check. `match` means the numbers agree, and `drift` means they don't. The check compares one number in Python, JavaScript or TypeScript. It also follows a number that the file names once at the top, such as `REFUND_DAYS = 30`. It doesn't prove that the rest of the code is right, so keep running your tests.
 
 ### How good are the suggestions?
 
@@ -196,10 +198,18 @@ Don't put passwords in notes. A note can have up to 600 characters.
 
 ## What has been tested
 
-GitHub, GitLab and Bitbucket were tested with live public repositories during development. The automated tests for all services use simulated ones. Before you rely on a source, run `agentnet doctor`, and compare the preview with the original.
+| Service | Tested with the real service | |
+|---|---|---|
+| Confluence | Yes | A space with 11 pages, connected to the code it describes |
+| Jira | Yes | A small project with made-up tickets: tables, code, links, and edits between two reads |
+| GitHub, GitLab, Bitbucket | Yes | Public repositories, up to 1,139 items |
+| Guru | Not with this version | Simulated answers only |
+| SharePoint, Teams, Slack | No | Simulated answers only |
+
+The automated tests for all services use simulated answers. Before you rely on a source, run `agentnet doctor`, and compare the preview with the original.
 
 To run the tests against your own account, set `AGENTNET_LIVE_JIRA` or the name of another service to its settings as JSON, and run `python -m unittest tests.test_live`.
 
 ## Advanced
 
-[Advanced sources](advanced-sources.md) covers single records, SharePoint, Teams, Slack and Bitbucket, editing the project file by hand, access limits and background refresh.
+[Advanced sources](advanced-sources.md) covers single records, SharePoint, Teams and Slack, editing the project file by hand, access limits and background refresh.

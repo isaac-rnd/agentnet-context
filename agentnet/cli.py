@@ -303,6 +303,9 @@ def main(argv=None):
             from .intake import collect_only,connect_collection
             keys=("tenant","cloud_id","space","project","jql","owner","repo","host","collection","auth_env","kind","limit")
             spec=dict(id=a.name or a.provider.upper(),provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            if spec.get("tenant"):
+                # People paste the whole address.
+                spec["tenant"]=spec["tenant"].split("://")[-1].split(".atlassian.net")[0]
             if a.list:
                 from .discover import choices
                 rows,complete=choices(spec)

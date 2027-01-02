@@ -12,7 +12,7 @@ from .features import canonical, count, digest, identifier, keywords, terms, wri
 from .focus import focus
 from .governance import locate, rule_checks
 from .applies import MEANING, active, describe, fitting
-from .retrieve import code, said, search, similar
+from .retrieve import code, parts, said, search, similar
 from .store import config, connect, governed_tickets, require_fresh
 from . import collect
 from .topology import contracts
@@ -126,8 +126,8 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         # Code that the request names, then code governed by a rule that fits, then the best matches.
         picked={n for n in strong if active(every[n],day)}|governs(exact)
         governed=[row["id"] for n in sorted(picked) for t in every[n].get("targets",[]) if (row:=locate(db,t))]
-        found=search(db,text,[f"src/{linked[0]}@0"] if linked else (),near=similar(db,text,cfg))
-        ranked=[r for r in code(db,found) if r[1]>=.05]
+        found=search(db,text,parts(db,"src/"+linked[0]) if linked else (),near=similar(db,text,cfg))
+        ranked=[r for r in code(db,found,asked="src/"+linked[0] if linked else None) if r[1]>=.05]
         # Code that the request names, then code governed by a rule that fits, then what the words and links lead to.
         seeds=list(dict.fromkeys(exact or [*governed,*(r[0] for r in ranked)]))[:3]
         why={r[0]:said(db,r[0],r[3]) for r in ranked}

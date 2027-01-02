@@ -571,6 +571,18 @@ class TestUse(Workspace):
             config(self.path)
 
 
+class TestAddresses(Workspace):
+    def test_an_address_links_records_of_different_services(self):
+        self.save(CONFLUENCE, JIRA, GITHUB)
+        self.remote.pages = {"77": dict(title="Returns", body="<p>Nothing here.</p>"), "78": dict(title="Other", body="<p>Nothing.</p>")}
+        self.remote.tickets = {"OPS-1": dict(title="Fix returns", body="Read https://acme.atlassian.net/wiki/spaces/ENG/pages/77/A+new+title?focus=3#top, then start.", at=when(1))}
+        self.remote.issues = {5: dict(title="Money back", body="As agreed in (https://acme.atlassian.net/browse/OPS-1). Not https://evil.test/wiki/spaces/ENG/pages/78", at=when(1))}
+        self.remote.pulls = {}
+        self.sync()
+        found = {(a.split("@")[0], b.split("@")[0]) for a, b in self.rows("SELECT src,dst FROM link WHERE rel='links_to'")}
+        self.assertEqual(found, {("src/OPS-1", "src/DOCS-77"), ("src/SHOP-5", "src/OPS-1")})
+
+
 class TestTransport(unittest.TestCase):
     def reply(self, status=200, body="[]", **headers):
         names = {k.replace("_", "-").lower(): v for k, v in headers.items()}

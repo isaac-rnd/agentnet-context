@@ -66,6 +66,7 @@ Something not working? See the [setup guide](docs/start.md#if-something-goes-wro
 | Markdown, text, HTML, Word and PDF files | `agentnet app`, or `agentnet add FILE` |
 | A whole Confluence space, Jira project or Guru collection, or a GitHub, GitLab or Bitbucket repository | `agentnet app`, or `agentnet connect`. [See an example for each](docs/connectors.md#connect-a-whole-space-or-project) |
 | One Slack thread, Teams message or SharePoint list item | [The project file](docs/advanced-sources.md) |
+| Your code | Nothing to do. Functions are read in Python, JavaScript, TypeScript, Java, Go and Rust, and other files as text |
 | A reason that isn't written down anywhere | `agentnet notes add "..." --rule NAME` |
 
 ## Good to know
@@ -73,7 +74,7 @@ Something not working? See the [setup guide](docs/start.md#if-something-goes-wro
 - **You stay in control.** AgentNet only suggests rules. A person approves each one, and agents have no tool for it.
 - **Rules stay current.** If the approved text changes, the rule pauses until someone reviews it again.
 - **Check the suggestions.** In our test, about 3 in 10 suggestions were not rules, and some real rules were missed. [How we measured](docs/connectors.md#how-good-are-the-suggestions).
-- **It finds the right place more often, but not always.** For 275 real changes in two open-source projects, the answer named a function that the maintainers then edited in 142 cases. The version before did so in 47. [How we measured](docs/evaluation.md#real-change-requests).
+- **It finds the right place more often, but not always.** For 867 real changes in four open-source projects, the answer named a function that the maintainers then edited in 364 cases. The version before did so in 158. [How we measured](docs/evaluation.md#real-change-requests).
 - **We don't claim lower cost yet.** The [benchmark](docs/benchmark.md) that can show it is ready, but has not been run with a real model.
 - **Your agent's model sees what AgentNet returns.** That includes your rules and parts of your documents, so only add what you may share with it.
 - **This is a preview for one person per computer.** Don't use it as a shared server.

@@ -6,7 +6,7 @@ from agentnet import web
 from agentnet.scan import parse
 from agentnet.store import sync
 from agentnet.adaptive import assist
-from tests.test_collect import CONFLUENCE, Workspace
+from tests.test_collect import CONFLUENCE, JIRA, Workspace, when
 
 SIM = """import { Panel } from './ui/panel.jsx';
 import * as math from './math.js';
@@ -119,6 +119,14 @@ class TestProject(Workspace):
         self.assertEqual({b for _, b in named}, {"half"})
         reply = assist(self.path, "Rounding while halving is wrong")
         self.assertIn("repo/src/math.js:1#half", reply["context"]["implementation"])
+
+    def test_a_ticket_number_leads_to_the_code_that_the_ticket_names(self):
+        self.save(JIRA)
+        self.remote.tickets = {"OPS-1": dict(title="Starting takes too long", at=when(1), body="Start the run.\n\nThe number comes from _spread, see src/simulation.js."),
+                               "OPS-2": dict(title="Other", at=when(1), body="Nothing")}
+        self.write("code/src/spread.js", "export function _spread(x) { return x }\nexport function startRun() { return 1 }\n")
+        self.sync()
+        self.assertEqual(assist(self.path, "OPS-1")["context"]["implementation"][0], "repo/src/spread.js:1#_spread")
 
     def test_the_page_says_30_and_the_code_says_45(self):
         self.write("code/src/late.js", "const LIMIT = 45;\nexport function signalDelay(delay) {\n  return delay >= LIMIT;\n}\n")

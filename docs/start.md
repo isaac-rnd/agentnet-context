@@ -29,6 +29,8 @@ The installer:
 
 Leave out `--agents` if you don't want to connect an agent yet.
 
+It then tells you how many functions, tests and pages it found. AgentNet reads functions in Python, JavaScript, TypeScript, Java, Go and Rust. With another language, rules from your documents still work.
+
 **Check that it works.** Go to your project and run:
 
 ```sh
@@ -153,6 +155,7 @@ If `.local/bin/agentnet` exists in your home folder, delete that too.
 | `Index unavailable or stale` | Run `agentnet sync` |
 | `Approval is a human step` | Run the command in your own terminal, not inside an agent |
 | A connected service does not work | Run `agentnet doctor`. It tests each step and says what to change |
+| Jira or Confluence answers `404` for everything | The site may be asleep or the product switched off. Open it once in your browser, then try again |
 | The browser says the address was already used | Each address works once. Stop `agentnet app` with Ctrl+C and start it again |
 | No suggestions on the approval screen | Run `agentnet sync` first. If there are still none, check that the page states a clear rule, such as "must" or "within 14 days" |
 | `clarify` in an answer | AgentNet needs a decision. Read the question it asks. Often a rule's text changed and needs a new review |

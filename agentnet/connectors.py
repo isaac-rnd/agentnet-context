@@ -72,7 +72,7 @@ def atlassian(spec):
         return "api.atlassian.com", f"/ex/{product}/{spec['cloud_id']}"
     tenant = spec.get("tenant")
     if not isinstance(tenant, str) or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", tenant):
-        raise Notice("Invalid Atlassian tenant")
+        raise Notice("Give the name of your Atlassian site. For example.atlassian.net, that is example")
     return tenant + ".atlassian.net", ""
 
 

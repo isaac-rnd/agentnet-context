@@ -565,10 +565,19 @@ def apply(db, cfg, staged):
     return specs, batch, notes, report, marks
 
 
+def place(url):
+    """One form for every address of the same record, so a renamed page or a pull request opened as an issue still matches."""
+    parts = urlsplit(url)
+    page = re.search(r"/pages/(\d+)", parts.path)
+    path = "/pages/"+page[1] if page else parts.path.rstrip("/").replace("/pull/", "/issues/")
+    return (parts.hostname or "").casefold()+path
+
+
 def links(db):
-    """Edges between collected records: page links, issue links and #12 references."""
+    """Edges between collected records: page links, issue links, #12 references and addresses of records in any connected service."""
     by_name, out = {}, set()
-    rows = db.execute("SELECT collection,remote,id,title,refs FROM item WHERE body IS NOT NULL").fetchall()
+    rows = db.execute("SELECT collection,remote,id,title,refs,url,body FROM item WHERE body IS NOT NULL").fetchall()
+    places = {place(r["url"]): r["id"] for r in rows if r["url"]}
     for r in rows:
         by_name["id", "", r["id"]] = r["id"]
         by_name["page", r["collection"], r["remote"]] = r["id"]
@@ -577,6 +586,10 @@ def links(db):
         for ref in json.loads(r["refs"]):
             kind, _, value = ref.partition(":")
             target = by_name.get((kind, "" if kind == "id" else r["collection"], value))
+            if target and target != r["id"]:
+                out.add(("src/"+r["id"], "links_to", "src/"+target))
+        for url in re.findall(r"https?://[^\s<>()\[\]\"'`|]{4,500}", r["body"]):
+            target = places.get(place(address(url.rstrip(".,;:!?")) or url))
             if target and target != r["id"]:
                 out.add(("src/"+r["id"], "links_to", "src/"+target))
     return sorted(out)

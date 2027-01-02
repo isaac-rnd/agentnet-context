@@ -233,7 +233,7 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
         if mode=="graph":
             from . import retrieve
             direct="src/"+q
-            found=retrieve.search(db,q,[direct+"@0"] if node(db,direct) else (),near=retrieve.similar(db,q,cfg))
+            found=retrieve.search(db,q,retrieve.parts(db,direct),near=retrieve.similar(db,q,cfg))
             order=sorted(found,key=lambda k:(-found[k][0],k))
             # The best match by words stays first, so a linked ticket can add a record but not replace it.
             best=max(found,key=lambda k:(found[k][1],found[k][0]),default=None)

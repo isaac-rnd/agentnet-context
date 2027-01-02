@@ -48,21 +48,29 @@ The report keeps the two arms separate. It divides total observed spend, includi
 
 ## Real change requests
 
-This asks for changes that really happened in two open-source projects. The question is the maintainers' own changelog entry. AgentNet sees the code, documentation and past commits from **before** the change. An answer is right when it names a function that the maintainers then edited.
+This asks for changes that really happened in four open-source projects. The question is the maintainers' own changelog entry in Flask and Werkzeug, and the title of the commit in Preact and Hono. AgentNet sees the code, documentation and past commits from **before** the change. An answer is right when it names a function that the maintainers then edited.
 
-| Project | Questions | Before | Version 1.5 |
-|---|---:|---:|---:|
-| Flask, after 2.0.0 | 85 | 24 | 48 |
-| Werkzeug, after 2.0.0 | 190 | 23 | 94 |
-| **Both** | **275** | **47** | **142** |
+| Project | Language | Questions | Before | Version 1.5 |
+|---|---|---:|---:|---:|
+| Flask | Python | 85 | 24 | 49 |
+| Werkzeug | Python | 192 | 23 | 95 |
+| Preact | JavaScript | 271 | 61 | 110 |
+| Hono | TypeScript | 319 | 50 | 110 |
+| **All** | | **867** | **158** | **364** |
 
-So about half of the answers point to the right place, and half do not. We chose the settings on two other projects, Click and Jinja, but we looked at all four while fixing mistakes. No model ran, so this shows what an agent is given, not what it does with it.
+So about 4 in 10 answers point to the right place, and the others do not. We chose the settings on two other projects, Click and Jinja, but we looked at all of them while fixing mistakes. No model ran, so this shows what an agent is given, not what it does with it.
 
 ```sh
-git clone https://github.com/pallets/flask ../pallets/flask
-git clone https://github.com/pallets/werkzeug ../pallets/werkzeug
-python tools/eval_changes.py ../pallets
+git clone https://github.com/pallets/flask ../projects/flask
+git clone https://github.com/pallets/werkzeug ../projects/werkzeug
+git clone https://github.com/preactjs/preact ../projects/preact
+git clone https://github.com/honojs/hono ../projects/hono
+python tools/eval_changes.py ../projects
 ```
+
+### Does it see all functions?
+
+For JavaScript and TypeScript, AgentNet uses its own small reader. We compared it with the official TypeScript compiler on five projects: Express, Axios, Preact, Zustand and Hono. It found 1,574 of 1,607 functions outside the tests, which is 98%. It also lists routes and tests by their title.
 
 ## Compare returned context in v0.4
 
