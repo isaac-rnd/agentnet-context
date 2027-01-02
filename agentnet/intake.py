@@ -10,7 +10,7 @@ import time
 
 from . import collect, documents
 from .scan import SENSITIVE_PATTERN
-from .store import config, connect, require_fresh
+from .store import config, connect, locked, require_fresh
 
 TEXT = {".md", ".txt"}
 
@@ -21,7 +21,8 @@ def read(path):
     if path.suffix.lower() in documents.CONVERTED:
         return documents.convert(path.name, raw)
     if path.suffix.lower() not in TEXT:
-        raise ValueError("Supported files are .md, .txt, .html, .docx and .pdf")
+        old = {".doc": "Word (.docx)", ".odt": "Word (.docx)", ".rtf": "Word (.docx)", ".pages": "Word (.docx)", ".ppt": "PDF", ".pptx": "PDF", ".xls": "PDF", ".xlsx": "PDF"}.get(path.suffix.lower())
+        raise ValueError("Supported files are Markdown (.md), text (.txt), HTML (.html), Word (.docx) and PDF (.pdf)"+(f". Save this one as {old} first" if old else ""))
     if len(raw) > documents.MAX_TEXT or b"\0" in raw:
         raise ValueError("Oversize or binary text file")
     return raw.decode("utf-8", errors="replace"), []
@@ -40,9 +41,10 @@ def save(path, raw, document):
             f.write(json.dumps(document, indent=2, ensure_ascii=False)+"\n")
         config(temporary)
         os.chmod(temporary, path.stat().st_mode & 0o777)
-        if path.read_bytes() != raw:
-            raise ValueError("Manifest changed. Try again")
-        os.replace(temporary, path)
+        with locked(path):
+            if path.read_bytes() != raw:
+                raise ValueError("Manifest changed. Try again")
+            os.replace(temporary, path)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
@@ -89,6 +91,12 @@ def listing(path, source):
                                    bindable=r["size"] <= 6000) for r in rows])
 
 
+def collect_only(path, spec):
+    """Check the settings of one connection against this project without reading or saving anything."""
+    cfg = config(path)
+    collect.validate(dict(cfg, collections=[*(s for s in cfg.get("collections", []) if s["id"] != spec["id"]), spec]))
+
+
 def connect_collection(path, spec, preview=False, getter=None):
     """Read the collection once before saving it, so that mistakes surface now and not at sync time."""
     path = Path(path).resolve()
@@ -105,3 +113,21 @@ def connect_collection(path, spec, preview=False, getter=None):
         return result
     save(path, raw, document)
     return dict(result, added=True, next="Run sync. Connected records support discovery. A reviewed rule still decides what governs.")
+
+
+def disconnect(path, name):
+    """Forget one connection. Its pages leave the index on the next sync."""
+    path = Path(path).resolve()
+    raw = path.read_bytes()
+    document, cfg = json.loads(raw), config(path)
+    kept = [s for s in document.get("collections", []) if s["id"] != name]
+    if len(kept) == len(document.get("collections", [])):
+        raise ValueError("No connection with that name")
+    spec = next(s for s in cfg["collections"] if s["id"] == name)
+    bound = sorted({r["field"] for r in cfg.get("rules", []) if r["source"].startswith(name+"-") or any(
+        collect.covers(dict(cfg, collections=[spec]), t, "ticket") for t in r["tickets"])})
+    if bound:
+        raise ValueError("These approved rules still need this connection: "+", ".join(bound[:8]))
+    document["collections"] = kept
+    save(path, raw, document)
+    return dict(id=name, removed=True, next="Run sync to remove its pages from the index.")

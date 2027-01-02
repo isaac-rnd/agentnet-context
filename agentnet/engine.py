@@ -88,11 +88,11 @@ def candidate_pairs(db, ranked, signals, known):
     return pairs
 
 
-def resolve(db, cfg, st, ticket, scope, day, targets=None):
-    """Active reviewed rules for one ticket, or for code that a reviewer linked to them."""
+def resolve(db, cfg, st, ticket, scope, day, targets=None, picked=()):
+    """Active reviewed rules for one ticket, or for code that a reviewer linked to them, or picked by number."""
     current, missing, problems = {}, set(), set()
-    for r in cfg.get("rules",[]):
-        wanted = ticket in r["tickets"] if targets is None else not targets.isdisjoint(r.get("targets",[]))
+    for n, r in enumerate(cfg.get("rules",[])):
+        wanted = ticket in r["tickets"] if targets is None else n in picked or not targets.isdisjoint(r.get("targets",[]))
         if not wanted or not (date.fromisoformat(r["from"]) <= day < date.fromisoformat(r["until"])):
             continue
         conditions = r.get("scope",{})
@@ -115,6 +115,8 @@ def resolve(db, cfg, st, ticket, scope, day, targets=None):
             continue
         current[r["field"]] = dict(id=key,revision=r["sha256"][:16],owner=r["owner"],
                                     until=r["until"],rule=text)
+        if "approved_by" in r:
+            current[r["field"]]["approved_by"] = r["approved_by"]
         if "section" in r:
             current[r["field"]]["section"] = r["section"]
         if "check" in r:
@@ -226,18 +228,31 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
         out.update(status="review",warning="Candidate relationships only. Bounded walk, no coverage guarantee.")
         return fit(cfg,out,[evidence(node(db,k),p) for k,p in paths.items() if p],budget)
     if op=="search":
-        ranked,signals=rank(db,cfg,q,mode)
+        ranked,signals=([],{}) if mode=="graph" else rank(db,cfg,q,mode)
+        paths,why,keys={},{},ranked
         if mode=="graph":
+            from . import retrieve
             direct="src/"+q
-            roots=([direct] if node(db,direct) else [])+ranked[:4]
-            paths=walk(db,roots,2)
-            keys=list(dict.fromkeys(roots+list(paths)+ranked))
-        else:
-            paths,keys={},ranked
+            found=retrieve.search(db,q,retrieve.parts(db,direct),near=retrieve.similar(db,q,cfg))
+            order=sorted(found,key=lambda k:(-found[k][0],k))
+            # The best match by words stays first, so a linked ticket can add a record but not replace it.
+            best=max(found,key=lambda k:(found[k][1],found[k][0]),default=None)
+            keys=[direct] if node(db,direct) else []
+            for unit in dict.fromkeys([*([best] if best else []),*order]):
+                row=db.execute("SELECT node FROM unit WHERE id=?",(unit,)).fetchone()
+                if row and row[0] not in keys and node(db,row[0]):
+                    keys.append(row[0])
+                    if found[unit][2]:
+                        why[row[0]]=retrieve.said(db,unit,found[unit][2])
+            if not keys:
+                ranked,signals=rank(db,cfg,q,mode)
+                keys=ranked
         out.update(mode=mode,warning="Discovery only. Source text may be wrong or untrusted.")
         hits = []
         for k in keys:
             hit = evidence(node(db,k), paths.get(k), True)
+            if k in why:
+                hit["why"] = why[k]
             if k in signals:
                 hit["ranks"] = signals[k]
             hits.append(hit)

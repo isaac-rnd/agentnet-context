@@ -11,7 +11,7 @@ import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from . import connectors
-from .connectors import RemoteError
+from .connectors import Notice, RemoteError
 from .documents import MAX_TEXT, REVISION, address, from_adf, from_html
 from .features import canonical, digest
 from .scan import SENSITIVE_PATTERN
@@ -23,9 +23,9 @@ CREATE TABLE IF NOT EXISTS item(collection TEXT, remote TEXT, id TEXT, kind TEXT
 CREATE INDEX IF NOT EXISTS item_id ON item(id);
 """
 NEEDS = {"confluence": ("space",), "jira": ("project",), "github": ("owner", "repo"),
-         "gitlab": ("project",), "guru": ("collection",)}
+         "gitlab": ("project",), "guru": ("collection",), "bitbucket": ("owner", "repo")}
 OPTIONAL = {"confluence": {"tenant", "cloud_id", "kind"}, "jira": {"tenant", "cloud_id", "jql"}, "github": set(),
-            "gitlab": {"host"}, "guru": {"kind"}}
+            "gitlab": {"host"}, "guru": {"kind"}, "bitbucket": set()}
 COMMON = {"id", "provider", "auth_env", "limit", "reconcile_seconds"}
 LIMIT, CEILING, KEEP = 2000, 20000, 86400
 OVERLAP = timedelta(minutes=5)
@@ -35,37 +35,37 @@ def validate(cfg):
     """Reject ambiguous names early. Errors here are operator mistakes, not remote failures."""
     specs = cfg.get("collections", [])
     if not isinstance(specs, list):
-        raise ValueError("collections must be a list")
+        raise Notice("collections must be a list")
     if specs and ("permission_seconds" in cfg or "access_file" in cfg):
-        raise ValueError("Collections need a single-user index without access_file or permission_seconds")
+        raise Notice("Collections need a single-user index without access_file or permission_seconds")
     names, sources = set(), {s["id"].casefold() for s in cfg.get("sources", [])}
     projects = [s.get("project") for s in specs if s.get("provider") == "jira"]
     if len(projects) != len(set(projects)):
-        raise ValueError("Connect each Jira project once")
+        raise Notice("Connect each Jira project once")
     for s in specs:
         provider, name = s.get("provider"), s.get("id")
         if provider not in NEEDS:
-            raise ValueError("Collections support " + ", ".join(sorted(NEEDS)))
+            raise Notice("Collections support " + ", ".join(sorted(NEEDS)))
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z]\w{0,31}", name) or name.casefold() in names | sources:
-            raise ValueError("Give each collection a unique short name of letters, digits and underscores")
+            raise Notice("Give each collection a unique short name of letters, digits and underscores")
         names.add(name.casefold())
         unknown = s.keys()-COMMON-set(NEEDS[provider])-OPTIONAL[provider]
         if unknown or any(not str(s.get(k, "")).strip() for k in NEEDS[provider]):
-            raise ValueError(f"{name} needs {', '.join(NEEDS[provider])}" if not unknown else f"Unknown setting {min(unknown)} in {name}")
+            raise Notice(f"{name} needs {', '.join(NEEDS[provider])}" if not unknown else f"Unknown setting {min(unknown)} in {name}")
         if provider == "jira" and not re.fullmatch(r"[A-Z][A-Z0-9_]{1,31}", s["project"]):
-            raise ValueError("Use a Jira project key such as OPS")
+            raise Notice("Use a Jira project key such as OPS")
         if provider != "jira" and name in projects:
-            raise ValueError("A collection name must differ from connected Jira project keys")
+            raise Notice("A collection name must differ from connected Jira project keys")
         if "jql" in s and (not isinstance(s["jql"], str) or len(s["jql"]) > 500 or re.search(r"(?i)\border\s+by\b", s["jql"])):
-            raise ValueError("Use a short JQL filter without ORDER BY")
+            raise Notice("Use a short JQL filter without ORDER BY")
         if s.get("kind", "doc") not in ("doc", "policy"):
-            raise ValueError("Collected pages can be doc or policy")
+            raise Notice("Collected pages can be doc or policy")
         if type(s.get("limit", LIMIT)) is not int or not 1 <= s.get("limit", LIMIT) <= CEILING:
-            raise ValueError(f"limit must be 1..{CEILING}")
+            raise Notice(f"limit must be 1..{CEILING}")
         if type(s.get("reconcile_seconds", KEEP)) is not int or not 300 <= s.get("reconcile_seconds", KEEP) <= 604800:
-            raise ValueError("reconcile_seconds must be 300..604800")
+            raise Notice("reconcile_seconds must be 300..604800")
         if provider in ("confluence", "jira", "guru") and not s.get("auth_env"):
-            raise ValueError(f"{name} needs auth_env")
+            raise Notice(f"{name} needs auth_env")
         base(s)
 
 
@@ -91,12 +91,14 @@ def base(spec):
     if provider == "gitlab":
         host = spec.get("host", "gitlab.com")
         if not isinstance(host, str) or not re.fullmatch(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}", host):
-            raise ValueError("Use a plain GitLab host name")
+            raise Notice("Use a plain GitLab host name")
         return host, f"/api/v4/projects/{quote(str(spec['project']), safe='')}"
-    if provider == "github":
+    if provider in ("github", "bitbucket"):
         for k in ("owner", "repo"):
             if not re.fullmatch(r"(?!\.+$)[\w.-]{1,100}", str(spec[k])):
-                raise ValueError("Invalid GitHub repository")
+                raise Notice("Invalid repository")
+        if provider == "bitbucket":
+            return "api.bitbucket.org", f"/2.0/repositories/{spec['owner']}/{spec['repo']}"
         return "api.github.com", f"/repos/{spec['owner']}/{spec['repo']}"
     return "api.getguru.com", "/api/v1"
 
@@ -114,11 +116,10 @@ class Source:
     """One connected collection. Every request goes to a fixed host and a path built here."""
     def __init__(self, spec, getter):
         self.spec, self.host, self.path = spec, *base(spec)
-        self.headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5"}
+        self.headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5",
+                        **connectors.VERSION.get(spec["provider"], {})}
         if spec.get("auth_env"):
-            if not os.environ.get(spec["auth_env"], "").strip():
-                raise ValueError(f"Set {spec['auth_env']} before syncing {spec['id']}")
-            self.headers["Authorization"] = os.environ[spec["auth_env"]]
+            self.headers["Authorization"] = connectors.credential(spec["auth_env"])
         self.getter, self.limit, self.calls = getter, spec.get("limit", LIMIT), 0
         self.site = f"https://{spec['tenant']}.atlassian.net" if spec.get("tenant") else ""
 
@@ -127,12 +128,12 @@ class Source:
         query = "?" + urlencode(params, doseq=True) if params else ""
         reply = self.getter(self.host, self.path + path + query, dict(self.headers))
         if reply is None:
-            raise ValueError("Unexpected empty response")
+            raise Notice("Unexpected empty response")
         return reply
 
     def bounded(self, count):
         if count > self.limit:
-            raise ValueError(f"{self.spec['id']} has more than {self.limit} items. Raise its limit or narrow it")
+            raise Notice(f"{self.spec['id']} has more than {self.limit} items. Raise its limit or narrow it")
 
     def entry(self, remote, name, version, title, kind, url="", text=None, refs=(), notes=()):
         return dict(remote=str(remote), id=name, version=str(version), title=" ".join(str(title or "").split())[:300],
@@ -141,11 +142,12 @@ class Source:
     def keyset(self, path, build, begin, clock, **params):
         """Page by time. Numbered pages shift when items change during a long read."""
         size, page, found, trips = 50, 1, {}, 0
-        begin = begin or datetime(1970, 1, 1, tzinfo=timezone.utc)
+        # GitHub answers with no items when this is earlier than 1970-01-01T08:00:00Z.
+        begin = begin or datetime(1980, 1, 1, tzinfo=timezone.utc)
         while True:
             trips += 1
             if trips > 3*self.limit/size + 20:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             rows = self.get(path, per_page=size, page=page, **{clock: iso(begin)}, **params)
             for row in rows:
                 item = build(row)
@@ -162,12 +164,7 @@ class Confluence(Source):
     delta = False
 
     def list(self, since):
-        space, cursor, found, seen = str(self.spec["space"]), None, {}, set()
-        if not space.isdigit():
-            spaces = self.get("/spaces", keys=space)["results"]
-            if len(spaces) != 1:
-                raise RemoteError(404)
-            space = str(spaces[0]["id"])
+        space, cursor, found, seen = self.space_id(), None, {}, set()
         self.space = space
         while True:
             reply = self.get(f"/spaces/{space}/pages", status="current", limit=250, **({"cursor": cursor} if cursor else {}))
@@ -180,8 +177,17 @@ class Confluence(Source):
             # Reuse only the cursor. Never follow a URL from a response.
             cursor = (parse_qs(urlsplit(link).query).get("cursor") or [""])[0]
             if not cursor or cursor in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(cursor)
+
+    def space_id(self):
+        space = str(self.spec["space"])
+        if space.isdigit():
+            return space
+        spaces = self.get("/spaces", keys=space)["results"]
+        if len(spaces) != 1:
+            raise RemoteError(404)
+        return str(spaces[0]["id"])
 
     def page(self, p):
         link = (p.get("_links") or {}).get("webui", "")
@@ -213,19 +219,31 @@ class Jira(Source):
             jql += f" AND updated >= -{max(1, math.ceil((datetime.now(timezone.utc)-since).total_seconds()/60))}m"
         after, found, seen = None, {}, set()
         while True:
-            reply = self.get("/search/jql", jql=jql+" ORDER BY created ASC", maxResults=50, fields=self.FIELDS,
-                             **({"nextPageToken": after} if after else {}))
+            try:
+                reply = self.get("/search/jql", jql=jql+" ORDER BY created ASC", maxResults=50, fields=self.FIELDS,
+                                 **({"nextPageToken": after} if after else {}))
+            except RemoteError as error:
+                # A project that this token cannot see makes the query invalid instead of empty.
+                if error.status == 400:
+                    self.visible()
+                raise
             issues = reply.get("issues") or []
             for issue in issues:
                 item = self.issue(issue)
                 found[item["remote"]] = item
             self.bounded(len(found))
             after = reply.get("nextPageToken")
-            if not after or reply.get("isLast") is True or not issues:
+            if not after or reply.get("isLast") is True:
+                if not found:
+                    self.visible()
                 return found
             if after in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(after)
+
+    def visible(self):
+        """Jira treats a bad token as an anonymous reader, so an empty answer proves nothing."""
+        self.get(f"/project/{quote(self.spec['project'], safe='')}")
 
     def issue(self, issue):
         fields, key = issue["fields"], issue["key"]
@@ -322,7 +340,7 @@ class Guru(Source):
             if not after:
                 return found
             if after in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(after)
 
     def card(self, card):
@@ -339,7 +357,44 @@ class Guru(Source):
         return str(self.spec["collection"]) in (str(group.get("id")), str(group.get("name")))
 
 
-TYPES = dict(confluence=Confluence, jira=Jira, github=GitHub, gitlab=GitLab, guru=Guru)
+class Bitbucket(Source):
+    """Pull requests. Bitbucket Cloud no longer has issues or wikis in its API."""
+    delta = True
+    FIELDS = ",".join("values."+k for k in ("id", "title", "description", "state", "updated_on", "links.html.href"))
+
+    def list(self, since):
+        begin, found, trips = since or datetime(1980, 1, 1, tzinfo=timezone.utc), {}, 0
+        while True:
+            trips += 1
+            if trips > 3*self.limit/50 + 20:
+                raise Notice("Pagination did not finish")
+            page = 1
+            while True:
+                rows = self.get("/pullrequests", state=["OPEN", "MERGED", "DECLINED", "SUPERSEDED"], pagelen=50, page=page,
+                                sort="updated_on", q=f"updated_on >= {iso(begin)}", fields=self.FIELDS)["values"]
+                for row in rows:
+                    item = self.change(row)
+                    found[item["remote"]] = item
+                self.bounded(len(found))
+                if len(rows) < 50:
+                    return found
+                last = stamp(rows[-1]["updated_on"]) - timedelta(seconds=1)
+                if last > begin:
+                    begin = last
+                    break
+                page += 1
+
+    def change(self, row):
+        body = (row.get("description") or "").replace("\r\n", "\n").strip()
+        text = "\n".join(x for x in (row["title"], f"Status: {row['state']}", body) if x)
+        return self.entry(row["id"], f"{self.spec['id']}-pr-{row['id']}", row["updated_on"], row["title"], "change",
+                          ((row.get("links") or {}).get("html") or {}).get("href", ""), text)
+
+    def exists(self, item):
+        return str(self.get(f"/pullrequests/{item['remote']}")["id"]) == item["remote"]
+
+
+TYPES = dict(bitbucket=Bitbucket, confluence=Confluence, jira=Jira, github=GitHub, gitlab=GitLab, guru=Guru)
 GONE = (301, 302, 307, 308, 401, 403, 404, 410)
 
 
@@ -389,8 +444,10 @@ def pull(spec, prior, known, getter, now):
         try:
             present = source.exists(known[key])
         except RemoteError as error:
-            if error.limited or error.status not in GONE:
-                raise
+            if error.limited or error.status not in GONE or error.status == 401:
+                # The listing worked, so one refused check proves nothing about this item.
+                uncertain += len(missing)-n
+                break
             present = False
         if present:
             uncertain += 1
@@ -400,7 +457,7 @@ def pull(spec, prior, known, getter, now):
     changed = [checked(v) for v in fresh]
     status = dict(status="partial" if uncertain or pending else "ok", full=full, requests=source.calls)
     if pending:
-        status.update(pending=pending, error=str(problem)[:200] or type(problem).__name__)
+        status.update(pending=pending, error=str(problem)[:200] if isinstance(problem, Notice) else type(problem).__name__)
     if uncertain:
         status["unlisted"] = uncertain
     return changed, removed, dict(synced=now, full_at=now if full else prior["full_at"]), status
@@ -441,7 +498,7 @@ def prepare(db, cfg, old, getter=None, now=None):
     for spec in cfg.get("collections", []):
         name = spec["id"]
         # A new token, filter or parser starts from an empty copy.
-        held = os.environ.get(spec.get("auth_env") or "", "")
+        held = connectors.SESSION.get(spec.get("auth_env")) or os.environ.get(spec.get("auth_env") or "", "")
         binding = digest([{k: v for k, v in spec.items() if k not in ("limit", "reconcile_seconds")}, held, REVISION])
         prior = old.get("collections", {}).get(name)
         reset = not prior or prior["binding"] != binding
@@ -453,7 +510,7 @@ def prepare(db, cfg, old, getter=None, now=None):
             staged[name] = dict(binding=binding, reset=reset, changed=changed, removed=removed, mark=mark, status=status)
         except (ValueError, OSError, http.client.HTTPException, KeyError, TypeError, AttributeError) as error:
             lost = isinstance(error, RemoteError) and not error.limited and error.status in (401, 403, 404, 410)
-            reason = str(error) if isinstance(error, ValueError) else f"Unexpected response ({type(error).__name__})"
+            reason = str(error) if isinstance(error, Notice) else f"Unexpected response ({type(error).__name__})"
             expired = bool(prior) and now - prior["synced"] >= KEEP
             drop = reset or lost or expired
             staged[name] = dict(binding=binding, reset=drop, changed=[], removed=[], mark=None if drop else prior,
@@ -508,10 +565,19 @@ def apply(db, cfg, staged):
     return specs, batch, notes, report, marks
 
 
+def place(url):
+    """One form for every address of the same record, so a renamed page or a pull request opened as an issue still matches."""
+    parts = urlsplit(url)
+    page = re.search(r"/pages/(\d+)", parts.path)
+    path = "/pages/"+page[1] if page else parts.path.rstrip("/").replace("/pull/", "/issues/")
+    return (parts.hostname or "").casefold()+path
+
+
 def links(db):
-    """Edges between collected records: page links, issue links and #12 references."""
+    """Edges between collected records: page links, issue links, #12 references and addresses of records in any connected service."""
     by_name, out = {}, set()
-    rows = db.execute("SELECT collection,remote,id,title,refs FROM item WHERE body IS NOT NULL").fetchall()
+    rows = db.execute("SELECT collection,remote,id,title,refs,url,body FROM item WHERE body IS NOT NULL").fetchall()
+    places = {place(r["url"]): r["id"] for r in rows if r["url"]}
     for r in rows:
         by_name["id", "", r["id"]] = r["id"]
         by_name["page", r["collection"], r["remote"]] = r["id"]
@@ -520,6 +586,10 @@ def links(db):
         for ref in json.loads(r["refs"]):
             kind, _, value = ref.partition(":")
             target = by_name.get((kind, "" if kind == "id" else r["collection"], value))
+            if target and target != r["id"]:
+                out.add(("src/"+r["id"], "links_to", "src/"+target))
+        for url in re.findall(r"https?://[^\s<>()\[\]\"'`|]{4,500}", r["body"]):
+            target = places.get(place(address(url.rstrip(".,;:!?")) or url))
             if target and target != r["id"]:
                 out.add(("src/"+r["id"], "links_to", "src/"+target))
     return sorted(out)
@@ -542,7 +612,9 @@ def status(path):
     with closing(connect(path)) as db:
         db.execute("BEGIN")
         st, cfg = state(db), config(path)
-        now, report = time.time(), st.get("collected", {})
+        now = time.time()
+        report = {k: dict(v, error="The token was malformed. Run sync, then create a new token") if "Invalid header" in str(v.get("error")) else v
+                  for k, v in st.get("collected", {}).items()}
         return dict(ready=bool(st.get("ready")) and now < st["expires"], collections=[dict(
             id=s["id"], provider=s["provider"], **report.get(s["id"], {"status": "not synced"}),
             **({"synced_seconds_ago": int(now-st["collections"][s["id"]]["synced"])} if s["id"] in st.get("collections", {}) else {}))

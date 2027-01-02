@@ -215,6 +215,20 @@ class TestLocalRefresh(Home):
         with patch("agentnet.store.gather", side_effect=AssertionError):
             self.assertEqual(sync(self.path, local=True)["changed"], 0)
 
+    def test_an_index_from_another_version_is_read_again(self):
+        with closing(connect(self.path)) as db:
+            db.execute("DELETE FROM unit")
+            # An older version writes its own mark for how it read the files, and no mark for who made the index.
+            put(db, "made", None)
+            put(db, "model", "an earlier version")
+            db.commit()
+            with self.assertRaisesRegex(ValueError, "Run agentnet sync once"):
+                require_fresh(db, config(self.path))
+        live.ensure(self.path)
+        with closing(connect(self.path)) as db:
+            require_fresh(db, config(self.path))
+            self.assertGreater(db.execute("SELECT COUNT(*) FROM unit").fetchone()[0], 0)
+
     def test_a_failed_refresh_keeps_the_previous_index(self):
         before = self.fresh()
         self.edit(4500)

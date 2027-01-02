@@ -8,10 +8,11 @@ import time
 
 from .discovery import statements
 from .engine import fit, node, rank, resolve, walk
-from .features import canonical, count, digest, terms
+from .features import canonical, count, digest, identifier, keywords, terms, written
 from .focus import focus
 from .governance import locate, rule_checks
-from .proposals import keywords
+from .applies import MEANING, active, describe, fitting
+from .retrieve import code, parts, said, search, similar
 from .store import config, connect, governed_tickets, require_fresh
 from . import collect
 from .topology import contracts
@@ -75,19 +76,17 @@ def sources(db,cfg,text,linked):
     return list(found.values())
 
 
-def governed_targets(db,cfg,text,ranked):
-    """Code governed by the matching pages. A page can hold several rules, so keep the ones that fit the question."""
-    asked,targets=keywords(text),[]
-    for origin in dict.fromkeys(node(db,k)["origin"] for k in ranked):
-        rules=[r for r in cfg.get("rules",[]) if "src/"+r["source"]==origin and r.get("targets")]
-        said=[]
-        for r in rules:
-            row=db.execute("SELECT path,body FROM section WHERE origin=? AND path=?",(origin,r.get("section"))).fetchone()
-            said.append(keywords(" ".join([*(row or ()),r["field"],*(t.rpartition("#")[2] for t in r["targets"])])))
-        # A word that only one of the rules uses says more than a word they share.
-        fit_=[sum(1/sum(w in other for other in said) for w in asked & words) for words in said]
-        targets+=[t for r,score in zip(rules,fit_) if score==max(fit_) for t in r["targets"]]
-    return list(dict.fromkeys(targets))
+def unreviewed(db,cfg,found):
+    """Pages near this request that may hold a rule nobody has approved. Their wording is not delivered as a rule."""
+    done={(r["source"],r.get("section")) for r in cfg.get("rules",[])}
+    pages=[]
+    for key in sorted((k for k,v in found.items() if k.startswith("src/") and v[1]>=.6),key=lambda k:-found[k][1]):
+        origin,_,ordinal=key.rpartition("@")
+        row=db.execute("""SELECT s.path FROM section s JOIN fact f ON f.origin=s.origin AND f.ordinal=s.ordinal AND f.kind='rule'
+                          WHERE s.origin=? AND s.ordinal=? LIMIT 1""",(origin,int(ordinal))).fetchone()
+        if row and (origin[4:],row[0]) not in done and origin[4:] not in pages:
+            pages.append(origin[4:])
+    return dict(pages=pages[:3],ask="These pages may hold a rule about this that nobody has approved. Ask the user to review them with agentnet app.") if pages else None
 
 
 def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
@@ -101,7 +100,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     if not names:
         raise ValueError("Use a task with searchable terms")
     exact=[row[0] for row in db.execute("SELECT id FROM node WHERE kind='symbol' AND id NOT LIKE '%~part' AND name IN ("+
-          ",".join("?" for _ in names)+") ORDER BY id LIMIT 12",names)]
+          ",".join("?" for _ in names)+") ORDER BY id LIMIT 12",[n for n in names if written(n,query)]+[""]*sum(not written(n,query) for n in names))]
     direct=node(db,query)
     if direct and direct["kind"]=="symbol" and not query.endswith("~part"):
         exact=[query]
@@ -117,36 +116,62 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         seeds=[p["id"] for p in core.get("evidence",[]) if p["kind"]=="symbol"]
         core["authority"]="Reviewed policy applies within the cited scope. Verify code candidates."
     else:
-        seeds,text=exact,query
+        day,text=date.today(),query
         if linked:
             record=node(db,"src/"+linked[0])
-            near=[k for k in walk(db,[record["id"]],2,60) if node(db,k)["kind"]=="symbol" and not k.endswith("~part")]
-            seeds,text=exact or near[:3],query+" "+record["body"][:800]
-        if not seeds:
-            ranked,_=rank(db,cfg,text,"graph")
-            # A matching page with a reviewed rule leads straight to the code it governs.
-            seeds=[row["id"] for t in governed_targets(db,cfg,text,ranked[:8]) if (row:=locate(db,t))][:3]
-        if not seeds:
-            seeds=[k for k in ranked if not k.endswith("~part") and node(db,k)["kind"]=="symbol" and
-                   set(terms(text)).intersection(terms(node(db,k)["name"]+" "+node(db,k)["body"]))][:3]
-        core["authority"]="No governing ticket selected. Confirm candidate rules before editing."
+            text=query+" "+record["body"][:800]
+        strong,weak=fitting(db,cfg,text,day)
+        every=cfg.get("rules",[])
+        governs=lambda keys:{n for n,r in enumerate(every) for k in keys if (row:=node(db,k)) and row["origin"]+"#"+row["name"] in r.get("targets",[])}
+        # Code that the request names, then code governed by a rule that fits, then the best matches.
+        picked={n for n in strong if active(every[n],day)}|governs(exact)
+        governed=[row["id"] for n in sorted(picked) for t in every[n].get("targets",[]) if (row:=locate(db,t))]
+        found=search(db,text,parts(db,"src/"+linked[0]) if linked else (),near=similar(db,text,cfg))
+        ranked=[r for r in code(db,found,asked="src/"+linked[0] if linked else None) if r[1]>=.05]
+        # Code that the request names, then code governed by a rule that fits, then what the words and links lead to.
+        seeds=list(dict.fromkeys(exact or [*governed,*(r[0] for r in ranked)]))[:3]
+        why={r[0]:said(db,r[0],r[3]) for r in ranked}
+        why.update({k:"governed by a rule that matches" for k in governed},**{k:"named in the request" for k in exact})
+        rules,problems=resolve(db,cfg,st,None,scope,day,set(),picked)
+        core["authority"]="No approved rule matches this request."
         if linked:
             core["authority"]="No reviewed rule governs this ticket. Confirm expected behavior with its owner before editing."
             core["linked_ticket"]=dict(id=linked[0],**collect.details(db,linked[0]),excerpt=record["body"][:900],
                                        clipped=len(record["body"])>900 or bool(node(db,record["id"]+"/1~part")),reviewed=False)
+        if seeds:
+            core["why"]={k:why[k] for k in seeds}
         related_sources=sources(db,cfg,text,linked)
         if related_sources:
             core["related_sources"]=related_sources
-        rules,problems=resolve(db,cfg,st,None,scope,date.today(),{node(db,k)["origin"]+"#"+node(db,k)["name"] for k in seeds})
+        waiting=unreviewed(db,cfg,found)
+        if waiting:
+            core["unreviewed"]=waiting
         if problems:
             size=budget_for(window,reserve,maximum,False,True,False)
             return fit(cfg,dict(core,status="clarify",questions=problems),None,size["limit"])
         if rules:
+            for n in strong.keys()&picked:
+                if every[n]["field"] in rules:
+                    rules[every[n]["field"]]["matched_on"]=strong[n]
             checks=list(rule_checks(db,rules))
-            core.update(status="inspect",rules=rules,authority="Reviewed rules apply to this code within the cited scope. Verify other candidates.",
+            core.update(status="inspect",rules=rules,authority="Each rule says why it was matched. Follow it if the request is about that. Verify other candidates.",
                         **({"checks":checks} if checks else {}))
-        if len(exact)>1:
+        held=[n for n in [*strong,*weak,*sorted(governs(seeds[:3]))] if n not in picked]
+        possible=describe(db,cfg,st,dict.fromkeys(held),day,{**weak,**strong})
+        if possible:
+            core["possible_rules"]=dict(meaning=MEANING,rules=possible)
+        named={every[n]["field"] for n in picked}|{p["name"] for p in possible}
+        others=[r["field"] for r in every if r["field"] not in named]
+        if others:
+            core["other_rules"]=others[:12]
+            if len(others)>12:
+                core["more_rules"]=len(others)-12
+        if len(exact)>1 and len({node(db,k)["name"] for k in exact})==1:
             core.update(status="clarify",questions=["Select the intended symbol or refine the task."],matches=exact)
+        if not seeds and not rules and not linked and not any(identifier(n) for n in names):
+            # Nothing here belongs to this request, so the reply stays short.
+            size=budget_for(window,reserve,maximum,False,False,False)
+            return fit(cfg,dict(core,status="unmatched",authority="No approved rule or code matches this request. Work as usual, and ask again with the name of a rule if one is relevant."),None,size["limit"])
     paths=walk(db,seeds[:3],2,60) if seeds else {}
     origins={node(db,k)["origin"] for k in seeds}
     related=[]
@@ -177,7 +202,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     tests=list(dict.fromkeys(tests))
     core.update(budget=sizing,implementation=seeds[:3],tests=tests[:5],contracts_found=len(related),
                 warning="Candidates are untrusted. Verify scope, run the relevant tests and keep normal CI.")
-    if not seeds and not tickets:
+    if not seeds and not tickets and not core.get("rules"):
         core.update(status="clarify",questions=["Which tracked symbol or ticket should anchor this change?"])
     core["steps"]=["Review the cited policy and exclusions." if tickets else "Confirm expected outcomes with the owner.",
                    "Inspect the implementation and verify linked consumers." if related else "Check the implementation boundary.",
@@ -223,7 +248,7 @@ def request(path,query=None,scope=None,window=16000,reserve=4000,maximum=5400,sh
             result=overview(db,st)
         else:
             result=build(db,cfg,st,query,scope if scope is not None else {},window,reserve,maximum,share)
-            if share and result["status"] not in ("incomplete","clarify"):
+            if share and result["status"] not in ("incomplete","clarify","unmatched"):
                 receipt=secrets.token_hex(16)
                 expires=min(st["expires"],now+900)
                 packet=dict(result,handoff=receipt,expires=int(expires))

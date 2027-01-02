@@ -1,18 +1,18 @@
 {
   "replay": {
-    "first": 1567,
+    "first": 1570,
     "followups": [
       {
         "action": "unchanged",
-        "full": 1567,
-        "delta": 805,
+        "full": 1570,
+        "delta": 807,
         "evidence_sent": 0,
         "repeated": true
       },
       {
         "action": "edit",
-        "full": 1569,
-        "delta": 952,
+        "full": 1570,
+        "delta": 951,
         "evidence_sent": 1,
         "repeated": false
       },
@@ -34,14 +34,14 @@
       "rank": {
         "lexical": null,
         "flat": null,
-        "graph": null,
+        "graph": 3,
         "route": null
       },
       "units": {
         "lexical": 5758,
         "flat": 5838,
-        "graph": 5816,
-        "route": 5847
+        "graph": 5899,
+        "route": 5846
       },
       "strategy": "lexical"
     },
@@ -53,14 +53,14 @@
       "rank": {
         "lexical": null,
         "flat": null,
-        "graph": null,
+        "graph": 1,
         "route": null
       },
       "units": {
         "lexical": 5772,
         "flat": 5954,
-        "graph": 5956,
-        "route": 5860
+        "graph": 5863,
+        "route": 5861
       },
       "strategy": "lexical"
     },
@@ -72,13 +72,13 @@
       "rank": {
         "lexical": null,
         "flat": 8,
-        "graph": null,
+        "graph": 3,
         "route": null
       },
       "units": {
         "lexical": 5969,
         "flat": 5914,
-        "graph": 5847,
+        "graph": 5878,
         "route": 5811
       },
       "strategy": "lexical"
@@ -91,13 +91,13 @@
       "rank": {
         "lexical": 1,
         "flat": 2,
-        "graph": 2,
+        "graph": 1,
         "route": 1
       },
       "units": {
         "lexical": 5781,
         "flat": 5978,
-        "graph": 5980,
+        "graph": 5749,
         "route": 5870
       },
       "strategy": "lexical"
@@ -116,7 +116,7 @@
       "units": {
         "lexical": 5894,
         "flat": 5904,
-        "graph": 5830,
+        "graph": 5776,
         "route": 5751
       },
       "strategy": "lexical"
@@ -129,14 +129,14 @@
       "rank": {
         "lexical": 3,
         "flat": 2,
-        "graph": 2,
+        "graph": 1,
         "route": 3
       },
       "units": {
         "lexical": 5979,
         "flat": 5883,
-        "graph": 5934,
-        "route": 5833
+        "graph": 5906,
+        "route": 5834
       },
       "strategy": "lexical"
     },
@@ -154,8 +154,8 @@
       "units": {
         "lexical": 5943,
         "flat": 5891,
-        "graph": 5945,
-        "route": 401
+        "graph": 5848,
+        "route": 620
       },
       "strategy": "exact"
     },
@@ -167,13 +167,13 @@
       "rank": {
         "lexical": 2,
         "flat": 4,
-        "graph": 4,
+        "graph": 1,
         "route": 1
       },
       "units": {
         "lexical": 5780,
         "flat": 5921,
-        "graph": 5923,
+        "graph": 5831,
         "route": 662
       },
       "strategy": "exact"
@@ -190,10 +190,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5945,
-        "flat": 5921,
-        "graph": 5773,
-        "route": 5743
+        "lexical": 5947,
+        "flat": 5870,
+        "graph": 5802,
+        "route": 5792
       },
       "strategy": "lexical"
     },
@@ -209,10 +209,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5992,
-        "flat": 5788,
-        "graph": 5790,
-        "route": 5850
+        "lexical": 5926,
+        "flat": 5810,
+        "graph": 5781,
+        "route": 5771
       },
       "strategy": "lexical"
     },
@@ -228,9 +228,9 @@
         "route": 1
       },
       "units": {
-        "lexical": 5875,
-        "flat": 5801,
-        "graph": 5898,
+        "lexical": 5866,
+        "flat": 5846,
+        "graph": 5935,
         "route": 5710
       },
       "strategy": "lexical"
@@ -249,8 +249,8 @@
       "units": {
         "lexical": 5895,
         "flat": 5882,
-        "graph": 5938,
-        "route": 5749
+        "graph": 5850,
+        "route": 5754
       },
       "strategy": "lexical"
     },
@@ -262,14 +262,14 @@
       "rank": {
         "lexical": null,
         "flat": null,
-        "graph": null,
+        "graph": 3,
         "route": null
       },
       "units": {
-        "lexical": 5797,
-        "flat": 5871,
-        "graph": 5989,
-        "route": 5886
+        "lexical": 5769,
+        "flat": 5858,
+        "graph": 5870,
+        "route": 5858
       },
       "strategy": "lexical"
     },
@@ -281,14 +281,14 @@
       "rank": {
         "lexical": null,
         "flat": null,
-        "graph": null,
+        "graph": 10,
         "route": null
       },
       "units": {
-        "lexical": 5949,
-        "flat": 5985,
-        "graph": 5865,
-        "route": 5771
+        "lexical": 5874,
+        "flat": 5876,
+        "graph": 5883,
+        "route": 5726
       },
       "strategy": "lexical"
     },
@@ -300,14 +300,14 @@
       "rank": {
         "lexical": 1,
         "flat": 1,
-        "graph": 1,
+        "graph": null,
         "route": 1
       },
       "units": {
         "lexical": 5842,
         "flat": 5819,
-        "graph": 5960,
-        "route": 408
+        "graph": 5977,
+        "route": 650
       },
       "strategy": "exact"
     },
@@ -319,13 +319,13 @@
       "rank": {
         "lexical": 2,
         "flat": 2,
-        "graph": 2,
+        "graph": 1,
         "route": 1
       },
       "units": {
-        "lexical": 5784,
-        "flat": 5993,
-        "graph": 5995,
+        "lexical": 5997,
+        "flat": 5940,
+        "graph": 5965,
         "route": 632
       },
       "strategy": "exact"
@@ -342,10 +342,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5843,
-        "flat": 5922,
-        "graph": 5924,
-        "route": 5712
+        "lexical": 5844,
+        "flat": 5910,
+        "graph": 5819,
+        "route": 5677
       },
       "strategy": "lexical"
     },
@@ -361,10 +361,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5947,
-        "flat": 5811,
-        "graph": 5813,
-        "route": 5796
+        "lexical": 5948,
+        "flat": 5812,
+        "graph": 5974,
+        "route": 5798
       },
       "strategy": "lexical"
     },
@@ -380,10 +380,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5958,
-        "flat": 5894,
-        "graph": 5839,
-        "route": 5929
+        "lexical": 5959,
+        "flat": 5895,
+        "graph": 5889,
+        "route": 5768
       },
       "strategy": "graph"
     },
@@ -399,10 +399,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5803,
-        "flat": 5853,
-        "graph": 5915,
-        "route": 5891
+        "lexical": 5792,
+        "flat": 5854,
+        "graph": 5847,
+        "route": 5881
       },
       "strategy": "lexical"
     },
@@ -418,10 +418,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5863,
-        "flat": 5977,
-        "graph": 5979,
-        "route": 5693
+        "lexical": 5864,
+        "flat": 5978,
+        "graph": 5893,
+        "route": 5694
       },
       "strategy": "lexical"
     },
@@ -437,10 +437,10 @@
         "route": null
       },
       "units": {
-        "lexical": 5931,
-        "flat": 5933,
-        "graph": 5964,
-        "route": 5789
+        "lexical": 5932,
+        "flat": 5934,
+        "graph": 5889,
+        "route": 5790
       },
       "strategy": "lexical"
     },
@@ -452,14 +452,14 @@
       "rank": {
         "lexical": 2,
         "flat": 5,
-        "graph": 5,
+        "graph": 1,
         "route": 2
       },
       "units": {
-        "lexical": 5623,
-        "flat": 5816,
-        "graph": 5818,
-        "route": 612
+        "lexical": 5624,
+        "flat": 5817,
+        "graph": 5766,
+        "route": 613
       },
       "strategy": "exact"
     },
@@ -475,10 +475,10 @@
         "route": 1
       },
       "units": {
-        "lexical": 5750,
-        "flat": 5772,
-        "graph": 5854,
-        "route": 425
+        "lexical": 5751,
+        "flat": 5773,
+        "graph": 5797,
+        "route": 640
       },
       "strategy": "exact"
     }

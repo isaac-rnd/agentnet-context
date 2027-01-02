@@ -570,7 +570,45 @@ def pdf_pages(raw):
     reader = PdfReader(io.BytesIO(raw))
     if reader.is_encrypted and not reader.decrypt(""):
         raise ValueError("Encrypted PDF")
-    return [p.extract_text() or "" for p in reader.pages]
+    pages, sizes, amount = [], [], Counter()
+    for p in reader.pages:
+        lines = {}
+
+        def seen(text, cm, tm, font, size):
+            # A PDF has no headings. Larger type on a line of its own is the closest sign of one.
+            if text.strip():
+                size = round(abs(size*(tm[3] or tm[1] or 1)*(cm[3] or cm[1] or 1)), 1)
+                y = round(tm[5]*(cm[3] or 1)+cm[5])
+                held = lines.setdefault(y, [[], size, size])
+                held[0].append(text)
+                held[1], held[2] = min(held[1], size), max(held[2], size)
+                amount[size] += len(text.strip())
+        pages.append(p.extract_text(visitor_text=seen) or "")
+        sizes.append({"".join("".join(t).split()): low for t, low, high in lines.values() if low == high})
+    body = amount.most_common(1)[0][0] if amount else 0
+    large = sorted({s for page in sizes for text, s in page.items() if s >= body*1.12 and 2 < len(text) <= 120 and not text.endswith((".", ",", ";"))}, reverse=True)[:5]
+    marked = []
+    for text, found in zip(pages, sizes):
+        marked.append([[large.index(s)+1 if (s := found.get("".join(line.split()))) in large and 2 < len("".join(line.split())) <= 120 and not line.strip()[0].islower() and not line.strip().endswith((".", ",", ";")) else 0, line]
+                       for line in text.split("\n")])
+        # A title may wrap once. Three lines in a row are an introduction in large type.
+        rows, k = marked[-1], 0
+        while k < len(rows):
+            end = k+1
+            while rows[k][0] and end < len(rows) and rows[end][0] == rows[k][0]:
+                end += 1
+            if end-k > 2:
+                for row in rows[k:end]:
+                    row[0] = 0
+            elif end-k == 2:
+                one, two = rows[k][1].strip(), rows[k+1][1].strip()
+                rows[k:end] = [[rows[k][0], one if one == two else one+" "+two]]
+                end -= 1
+            k = end
+    # When most of the text is "large", size says nothing about headings.
+    if sum(len(line) for page in marked for level, line in page if level) > .3*sum(len(line) for page in marked for _, line in page):
+        marked = [[[0, line] for _, line in page] for page in marked]
+    return marked
 
 
 def from_pdf(raw):
@@ -588,14 +626,23 @@ def from_pdf(raw):
         raise ValueError(reply["error"])
     page, pages = Page(), reply["pages"]
     page.extra.append("PDF text cannot show strikethrough or hidden text. Compare it with the original before approval")
-    empty = [n for n, text in enumerate(pages, 1) if not text.strip()]
+    empty = [n for n, rows in enumerate(pages, 1) if not any(line.strip() for _, line in rows)]
+    titled = any(level for rows in pages for level, _ in rows)
     if len(empty) == len(pages):
         raise ValueError("This PDF has no text layer. Run OCR first, then add it again.")
-    for n, text in enumerate(pages, 1):
-        if len(pages) > 1:
+    for n, rows in enumerate(pages, 1):
+        if len(pages) > 1 and not titled:
             page.heading(1, f"Page {n}")
-        for paragraph in re.split(r"\n\s*\n", text):
-            page.paragraph("\x0b".join(paragraph.split("\n")))
+        block = []
+        for level, line in [*rows, [0, ""]]:
+            if level or not line.strip():
+                if block:
+                    page.paragraph("\x0b".join(block))
+                block = []
+            if level:
+                page.heading(level, line.strip())
+            elif line.strip():
+                block.append(line)
     if empty:
         page.extra.append("No text on page(s) " + ", ".join(map(str, empty)) + ". Run OCR before relying on this file.")
     return page

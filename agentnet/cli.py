@@ -8,6 +8,7 @@ from contextlib import closing
 from . import __version__
 from .features import canonical, count
 from .engine import Engine
+from .say import show
 from .store import config, connect, sync, require_fresh
 
 
@@ -16,10 +17,14 @@ START = """Tell your coding agent what the business approved.
 start here, from inside your project:
   agentnet onboard .          Set up this project
   agentnet agents add         Connect Claude Code, Codex and Copilot
+  agentnet app                Connect sources and approve rules in your browser
+
+the same, step by step in the terminal:
   agentnet add FILE           Add a policy or other document
-  agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab or Guru
+  agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket
   agentnet sync               Read what is new
   agentnet review             Approve rules on a local screen
+  agentnet doctor             Test every connected service
   agentnet notes add TEXT     Write down a reason for your team
   agentnet assist "QUESTION"  See what your agent would be told"""
 
@@ -135,16 +140,21 @@ def main(argv=None):
     add.add_argument("--id",help="Source ID. Defaults to the file name")
     add.add_argument("--kind",choices=["doc","policy","ticket","change","discussion"],default="doc")
     add.add_argument("--preview",action="store_true",help="Show what would be read without changing the manifest")
-    link=commands.add_parser("connect",help="Connect a Confluence space, Jira project, GitHub or GitLab repository, or Guru collection")
-    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru"])
-    link.add_argument("name",help="Short name used as the prefix of record IDs")
+    link=commands.add_parser("connect",help="Connect a Confluence space, a Jira project, a Guru collection, or a GitHub, GitLab or Bitbucket repository")
+    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru","bitbucket"])
+    link.add_argument("name",nargs="?",help="Short name used as the prefix of record IDs")
     for flag in ("tenant","cloud-id","space","project","jql","owner","repo","host","collection","auth-env"):
         # --project also names the onboarded checkout, so keep the two apart.
         link.add_argument("--"+flag,dest="at_"+flag.replace("-","_"))
     link.add_argument("--kind",choices=["doc","policy"])
     link.add_argument("--limit",type=int)
+    link.add_argument("--list",action="store_true",help="Show the spaces, projects, repositories or collections that your token can read")
+    link.add_argument("--check",action="store_true",help="Test this connection step by step without saving it")
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    commands.add_parser("disconnect",help="Forget a connected space, project or repository").add_argument("name")
+    doctor=commands.add_parser("doctor",help="Test every connected service. The report holds no tokens, names or text")
+    doctor.add_argument("names",nargs="*",help="Only these connections")
     agents=commands.add_parser("agents",help="Connect Claude Code, Codex and GitHub Copilot to this project")
     agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
     agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
@@ -161,6 +171,10 @@ def main(argv=None):
     found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
     found.add_argument("--limit",type=int,default=20)
     found.add_argument("--source",help="Only this record")
+    window=commands.add_parser("app",help="Open AgentNet in your browser: sources, context, rules, notes and agents")
+    window.add_argument("--name",help="Your name on approved rules. Defaults to your system user name")
+    window.add_argument("--no-browser",action="store_true",help="Print the address without opening a browser")
+    window.add_argument("--port",type=int,default=0)
     screen=commands.add_parser("review",help="Open a local screen to approve or dismiss proposed rules")
     screen.add_argument("--name",help="Reviewer to record. Defaults to your system user name")
     screen.add_argument("--port",type=int,default=0)
@@ -247,7 +261,7 @@ def main(argv=None):
         if a.op=="agents":
             from .agents import manage
             result=manage(a.action,a.clients,a.project or ".",a.preview)
-            print(json.dumps(result,indent=2))
+            show("agents",result,2)
             return 3 if result["failed"] else 0
         if a.op=="serve" and a.here:
             from .server import serve_here
@@ -269,7 +283,7 @@ def main(argv=None):
             if a.prompt:
                 sys.stdout.write(prompt(result))
             else:
-                print(canonical(result))
+                show("assist",result)
             return 3 if result["status"] in ("clarify","incomplete") else 0
         if a.op in ("blueprint","plan","resume-plan"):
             from .planning import request
@@ -283,17 +297,45 @@ def main(argv=None):
             return 3 if result["status"] in ("incomplete","clarify") else 0
         if a.op=="add":
             from .intake import add
-            print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
+            show("add",add(path,a.file,a.id,a.kind,a.preview))
             return 0
         if a.op=="connect":
-            from .intake import connect_collection
+            from .intake import collect_only,connect_collection
             keys=("tenant","cloud_id","space","project","jql","owner","repo","host","collection","auth_env","kind","limit")
-            spec=dict(id=a.name,provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
-            print(canonical(connect_collection(path,spec,a.preview)))
+            spec=dict(id=a.name or a.provider.upper(),provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            if spec.get("tenant"):
+                # People paste the whole address.
+                spec["tenant"]=spec["tenant"].split("://")[-1].split(".atlassian.net")[0]
+            if a.list:
+                from .discover import choices
+                rows,complete=choices(spec)
+                show("choices",dict(choices=rows,complete=complete),2)
+                return 0
+            if a.check:
+                from .doctor import examine
+                collect_only(path,spec)
+                result=examine(spec)
+                show("doctor",[result],2)
+                return 0 if result["ok"] else 3
+            if not a.name:
+                raise ValueError("Add a short name after the service, such as DOCS")
+            show("connect",connect_collection(path,spec,a.preview))
             return 0
+        if a.op=="disconnect":
+            from .intake import disconnect
+            show("disconnect",disconnect(path,a.name))
+            return 0
+        if a.op=="doctor":
+            from .doctor import examine
+            found=[s for s in config(path).get("collections",[]) if not a.names or s["id"] in a.names]
+            if not found or set(a.names)-{s["id"] for s in found}:
+                raise ValueError("No connection with that name" if a.names else "Nothing is connected yet")
+            result=[dict(connection=n,**examine(s)) for n,s in enumerate(found,1)]
+            show("doctor",result,2)
+            return 0 if all(r["ok"] for r in result) else 3
         if a.op=="connections":
             from .collect import status
-            print(canonical(status(path)))
+            show("connections",status(path))
             return 0
         if a.op=="notes":
             from . import notes as people
@@ -305,13 +347,17 @@ def main(argv=None):
                 who,text=a.name or getuser(),a.text or input("Note: " if a.action=="add" else "ID: ")
                 result=(people.add(path,text,who,a.rule,a.code,a.ticket,a.share) if a.action=="add" else
                         people.change(path,text,a.action=="keep",who))
-            print(json.dumps(result,indent=2,ensure_ascii=False))
+            show("notes" if a.action=="list" else "note",result,2)
             return 0
         if a.op=="rules":
             from .proposals import listing
             if not 1<=a.limit<=200:
                 raise ValueError("limit must be 1..200")
-            print(canonical(listing(path,a.limit,a.source)))
+            show("rules",listing(path,a.limit,a.source))
+            return 0
+        if a.op=="app":
+            from .app import run
+            print(canonical(run(path,a.name,not a.no_browser,a.port)))
             return 0
         if a.op=="review":
             from .review import run
@@ -323,7 +369,7 @@ def main(argv=None):
             return 0
         if a.op=="onboard":
             from .onboard import onboard
-            print(canonical(onboard(a.root)))
+            show("onboard",onboard(a.root))
             return 0
         if a.op=="access":
             from .access import manage
@@ -436,7 +482,7 @@ def main(argv=None):
             from importlib.util import find_spec
             run(path,a.interval,a.events or (a.auto and find_spec("watchfiles") is not None),a.github_port)
         elif a.op=="sync":
-            print(canonical(sync(path)))
+            show("sync",sync(path))
         elif a.op=="serve":
             from .server import serve
             if bool(a.base)!=bool(a.candidate):
@@ -480,10 +526,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except (ValueError,FileExistsError,ModuleNotFoundError) as e:
-        hint={401:" The access token was not accepted. Check it, and how the variable was set.",
-              403:" The token works but may not read this. Check its permissions.",
-              404:" Nothing was found there, or the token may not see it. Check the name and permissions."}.get(getattr(e,"status",None),"")
-        print("AgentNet:",str(e)+("."+hint if hint else ""),file=sys.stderr)
+        print("AgentNet:",e,file=sys.stderr)
         return 2
     except (ConnectionError,TimeoutError,socket.gaierror):
         print("AgentNet: The service could not be reached. Check your internet connection and the tenant or host name.",file=sys.stderr)

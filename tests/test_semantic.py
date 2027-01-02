@@ -30,7 +30,7 @@ class Semantic(Fixture):
         best = search("flat")[0]
         self.assertIn("delivery_overdue",best["id"])
         self.assertEqual(best["ranks"],{"vector":1})
-        self.assertTrue(any(x["kind"]=="test" and x.get("via") for x in search("graph")))
+        self.assertTrue(any(x["kind"]=="test" and x.get("why","").startswith("calls ") for x in search("graph")))
 
     def test_missing_vocabulary(self):
         result=json.loads(self.engine.query("search","zzzqwx"))

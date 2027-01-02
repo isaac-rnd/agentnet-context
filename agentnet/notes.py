@@ -15,7 +15,7 @@ import tempfile
 
 from .features import canonical, digest
 from .scan import SENSITIVE_PATTERN
-from .store import config, connect, governing, require_fresh, state
+from .store import config, connect, governing, locked, require_fresh, state
 
 SHARED = ".agentnet-notes.jsonl"
 LENGTH, MOST, LARGEST = 600, 500, 600_000
@@ -90,9 +90,10 @@ def replace(file, before, after):
             os.chmod(temporary, file.stat().st_mode & 0o777)
         elif file.name == SHARED:
             os.chmod(temporary, 0o644)
-        if raw(file) != before:
-            raise ValueError("The notes changed. Try again")
-        os.replace(temporary, file)
+        with locked(file):
+            if raw(file) != before:
+                raise ValueError("The notes changed. Try again")
+            os.replace(temporary, file)
     finally:
         Path(temporary).unlink(missing_ok=True)
 

@@ -5,7 +5,7 @@ AgentNet tells your coding agent what the business approved, and which code it a
 ## Start here
 
 1. [Set up AgentNet](start.md). Install it, connect your agent and approve your first rule.
-2. [Documents, rules and notes](connectors.md). Connect Confluence, Jira, GitHub, GitLab or Guru, and keep rules current.
+2. [Documents, rules and notes](connectors.md). Connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket, and keep rules current.
 3. [Demos](examples.md). Try it with made-up data, without a project.
 
 ## The words we use
@@ -14,6 +14,7 @@ AgentNet tells your coding agent what the business approved, and which code it a
 |---|---|
 | Source | A document, page or ticket that AgentNet reads |
 | Rule | A section of a document that a person approved |
+| Link | A reason why two things belong together, such as a page that names a function. Links are found, suggested, or approved by a person |
 | Check | A comparison of the number in a rule with the number in the code |
 | Note | Background that a person wrote down. It never counts as a rule |
 | Sync | Reading what is new or changed |

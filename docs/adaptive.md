@@ -82,6 +82,6 @@ The [30 published task descriptions](../tools/adaptive_tasks.json) cover Humaniz
 
 ## Cost target and baseline
 
-Our target is at least **20% lower median input-token usage with no loss of patch acceptance** in paired live trials on each supported client. This is a target for evaluation. No v1.4 cost reduction has been established.
+Our target is at least **20% lower median input-token usage with no loss of patch acceptance** in paired live trials on each supported client. This is a target for evaluation. No cost reduction has been established. The [benchmark](benchmark.md) that can show one is ready to run.
 
 The earlier v1.3 pilot required routing before each change. Both groups passed all 30 scripted tasks. Codex reported 2,675,790 input tokens including cache reads with routing versus 2,147,837 in the control, a 24.6% increase. Seven sessions attempted a graph key as a local path. That finding motivated checkout paths and selective delivery. The earlier tasks were single-file edits with one pair per task. Results do not establish a dollar cost or cross-client effect. Use [paired measurements](measurement.md) with new tasks and separate results for each client.

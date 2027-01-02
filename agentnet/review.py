@@ -7,14 +7,14 @@ from contextlib import closing
 from datetime import date, datetime, timezone
 import getpass
 import hmac
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 import json
 import re
 import secrets
+import sqlite3
 import sys
 from threading import Lock, Thread
-import webbrowser
 
 from .features import canonical
 from .intake import save
@@ -100,7 +100,8 @@ class Session:
 def serve(session, port=0):
     """Return a running server and its private address."""
     key = secrets.token_urlsafe(24)
-    page = files("agentnet").joinpath("review.html").read_text("utf8").encode()
+    read = lambda name: files("agentnet").joinpath(name).read_text("utf8")
+    page = read("review.html").replace("/*REVIEW*/", read("review.js")).encode()
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -146,23 +147,27 @@ def serve(session, port=0):
                 result, status = session.decide(json.loads(body)), 200
             except (ValueError, TypeError, KeyError) as error:
                 result, status = dict(error=str(error) if isinstance(error, ValueError) else "Unexpected request"), 400
+            except sqlite3.OperationalError:
+                result, status = dict(error="The index is busy. Try again in a moment"), 503
             self.reply(status, canonical(result).encode())
 
-    server = HTTPServer(("127.0.0.1", port), Handler)
+    # One idle browser connection must not block the next request.
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
     # The key stays in the fragment, which browsers never send to a server.
     return server, f"http://127.0.0.1:{server.server_port}/#{key}"
 
 
 def run(path, who=None, browser=True, port=0):
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        raise ValueError("Approval is a human step. Start review from your own terminal")
+    from .app import person, show
+    person()
     session = Session(path, who or getpass.getuser())
     if not session.cards:
         return dict(approved=0, waiting=0, next="Nothing to review. Add or connect documents, then run sync.")
     server, address = serve(session, port)
     print(f"Review {len(session.cards)} proposals at\n  {address}\nPress Ctrl+C or choose Finish when you are done.", file=sys.stderr, flush=True)
     if browser:
-        webbrowser.open(address)
+        show(address)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

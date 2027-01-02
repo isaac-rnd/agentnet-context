@@ -1,17 +1,19 @@
 """Single-operator durable snapshot and vector index. A failed refresh closes reads."""
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 from . import __version__
 from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
-from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
+from . import links, redact, retrieve, scan
+from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history, touched
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS endpoint(kind TEXT,contract TEXT,role TEXT,origin TEXT,line INTEGER,rev TEXT);
@@ -40,6 +42,15 @@ CREATE INDEX IF NOT EXISTS origin_idx ON node(origin);
 CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
 CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
 CREATE INDEX IF NOT EXISTS incoming ON edge(dst);
+CREATE TABLE IF NOT EXISTS link(src TEXT,rel TEXT,dst TEXT,basis TEXT,conf REAL,PRIMARY KEY(src,rel,dst));
+CREATE INDEX IF NOT EXISTS link_in ON link(dst);
+CREATE TABLE IF NOT EXISTS outline(origin TEXT PRIMARY KEY,rev TEXT,data TEXT);
+CREATE TABLE IF NOT EXISTS unit(rid INTEGER PRIMARY KEY,id TEXT UNIQUE,node TEXT,origin TEXT,kind TEXT,name TEXT,place TEXT,line INTEGER);
+CREATE INDEX IF NOT EXISTS unit_origin ON unit(origin);
+CREATE INDEX IF NOT EXISTS unit_name ON unit(name);
+CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(name,place,body,tokenize='porter unicode61');
+CREATE TABLE IF NOT EXISTS past(sha TEXT PRIMARY KEY,tickets TEXT,data TEXT);
+CREATE TABLE IF NOT EXISTS cleaned(origin TEXT PRIMARY KEY,rev TEXT,text TEXT);
 CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY,payload TEXT,expires REAL,used REAL);
 """ + collect.SCHEMA
 
@@ -106,7 +117,8 @@ def config(path):
         if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] in ("policy", "doc")}
                 and not collect.covers(cfg,r["source"],"policy")):
             raise ValueError("Unknown policy source")
-        if not (r["field"] and r["owner"] and (r["tickets"] or targets) and
+        # Without code or a ticket, a rule that a person approved on the review screen is matched by its words.
+        if not (r["field"] and r["owner"] and (r["tickets"] or targets or r.get("approved_by")) and
                 re.fullmatch("[0-9a-f]{64}", r["sha256"]) and
                 dt.date.fromisoformat(r["from"]) < dt.date.fromisoformat(r["until"])):
             raise ValueError("Rule needs an owner, digest, field, scope and valid interval")
@@ -132,6 +144,27 @@ def config(path):
     elif "principal" in cfg or "_expires" in cfg or "_grant" in cfg:
         raise ValueError("Configure an access_file for this principal")
     return cfg
+
+
+@contextmanager
+def locked(path):
+    """One writer at a time across programs, so that a check and the save that follows it belong together."""
+    folder = Path.home()/".agentnet"/"locks"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(folder/digest(str(Path(path).resolve()))[:24], "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def connect(path):
@@ -202,8 +235,15 @@ def store_sections(db, records, batch, changed, removed):
     return delta
 
 
+def made():
+    """Identify the code that reads files into the index. Another version may leave parts of it empty."""
+    return digest([__version__, scan.REVISION, links.REVISION, documents.REVISION, facts.REVISION, redact.REVISION])
+
+
 def require_fresh(db, cfg):
     st = state(db)
+    if st.get("ready") and st.get("made") != made():
+        raise ValueError("Another version of AgentNet read this project. Run agentnet sync once to read it again.")
     if not st.get("ready") or time.time() >= st["expires"] or st["stamp"] != inventory(cfg)[2]:
         raise ValueError("Index unavailable or stale. Operator must run sync.")
     return st
@@ -225,8 +265,12 @@ def retained(db, origin, revision):
     raise ValueError("A connected record must be read again. Run sync.")
 
 
-def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local=False):
+def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local=False, cleaned=None):
     batch = {}
+    # Cleaning a file is slow, so a file with the same content keeps its earlier result.
+    cleaned = {} if cleaned is None else cleaned
+    usable = old.get("cleaning") == redact.REVISION
+    known = {r[0]: (r[1], r[2]) for r in db.execute("SELECT origin,rev,text FROM cleaned")} if usable else {}
     verified = set()
     actions = {} if local else feeds.plan(cfg,old,getter or connectors.request,started,checkpoints,verified)
     for origin,path in files.items():
@@ -239,10 +283,19 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes,
             raw = text.encode()
         else:
             text = raw.decode("utf-8", errors="replace")
-        if SENSITIVE_PATTERN.search(text) or "\x00" in text:
-            if origin.startswith("src/"):
+        if origin.startswith("src/"):
+            if SENSITIVE_PATTERN.search(text) or "\x00" in text:
                 raise ValueError("Record looks sensitive or binary")
-            continue
+        else:
+            rev = digest(raw)
+            if origin in known and known[origin][0] == rev:
+                cleaned[origin] = (rev, text := known[origin][1])
+            elif not usable or origin in known or old.get("versions", {}).get(origin) != rev:
+                before, text = text, None if "\x00" in text else redact.clean(path.name, text)
+                if text != before:
+                    cleaned[origin] = (rev, text)
+            if text is None:
+                continue
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
         if "provider" in s and local:
@@ -283,15 +336,28 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes,
     return batch
 
 
+def record_commits(db, cfg, refs):
+    """Which functions each ticket's commits changed. A commit never changes, so it is read once."""
+    known = dict(db.execute("SELECT sha,data FROM past"))
+    db.execute("DELETE FROM past")
+    db.executemany("INSERT INTO past VALUES(?,?,?)", [
+        (sha, canonical(found), known.get(sha) or canonical(touched(cfg["_root"], sha, paths))) for sha, (found, paths) in refs.items()])
+
+
 def rebuild(db, cfg, batch, old, changed_model):
     records = {"src/"+s["id"]:s for s in cfg.get("sources",[])}
+    if changed_model:
+        # Everything is read again. Emptying the tables is far quicker than removing each record from the text index.
+        for table in ("node", "ft", "full_unit", "syntax_unit", "unit", "words", "outline"):
+            db.execute("DELETE FROM " + table)
     changed = {k for k in batch if changed_model or batch[k][1] != old.get(k)}
     removed = old.keys() - batch.keys()
-    for origin in sorted(changed | removed):
+    for origin in sorted(changed | removed) if not changed_model else ():
         for key, in db.execute("SELECT id FROM node WHERE origin=?", (origin,)).fetchall():
             db.execute("DELETE FROM full_unit WHERE id=?", (key,))
             db.execute("DELETE FROM ft WHERE id=?", (key,))
         db.execute("DELETE FROM node WHERE origin=?", (origin,))
+        retrieve.forget(db, origin)
         db.execute("DELETE FROM syntax_unit WHERE origin=?", (origin,))
     # Validate dimensions against retained vectors as well as newly inserted batches.
     existing = db.execute("SELECT length(vec) FROM node LIMIT 1").fetchone()
@@ -327,7 +393,11 @@ def rebuild(db, cfg, batch, old, changed_model):
                 parts, unit = syntax.extract(origin, text)
                 db.execute("INSERT INTO syntax_unit VALUES(?,?)", (origin, canonical(unit)))
             else:
-                parts = parse(origin, text)
+                parts = list(parse(origin, text))
+        parts = list(parts)
+        kind = records[origin]["kind"] if origin in records else parts[0][0] if len(parts) == 1 else ""
+        if not origin.startswith("git/"):
+            retrieve.store(db, origin, retrieve.units(origin, kind, records, documents.sections(text) if origin in records or kind == "doc" else (), parts))
         for kind, name, line, content in parts:
             key = origin if origin in records else f"{origin}:{line}#{name}"
             if kind in ("symbol","test") and 1800<len(content)<=10000:
@@ -342,7 +412,8 @@ def rebuild(db, cfg, batch, old, changed_model):
         db.execute("DELETE FROM edge")
         nodes = list(db.execute("SELECT id,kind,name,body,origin FROM node"))
         parsed = {p: json.loads(data) for p, data in db.execute("SELECT * FROM syntax_unit")}
-        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes, parsed))
+        python = links.python_links(db, batch, db.execute("SELECT id,kind,name,body,origin,line FROM node").fetchall(), True)
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes, parsed, [x[:3] for x in python if x[4] >= .7 and x[1] in ("possible_call", "reads_config_key")]))
         symbols = db.execute("SELECT id,kind,name,body,origin,line FROM node")
         if cfg.get("parser") == "tree-sitter":
             keys = {(p, line, name): key for key, _, name, _, p, line in symbols if not key.endswith("~part")}
@@ -350,7 +421,10 @@ def rebuild(db, cfg, batch, old, changed_model):
         else:
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
         db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", collect.links(db))
-    return len(changed),len(removed),store_sections(db,records,batch,changed,removed)
+    moved = store_sections(db,records,batch,changed,removed)
+    if changed or removed:
+        retrieve.connect_all(db, python, batch)
+    return len(changed),len(removed),moved
 
 
 def sync(path, getter=None, local=False):
@@ -374,7 +448,7 @@ def sync(path, getter=None, local=False):
             # One transaction. Readers keep the previous index until this commits, and a failure changes nothing.
             cfg = config(path)
             distant = connectors.remote(cfg)
-            if old.get("ready") and started < old["expires"] and old["stamp"] == inventory(cfg)[2]:
+            if old.get("ready") and started < old["expires"] and old.get("made") == made() and old["stamp"] == inventory(cfg)[2]:
                 # Another agent refreshed while this one waited.
                 db.rollback()
                 return dict(snapshot=old["snapshot"], changed=0)
@@ -393,20 +467,20 @@ def sync(path, getter=None, local=False):
             if digest(cfg.get("collections",[])) != staged["config"]:
                 raise ValueError("Connected collections changed during sync. Retry.")
         head, files, stamp = inventory(cfg)
-        validators, checkpoints, notes = {}, {}, {}
+        validators, checkpoints, notes, cleaned = {}, {}, {}, {}
         try:
-            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local)
+            batch = gather(cfg, files, getter, db, old, validators, checkpoints, started, notes, local, cleaned)
         except Exception:
             if "permission_seconds" in cfg:
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
+                    for table in ("ft", "node", "edge", "cleaned", "link", "unit", "words", "outline", "past", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
-        model = digest([__version__, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
+        model = digest([__version__, scan.REVISION, links.REVISION, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
                         [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])
@@ -424,9 +498,14 @@ def sync(path, getter=None, local=False):
         # Collected records join retrieval. Only the manifest decides what governs.
         wide = dict(cfg, sources=cfg.get("sources",[])+specs)
         if (head["main"] if isinstance(head, dict) else head) != "folder":
-            batch.update(history(wide, batch))
+            refs = {}
+            batch.update(history(wide, batch, refs))
+            record_commits(db, cfg, refs)
         versions = {k:v[1] for k,v in batch.items()}
         changed,removed,sections = rebuild(db,wide,batch,old.get("versions",{}),model!=old.get("model"))
+        db.execute("DELETE FROM cleaned")
+        db.executemany("INSERT INTO cleaned VALUES(?,?,?)", [(k, *v) for k, v in cleaned.items()])
+        skipped = sorted(k.partition("/")[2] for k, v in cleaned.items() if v[1] is None)
         from .topology import reconcile
         reconciliation=reconcile(db,batch)
         if inventory(config(path))[2] != stamp:
@@ -464,16 +543,22 @@ def sync(path, getter=None, local=False):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(made=made(), cleaning=redact.REVISION, skipped=len(skipped), remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
+        exposed = [k for k, v in old.get("collected", {}).items() if "Invalid header value" in str(v.get("error"))]
+        if exposed:
+            # Earlier versions stored the text of this error, which repeats the malformed token. Rewrite the file.
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         bulk = {"src/"+s["id"] for s in specs}
-        return dict(collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
+        return dict(**({"replace_token": exposed} if exposed else {}), collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
                     deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions and k not in gathered),
                     access=access,snapshot=snapshot,sections=sections,notes={k:v for k,v in notes.items() if "src/"+k not in bulk},provider=cfg["provider"],head=head,changed=changed,removed=removed,
-                    indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
+                    indexed=len(versions),**({"skipped":dict(reason="may hold a secret",total=len(skipped),files=skipped[:20])} if skipped else {}),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],
                     edges=db.execute("SELECT COUNT(*) FROM edge").fetchone()[0],
                     records={k:v for k,v in versions.items() if k.startswith("src/") and k not in bulk})

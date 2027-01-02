@@ -5,7 +5,7 @@ import re
 
 from .collect import tickets as collected
 from .engine import node
-from .features import canonical, count, digest
+from .features import canonical, count, digest, written
 from . import notes as people
 from .focus import focus
 from .planning import build
@@ -39,12 +39,13 @@ def choose(db,cfg,task,noted=()):
     # Never guess at ambiguous symbols or suppress an explicit guard.
     # Avoid treating either half of a hyphenated English phrase as a symbol.
     names=sorted(set(re.findall(r"(?<![\w$-])[\w$]+(?![\w$-])",task)))
+    names=[n for n in names if written(n,task)] or ([""] if re.search(r"\.(?:py|[cm]?[jt]sx?|java|rs|go|md|sql)\b",task) else [])
     if not names or len(names)>100 or not EDIT.search(task):
         return "discovery",None
     fields=",".join("?" for _ in names)
     hits=list(db.execute(f"""SELECT id,name,origin FROM node WHERE kind IN ('symbol','test')
          AND name IN ({fields}) AND id NOT LIKE '%~part' ORDER BY id LIMIT 2""",names))
-    paths=set(re.findall(r"(?<![\w./-])(?:[\w.-]+/)*[\w.-]+\.(?:py|ts|tsx|js|java|rs|go|md|sql)\b",task))
+    paths=set(re.findall(r"(?<![\w./-])(?:[\w.-]+/)*[\w.-]+\.(?:py|[cm]?[jt]sx?|java|rs|go|md|sql)\b",task))
     if len(paths)>1 or len(hits)>1:
         return "discovery",None
     if hits:

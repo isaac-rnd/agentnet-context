@@ -7,12 +7,16 @@ from pathlib import Path
 import re
 from textwrap import dedent
 
+from . import web
 from .connectors import remote
 from .behavior import binding, check, diff, reviewed, read_json
 from .engine import fit, node, resolve
 from .features import canonical
 from .scan import SENSITIVE_PATTERN
 from .store import config, connect, governing, require_fresh
+
+# Files whose comparisons with a number can be read.
+CHECKED = (".py", *web.WEB)
 
 
 def record(path,ticket,scope,field,until,text,output):
@@ -87,11 +91,11 @@ def guards(db,cfg,st,ticket,scope,rules):
         item.update(source=rule["id"],revision=spec["revision"],owner=rule["owner"],quote=marker,
                     variable=spec["variable"],expected=[spec["operator"],value])
         row = node(db,spec["target"])
-        if (not row or row["kind"]!="symbol" or not row["origin"].endswith(".py")
+        if (not row or row["kind"]!="symbol" or not row["origin"].endswith(CHECKED)
                 or node(db,row["id"]+"/1~part")):
             yield dict(item,reason="Review the code anchor")
             continue
-        found = comparisons(row).get(spec["variable"])
+        found = comparisons(row,constants(db,row)).get(spec["variable"])
         if found:
             yield dict(item,status="match" if found[0]==item["expected"] else "drift",
                        observed=found[0],line=found[1],code_revision=row["rev"])
@@ -99,8 +103,16 @@ def guards(db,cfg,st,ticket,scope,rules):
         yield dict(item,reason="Require one supported literal comparison")
 
 
-def comparisons(row):
-    """Variables compared with one whole number in an if condition, as {name: ([operator, value], line)}."""
+def constants(db,row):
+    """Whole numbers that the same file names once at its top, as {NAME: [value, line]}."""
+    held = db.execute("SELECT data FROM outline WHERE origin=?",(row["origin"],)).fetchone()
+    return (json.loads(held[0]) or {}).get("numbers",{}) if held else {}
+
+
+def comparisons(row,numbers=()):
+    """Variables compared with one whole number in an if condition or a return, as {name: ([operator, value], line)}."""
+    if row["origin"].endswith(web.WEB):
+        return web.comparisons(row["body"],row["line"],numbers)
     try:
         fn = ast.parse(dedent(row["body"])).body[0]
     except (SyntaxError,IndexError,RecursionError,ValueError):
@@ -109,15 +121,17 @@ def comparisons(row):
     if isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):
         # A single literal comparison inside an if condition of this function.
         stack = list(fn.body)
+        # A name that the function assigns itself is not the constant at the top of the file.
+        local = {n.id for n in ast.walk(fn) if isinstance(n,ast.Name) and not isinstance(n.ctx,ast.Load)}|{n.arg for n in ast.walk(fn) if isinstance(n,ast.arg)}
         while stack:
             n = stack.pop()
             if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef,ast.Lambda)):
                 continue
             stack.extend(ast.iter_child_nodes(n))
-            if isinstance(n,ast.If):
+            if isinstance(n,(ast.If,ast.Return)) and (test := n.test if isinstance(n,ast.If) else n.value) is not None:
                 # Negation and disjunction can invert or bypass a comparison.
-                terms = n.test.values if isinstance(n.test,ast.BoolOp) and isinstance(n.test.op,ast.And) else [n.test]
-                for comp in ast.walk(n.test):
+                terms = test.values if isinstance(test,ast.BoolOp) and isinstance(test.op,ast.And) else [test]
+                for comp in ast.walk(test):
                     if isinstance(comp,ast.Compare) and isinstance(comp.left,ast.Name):
                         matches.setdefault(comp.left.id,[]).append(comp if comp in terms else None)
     result = {}
@@ -127,6 +141,8 @@ def comparisons(row):
             op,rhs = OPS.get(type(comp.ops[0])),comp.comparators[0]
             if op and isinstance(rhs,ast.Constant) and type(rhs.value) is int:
                 result[name] = ([op,rhs.value],row["line"]+comp.lineno-1)
+            elif op and isinstance(rhs,ast.Name) and rhs.id in numbers and rhs.id not in local:
+                result[name] = ([op,numbers[rhs.id][0]],numbers[rhs.id][1])
     return result
 
 
@@ -150,7 +166,7 @@ def rule_checks(db,rules):
                 re.findall(r"(?<!\w)-?\d+(?:\.\d+)?",spec["quote"])!=[str(spec["expected"])]):
             yield dict(item,reason="Review the policy anchor")
             continue
-        found = comparisons(row).get(spec["variable"]) if row and row["origin"].endswith(".py") else None
+        found = comparisons(row,constants(db,row)).get(spec["variable"]) if row and row["origin"].endswith(CHECKED) else None
         if not found:
             yield dict(item,reason="Review the code anchor")
             continue

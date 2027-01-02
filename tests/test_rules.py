@@ -2,6 +2,7 @@ from contextlib import closing, redirect_stderr, redirect_stdout
 import http.client
 import io
 import json
+import os
 from pathlib import Path
 import random
 import tempfile
@@ -10,7 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from agentnet import facts, proposals, review
+from agentnet import app, facts, governance, proposals, review
 from agentnet.adaptive import assist
 from agentnet.cli import main
 from agentnet.store import config, connect, sync
@@ -146,6 +147,18 @@ class TestProposals(Workspace):
         check = self.cards()["RET"]["checks"][0]
         self.assertEqual((check["target"], check["operator"], check["expected"], check["observed"]), ("repo/returns.py#refund", ">", 30, [">", 14]))
 
+    def test_a_named_constant_is_read_through(self):
+        for code, seen in (("LIMIT = 14\n\n\ndef refund(order, days):\n    if days > LIMIT:\n        return None\n    return order.total\n", ([">", 14], 1)),
+                           ("LIMIT = 14\n\n\ndef refund(order, days):\n    return days <= LIMIT\n", (["<=", 14], 1)),
+                           ("LIMIT = 14\nLIMIT = 20\n\n\ndef refund(order, days):\n    if days > LIMIT:\n        return None\n", None),
+                           ("LIMIT = 14\n\n\ndef refund(order, days):\n    LIMIT = 3\n    if days > LIMIT:\n        return None\n", None)):
+            with self.subTest(code):
+                self.write("code/returns.py", code)
+                sync(self.path)
+                with closing(connect(self.path)) as db:
+                    row = governance.locate(db, "repo/returns.py#refund")
+                    self.assertEqual(governance.comparisons(row, governance.constants(db, row)).get("days"), seen)
+
     def test_unrelated_pages_get_no_code(self):
         self.write("returns.md", "# Travel\n\nHotel bookings must use the corporate portal.\n")
         sync(self.path)
@@ -227,11 +240,11 @@ class TestApproval(Workspace):
         self.assertEqual((reply["mode"], reply["context"]["checks"][0]["status"]), ("policy", "drift"))
 
     def test_a_governed_file_is_never_waved_through(self):
-        self.assertEqual(assist(self.path, "Rename a variable in refund")["status"], "bypass")
+        self.assertEqual(assist(self.path, "Rename a variable in refund()")["status"], "bypass")
         session = review.Session(self.path, "Maya")
         session.decide(self.choice(id=self_id(session, "RET"), targets=["repo/returns.py#refund"], field="refund_days"))
         sync(self.path)
-        reply = assist(self.path, "Rename a variable in refund")
+        reply = assist(self.path, "Rename a variable in refund()")
         self.assertEqual((reply["status"], reply["context"]["checks"][0]["status"]), ("inspect", "drift"))
 
     def test_an_edit_pauses_the_rule_until_it_is_reviewed_again(self):
@@ -294,7 +307,7 @@ class TestApproval(Workspace):
 
     def test_manifest_rules_are_validated(self):
         rule = self.approve()
-        for change in (dict(targets=["dispatch.py"]), dict(targets="x"), dict(targets=[], check=None), dict(check=dict(rule["check"], expected="45")),
+        for change in (dict(targets=["dispatch.py"]), dict(targets="x"), dict(targets=[], check=None, approved_by=""), dict(check=dict(rule["check"], expected="45")),
                        dict(check=dict(rule["check"], target="repo/a.py#b")), dict(check=dict(rule["check"], extra=1))):
             document = json.loads(self.path.read_text())
             document["rules"] = [dict(rule, **change)]
@@ -377,7 +390,9 @@ class TestScreen(Workspace):
             Thread(target=lambda: (time.sleep(.2), server.shutdown()), daemon=True).start()
             return server, address
         review_serve = review.serve
-        with patch.object(review, "serve", reviewer), patch("sys.stdin", Terminal()), patch("sys.stderr", Terminal()):
+        # These tests may run inside an agent, where approving is refused.
+        plain = patch.dict(os.environ, dict.fromkeys(app.AGENT_SHELLS, ""))
+        with plain, patch.object(review, "serve", reviewer), patch("sys.stdin", Terminal()), patch("sys.stderr", Terminal()):
             result = review.run(self.path, "Maya", browser=False)
         self.assertEqual((result["approved"], result["left"]), (1, 2))
         self.assertEqual(assist(self.path, "Change signal_delay")["status"], "inspect")

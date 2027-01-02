@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased · Connected business knowledge
+## 1.5.0 · Connected context
+
+**After you upgrade:** run the installer again with `--agents`, then restart your agents. The first sync reads the whole project again.
+
+- [One page for everything](docs/start.md). `agentnet app` connects services, takes documents, shows why things are linked, and lets you approve rules.
+- **Fewer wrong rules.** A question that had nothing to do with your rules used to receive all of them. It now receives none. A weak match gives only the name of a rule.
+- **More of the right code.** Pages, tickets, tests, past changes and functions are now linked, each with a reason. For [867 real changes](docs/evaluation.md#real-change-requests), answers named a function that was then edited 364 times, up from 158.
+- **JavaScript and TypeScript are read properly.** Methods, arrow functions, React components, routes and tests are found in .js, .jsx, .mjs, .cjs, .ts and .tsx files, and their calls are linked. Before, most of them were missing. Number checks work there too. Go methods and Rust `pub fn` are also found.
+- **Links across services.** The address of a Confluence page in a Jira ticket links the two. A page that names a file leads to its code.
+- **Connect with less typing.** `agentnet connect SERVICE --list` shows what your token can read, and `agentnet doctor` tests every step. Bitbucket pull requests can be connected as a whole.
+- **Connector fixes.** A first GitHub sync could return nothing. An expired Jira token looked like an empty project. A temporary GitHub limit removed pages. A certificate problem was reported as a token problem. Company proxies are supported.
+- A badly formatted token could be repeated in an error that was saved on your computer. It is now deleted on the next sync, which tells you to replace the token.
+- A Python file that mentions a password is no longer left out. Only the value is hidden.
+- PDF files keep their headings, so one section can be approved. **Rules from a PDF ask for a new review.**
+- Drop several files at once. Two files with the same name and another format no longer collide.
+- Rules can be approved without code, and show who approved them.
+- When a page may hold a rule that nobody approved, the answer names the page.
+- Checks follow a number that is named once at the top of a file.
+- Answers over MCP are shorter. Commands answer in sentences in a terminal, and in JSON for programs.
+- Two programs that save at the same time no longer lose an approval.
+- A [benchmark](docs/benchmark.md) for the cost of an accepted change. It has not been run with a real model, so we claim no savings.
+
+**Also new since 1.4.0**
+
 
 - New, shorter [README](README.md), [setup guide](docs/start.md) and [documents guide](docs/connectors.md). Advanced material moved to its own pages.
 - Commands find your project from the folder you are in, so you no longer need `-p` or `-c`.

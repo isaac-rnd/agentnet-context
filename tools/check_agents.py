@@ -71,13 +71,13 @@ def packets(body):
         elif isinstance(value, list):
             for v in value:
                 visit(v)
-        elif isinstance(value, str) and '"snapshot"' in value and '"mode"' in value:
+        elif isinstance(value, str) and '"snapshot"' in value and '"status"' in value:
             try:
                 data, _ = json.JSONDecoder().raw_decode(value[value.index("{"):])
             except ValueError:
                 return
             if isinstance(data, dict):
-                found.append(data) if "mode" in data else visit(data)
+                found.append(data) if "status" in data and "snapshot" in data else visit(data)
     visit(body)
     return found
 
@@ -175,12 +175,12 @@ def check(client):
         command, extra = RUN[client](model.url)
         session = run(command, **extra)
         first, second = (model.answers+[{}, {}])[:2]
-        state = lambda p: (p.get("context", {}).get("checks") or [{}])[0].get("status")
+        state = lambda p: (p.get("checks") or [{}])[0].get("status")
         elsewhere = Model(other)
         command, extra = RUN[client](elsewhere.url)
         run(command, other, **extra)
-        checks = dict(rule_reached_model="45 minutes" in json.dumps(first.get("prefix", {})), found_drift=state(first) == "drift",
-                      team_note_reached_model="reroute a van" in json.dumps(first.get("context", {}).get("team_notes", {})), sees_edit_in_same_session=state(second) == "match", told_when_to_use=model.guided, repeat_is_safe=again == "already connected",
+        checks = dict(rule_reached_model="45 minutes" in json.dumps(first.get("rules", [])), found_drift=state(first) == "drift",
+                      team_note_reached_model="reroute a van" in json.dumps(first.get("notes", [])), sees_edit_in_same_session=state(second) == "match", told_when_to_use=model.guided, repeat_is_safe=again == "already connected",
                       silent_in_other_projects=bool(elsewhere.requests) and not any("adaptive_context" in r for r in elsewhere.requests))
         removed = json.loads(run([*agentnet, "agents", "remove", client]).stdout)["agents"][0]["status"]
         listed = run([client, "mcp", "list"])

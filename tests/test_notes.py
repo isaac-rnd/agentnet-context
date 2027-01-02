@@ -95,9 +95,9 @@ class TestNotes(Workspace):
     def test_a_noted_function_is_not_waved_through(self):
         self.write("code/plain.py", "def plain(x):\n    return x\n")
         sync(self.path)
-        self.assertEqual(assist(self.path, "Rename a variable in plain")["status"], "bypass")
+        self.assertEqual(assist(self.path, "Rename a variable in plain()")["status"], "bypass")
         self.add("A customer script calls this by name.", code="plain")
-        self.assertEqual(said(assist(self.path, "Rename a variable in plain")), ["A customer script calls this by name."])
+        self.assertEqual(said(assist(self.path, "Rename a variable in plain()")), ["A customer script calls this by name."])
 
     def test_many_notes_never_push_out_the_rule(self):
         for i in range(12):

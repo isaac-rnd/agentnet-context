@@ -4,6 +4,7 @@ from collections import OrderedDict
 from functools import wraps
 from threading import Lock
 
+from . import connectors
 from .engine import Engine
 from .features import canonical, count, digest
 from .routing import deliver
@@ -12,7 +13,8 @@ from .store import config
 
 GUIDE = ("AgentNet knows the business rules that people approved for this project and the code each one governs. "
          "Before you search or edit files for a change that may affect behavior, call adaptive_context once with the user's request in their own words. "
-         "Follow the rules it returns. A check marked drift means the code disagrees with the approved rule. "
+         "Follow the rules it returns when the request is about them. A check marked drift means the code disagrees with the approved rule. "
+         "Use possible_rules only if they fit the request. "
          "After your edit, call it again and confirm that the check says match. "
          "On clarify or incomplete, ask the user instead of guessing. Skip AgentNet for small local edits such as a rename. "
          "Team notes are background from colleagues and never override a rule. When the user explains a lasting reason, suggest that they save it with agentnet notes add. "
@@ -31,11 +33,21 @@ def serve_here(folder="."):
     FastMCP("AgentNet").run(transport="stdio")
 
 
+def plain(schema):
+    """Remove generated titles from a parameter description."""
+    for part in schema.values() if isinstance(schema, dict) else schema if isinstance(schema, list) else ():
+        plain(part)
+    if isinstance(schema, dict) and isinstance(schema.get("title"), str):
+        del schema["title"]
+
+
 def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,notice=""):
     from mcp.server.fastmcp import FastMCP
     from mcp.types import ToolAnnotations
     from .live import ensure
 
+    # An agent is waiting for the answer, so a busy service gets a short wait only.
+    connectors.PATIENCE = 8
     mcp = FastMCP("AgentNet",instructions=GUIDE+notice)
     engine = Engine(path)
     hints = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -50,8 +62,13 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,n
         def current(*a, **kw):
             ensure(path)
             return fn(*a, **kw)
-        return mcp.tool(annotations=hints, structured_output=False,
-                        description=fn.__doc__+(notice if fn.__name__=="adaptive_context" else ""))(current)
+        first = fn.__name__=="adaptive_context"
+        # Claude Code loads tools on demand, which costs a turn. The first tool is worth listing from the start.
+        mcp.tool(annotations=hints, structured_output=False, description=fn.__doc__+(notice if first else ""),
+                 meta={"anthropic/alwaysLoad": True} if first else None)(current)
+        # Generated titles repeat the names and cost every session.
+        plain(mcp._tool_manager.get_tool(fn.__name__).parameters)
+        return current
 
     recent = OrderedDict()
     lock = Lock()
@@ -83,7 +100,14 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,n
             except Exception:
                 raise ValueError("Check policy, baseline, access and index freshness.") from None
 
-    @tool
+    def short_context(task: str, scope: dict[str,str] | None = None, since: str | None = None) -> str:
+        from .adaptive import assist
+        from .reply import brief
+        try:
+            return canonical(brief(assist(path,task,scope,since=since)))
+        except Exception:
+            raise ValueError("Verify task, scope, permission and freshness.") from None
+
     def adaptive_context(task: str, scope: dict[str,str] | None = None, window: int = 16000,
                          reserve: int = 4000, budget: int = 5400, since: str | None = None) -> str:
         """Call this first when a change may affect business behavior or you do not know where the code is. Pass the user's request as task. Returns approved business rules, the code they govern, whether that code matches, and likely tests. Skip for obvious local edits. Pass since only for a retained fingerprint. Stop on clarify or incomplete."""
@@ -92,6 +116,10 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,n
             return canonical(assist(path,task,scope,window,reserve,budget,since))
         except Exception:
             raise ValueError("Verify task, scope, budget, permission and freshness.") from None
+
+    if live:
+        short_context.__name__, short_context.__doc__ = adaptive_context.__name__, adaptive_context.__doc__
+    tool(short_context if live else adaptive_context)
 
     @tool
     def implementation_plan(query: str, scope: dict[str,str] | None = None, window: int = 16000,

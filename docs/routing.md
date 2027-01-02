@@ -51,16 +51,16 @@ Passing a receipt for an identical result can return repeated and a reuse hint. 
 
 ## What was measured
 
-On RET-42, the [scripted replay](routing.json) reconstructed the ticket, current rules, all nine examples and evidence after an unchanged read, an edit and a removal. The unchanged response used about 805 local units with a receipt versus 1,567 for another full routed read. The edit sent one evidence row. Receipts, snapshots and dates can slightly affect counts. The full routed response includes bookkeeping, so prefer a plain brief for a single read when the strategy is already known.
+On RET-42, the [scripted replay](routing.json) reconstructed the ticket, current rules, all nine examples and evidence after an unchanged read, an edit and a removal. The unchanged response used about 807 local units with a receipt versus 1,570 for another full routed read. The edit sent one evidence row. Receipts, snapshots and dates can slightly affect counts. The full routed response includes bookkeeping, so prefer a plain brief for a single read when the strategy is already known.
 
 | Method | First place | Top ten | Total local units |
 |---|---:|---:|---:|
-| Lexical | 14/24 | 18/24 | 140,673 |
-| Flat hybrid | 13/24 | 19/24 | 141,321 |
-| Graph | 13/24 | 18/24 | 141,545 |
-| Routed | 16/24 | 18/24 | 107,631 |
+| Lexical | 14/24 | 18/24 | 140,706 |
+| Flat hybrid | 13/24 | 19/24 | 141,157 |
+| Graph | 18/24 | 22/24 | 140,687 |
+| Routed | 16/24 | 18/24 | 108,009 |
 
-The 24 definition questions cover Flask, Jinja2 and pytest source distributions. The original 12 are joined by six new prose questions and six exact identifiers. Direct identifier routing drove most of the reduction. Flat hybrid found one additional target in the first ten. All modes used a 6,000-unit ceiling with the default hash encoder. The test checks file, line and function name. It measures response size and lookup rank only. The set is small and author-selected. There are no live client costs or patch acceptance measurements here.
+The 24 definition questions cover Flask, Jinja2 and pytest source distributions. The original 12 are joined by six new prose questions and six exact identifiers. Direct identifier routing drove most of the reduction. Graph search found the most targets. Before version 1.5 it found 18 and ranked 13 first. All modes used a 6,000-unit ceiling with the default hash encoder. The test checks file, line and function name. It measures response size and lookup rank only. The set is small and author-selected. There are no live client costs or patch acceptance measurements here.
 
 ```sh
 python tools/eval_routing.py

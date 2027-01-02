@@ -10,31 +10,12 @@ import re
 
 from . import collect, facts
 from .engine import node, walk
-from .features import digest, terms
-from .governance import comparisons
+from .features import COMMON, digest, identifier, keywords, terms
+from .governance import CHECKED, comparisons, constants
 from .inference import primary
 from .store import config, connect, state
 
-COMMON = set("""a an and any are as at be been by can do does for from get has have how if in into is it its may
- must no not of on only or our out shall should so than that the their them then there these they this to until up
- use used using was we were what when where which who will with within without you your all each every after before
- more less least most new set value data test return true false none self name type rule rules policy page""".split())
 OPPOSITE = {">=": "<", "<=": ">", ">": "<=", "<": ">="}
-
-
-def stem(word):
-    for end in ("ies", "es", "s", "ing", "ed"):
-        if word.endswith(end) and len(word)-len(end) >= 4:
-            return word[:-len(end)]
-    return word
-
-
-def keywords(text):
-    return {stem(w) for w in terms(text) if len(w) > 2 and not w.isdigit() and w not in COMMON}
-
-
-def identifier(name):
-    return "_" in name.strip("_") or bool(re.search(r"[a-z][A-Z]", name))
 
 
 def target(row):
@@ -98,9 +79,9 @@ def compare(db, rules, links):
     out = []
     for link in links:
         row = node(db, link["id"])
-        if not row["origin"].endswith(".py") or node(db, row["id"]+"/1~part"):
+        if not row["origin"].endswith(CHECKED) or node(db, row["id"]+"/1~part"):
             continue
-        known = comparisons(row)
+        known = comparisons(row, constants(db, row))
         for rule in rules:
             amounts = [v for v in rule.get("values", []) if type(v["number"]) is int]
             if len(amounts) != 1 or re.findall(r"(?<!\w)-?\d+(?:\.\d+)?", rule["quote"]) != [str(amounts[0]["number"])]:
@@ -235,8 +216,9 @@ def build_rule(card, choice, who, today=None):
     if not start < end or end <= today:
         raise ValueError("The end date must be in the future and after the start date")
     targets, tickets = choice.get("targets", []), choice.get("tickets", [])
-    if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in (targets, tickets)) or not targets and not tickets:
-        raise ValueError("Choose the code or the ticket that this rule governs")
+    if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in (targets, tickets)) or (
+            not targets and not tickets and choice.get("anywhere") is not True):
+        raise ValueError("Choose the code or the ticket that this rule governs, or confirm that it has none")
     if not set(targets) <= {c["target"] for c in card["code"]}:
         raise ValueError("Choose code from the suggested list")
     rule = dict(source=card["source"], section=card["section"], sha256=card["sha256"], tickets=sorted(set(tickets)), field=field, owner=owner,

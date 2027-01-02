@@ -1,7 +1,6 @@
 """Incremental refresh plan for explicitly selected records. All state commits with the index."""
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-import os
 from urllib.parse import unquote, urlencode, urlsplit
 
 from . import connectors
@@ -98,7 +97,7 @@ def plan(cfg, old, getter, started, output, verified):
     for (host, base, auth), selected in groups.items():
         headers = {"Accept":"application/json", "User-Agent":"AgentNet-Context/0.8"}
         if auth:
-            headers["Authorization"] = os.environ[auth]
+            headers["Authorization"] = connectors.credential(auth)
         if "permission_seconds" in cfg:
             connectors.verify_reader(selected[0], getter, headers, verified)
         binding = digest([host, base, headers, selected, cfg.get("_grant"), REVISION])
