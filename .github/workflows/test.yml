@@ -29,3 +29,30 @@ jobs:
       - run: python tools/eval_retrieval.py
       - run: python tools/eval_context.py
       - run: python tools/benchmark.py --files 25 --repeats 1
+  pull-request-check:
+    # Runs the action of this repository on a made-up project, once as a note and once as a stop.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: example
+        run: |
+          python tools/demo_rules.py "$RUNNER_TEMP/shop"
+          echo "base=$(git -C "$RUNNER_TEMP/shop" rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+      - id: note
+        uses: ./
+        with:
+          folder: ${{ runner.temp }}/shop
+          base: ${{ steps.example.outputs.base }}
+      - id: stop
+        continue-on-error: true
+        uses: ./
+        with:
+          folder: ${{ runner.temp }}/shop
+          base: ${{ steps.example.outputs.base }}
+          block: true
+      - env:
+          RECEIPT: ${{ steps.note.outputs.receipt }}
+          STOPPED: ${{ steps.stop.outcome }}
+        run: |
+          test "$STOPPED" = failure
+          python -c 'import json,os; assert json.load(open(os.environ["RECEIPT"]))["counts"] == {"breaks": 1}'

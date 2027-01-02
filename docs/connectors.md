@@ -182,7 +182,7 @@ So expect to dismiss about 3 in 10 suggestions. If a page has no suggestions, it
 
 ### Who can approve?
 
-Only a person at the computer. The app starts from a terminal and refuses to start inside Claude Code, Codex or Copilot. Its address works once, and agents have no tool for approving. Any program running under your account could still edit AgentNet's files, so don't treat this as protection against someone with access to your computer.
+Only a person at the computer. The app starts from a terminal and refuses to start inside Claude Code, Codex or Copilot. Its address works once, and agents have no tool for approving. A rule that [your team shares](team.md) counts as it stands in the last commit. Any program running under your account could still edit AgentNet's files, so don't treat this as protection against someone with access to your computer.
 
 ## Write a reason down once
 

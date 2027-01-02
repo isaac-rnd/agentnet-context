@@ -3,7 +3,7 @@
   "displayName": "AgentNet Context",
   "description": "Explore linked source, tests and business evidence in a private local index.",
   "publisher": "isaac-rnd",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "Apache-2.0",
   "engines": {"vscode": "^1.85.0"},
   "categories": ["Other"],

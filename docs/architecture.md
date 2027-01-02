@@ -49,6 +49,14 @@ The place is stored as a name, such as `shop/returns.py#REFUND_DAYS`, and never 
 
 An agent that can run commands works under your user account. It could write AgentNet's private files directly. So this protects against mistakes, not against an agent that wants to cheat.
 
+## How a shared rule is judged
+
+A shared rule is one Markdown file in `.agentnet/rules`. AgentNet reads it from the last commit, never from the working folder, so an uncommitted edit changes no rule. A file is left out when its sentence and its number contradict each other, when a path leaves the project, when it is a symbolic link, or when it looks like it holds a secret. `agentnet check` names each file that it left out, with the reason.
+
+`agentnet check --base A --head B` reads Git objects only. It takes the rules from A and the numbers from A and B, follows renamed files, and needs no index, network or model. It gives the same receipt on every computer with the same version and day. With 200 rules in a project with 4,750 files, it took 0.9 seconds.
+
+Limits: whoever can commit can change a rule, and a change made in two steps, first the rule and then the code, passes. That is why edits of rules from the last 30 days are listed. This list needs the full Git history. Text from a page or a file is shown as plain text in the summary, so it cannot add links, mention people or start commands of the build server.
+
 ## The local app
 
 `agentnet app` serves one page to this computer only. Its address works once and is exchanged for a key that lives in the page. Requests from another site, another host name or without the key are refused. Tokens stay in memory and are never sent back to the page. The app and the commands take turns when they write, so two of them cannot overwrite each other's approvals.

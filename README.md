@@ -82,6 +82,14 @@ Open **Context** in the app and choose a function, page or ticket. Every link sa
 
 ![The function low_battery, linked to a page, two tickets, a change, a test and two functions](docs/app-context.png)
 
+**Share it with your team**
+
+Choose **Share** next to a rule. It becomes a readable file in your repository, and [one small workflow file](docs/team.md#3-show-it-in-every-pull-request) shows in every pull request when a change leaves an approved number:
+
+| Approved | Before | Now | Where |
+|---|---|---|---|
+| 14 days | 14 days | 30 days | `shop/returns.py:1` |
+
 Something not working? See the [setup guide](docs/start.md#if-something-goes-wrong).
 
 ## What you can add
@@ -110,6 +118,7 @@ Something not working? See the [setup guide](docs/start.md#if-something-goes-wro
 
 - [Set up AgentNet](docs/start.md): every step in detail, updates and removal
 - [Documents, rules and notes](docs/connectors.md): connect sources, approve rules, leave notes
+- [Share rules with your team](docs/team.md): files in the repository, pull requests, a page for everyone
 - [Demos and advanced features](docs/examples.md): try it without a project, check patches, compare results
 - [How it works, privacy and limits](docs/architecture.md)
 - [What's new](CHANGELOG.md) · [Website](https://isaac-rnd.github.io/agentnet-context/)

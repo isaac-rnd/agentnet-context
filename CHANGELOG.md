@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 · Share rules with your team
+
+- **Share an approved rule** as a readable file in your repository. Your colleagues and their agents use it without access to the original page. You can leave the wording out and share only the number. [See the steps](docs/team.md).
+- **See it in every pull request.** A GitHub action shows which approved numbers a change touches, before and after, and marks the line. It uses no AI and judges a change by the rules from before it. It can also stop a change.
+- **A rule counts as it stands in the last commit.** An agent that edits the file changes nothing until someone commits it, and the pull request then shows the edit.
+- **`agentnet whatif refund_window 21`** lists the code, tests and pages that a new number would touch.
+- **`agentnet rulebook`** writes one page with every approved rule, for people who don't read code.
+- A number that was renamed or moved can be linked again in the app. The new place replaces the old one.
+
 ## 1.6.0 · Link a rule to its number
 
 - **Your agent suggests, you approve.** Say "Link our rules to the code". Your agent finds the line for each sentence, AgentNet checks that both exist, and you decide on one clear card. [See the steps](docs/start.md#3-let-your-agent-find-the-numbers).

@@ -208,5 +208,6 @@ Still stuck? [Open an issue](https://github.com/isaac-rnd/agentnet-context/issue
 
 ## Next
 
+- [Share rules with your team](team.md) and see them in every pull request
 - [Connect sources, approve rules and leave notes](connectors.md)
 - [Advanced setup](advanced-setup.md): VS Code, access limits and manual configuration

@@ -130,7 +130,7 @@ def check(r):
 def share(r):
     if "unshared" in r:
         return [f"Removed {r['file']}. Commit the change, so that your team stops using it."]
-    return [f"Wrote {r['file']}"+(" without the words of the page." if r["private"] else "."), "Everyone who can read this repository can read it. Commit it when you are ready.", "Ask the owner of the rule to review changes to this folder."]
+    return [f"Wrote {r['file']}"+(" without the words of the page." if r["private"] else "."), "Everyone who can read this repository can read it. Commit it when you are ready.", *([f"Git leaves this folder out in this project, so add it with: git add -f {r['file']}"] if r.get("ignored") else []), "Ask the owner of the rule to review changes to this folder."]
 
 
 def whatif(r):

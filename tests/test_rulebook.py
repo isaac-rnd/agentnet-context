@@ -149,6 +149,11 @@ class TestShare(Project):
         with self.assertRaisesRegex(ValueError, "No rule"):
             rulebook.share(self.path, "nothing_here")
 
+    def test_a_project_that_leaves_dot_folders_out_gets_a_hint(self):
+        self.assertNotIn("ignored", rulebook.share(self.path, "refund_window"))
+        self.write(".gitignore", ".*\n")
+        self.assertIn("git add -f "+FILE, "\n".join(say.share(rulebook.share(self.path, "refund_window"))))
+
     def test_stop_sharing_and_withdraw(self):
         self.shared()
         rulebook.unshare(self.path, "refund_window")
@@ -232,6 +237,16 @@ class TestChange(Project):
         self.assertEqual(first, again)
         self.assertEqual(len(first["digest"]), 64)
         self.assertNotIn(str(self.base), json.dumps(first))
+
+    def test_a_shortened_history_shows_no_false_edit(self):
+        self.write("shop/returns.py", CODE)
+        self.commit()
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "file://"+str(self.root), str(self.base/"short")], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.base/"short"), "fetch", "-q", "--depth", "2", "origin"], check=True, capture_output=True)
+        found = gate.change(self.base/"short", "HEAD~1", "HEAD")
+        self.assertEqual((found["short_history"], found["recent_rule_edits"], found["counts"]), (True, [], {"breaks": 1}))
+        full = self.change("HEAD")
+        self.assertEqual((len(full["recent_rule_edits"]), full["digest"]), (1, found["digest"]))
 
     def test_code_owners(self):
         for text, want in (("* @a", True), ("/.agentnet/ @a", True), (".agentnet/rules/ @a # all", True), ("/docs/ @a", False), ("* @a\n/.agentnet/", False), ("", False)):

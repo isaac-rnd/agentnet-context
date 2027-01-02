@@ -189,7 +189,16 @@ def share(path, name, private=False):
         raise ValueError("Replace the linked .agentnet folder with a regular one first")
     folder.mkdir(parents=True, exist_ok=True)
     (folder/(name+".md")).write_text(out, encoding="utf8")
-    return dict(shared=name, file=f"{FOLDER}/{name}.md", private=private)
+    return dict(shared=name, file=f"{FOLDER}/{name}.md", private=private, **({"ignored": True} if ignored(cfg["_root"], f"{FOLDER}/{name}.md") else {}))
+
+
+def ignored(root, file):
+    """Some projects leave every folder that starts with a dot out of Git. Then a normal `git add` skips the rule without a word."""
+    import subprocess
+    try:
+        return subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--", file], capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def unshare(path, name):

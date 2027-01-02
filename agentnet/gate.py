@@ -167,18 +167,22 @@ def change(root, base, head=None):
         elif old and new and any(old[k] != new[k] for k in ("checks", "sha256", "owner", "approved_by", "from", "until", "targets")):
             values = lambda r: [plain(["==", c["value"]], c["unit"]) for c in r["checks"]]
             edited.append(dict(rule=name, change="edited", **({"before": values(old), "after": values(new)} if values(old) != values(new) else {})))
+    # In a shortened history the oldest commit seems to add every file, so it says nothing about an edit.
+    cut = Path(root, git(root, "rev-parse", "--git-path", "shallow").decode().strip())
+    cut = set(cut.read_text("utf8").split()) if cut.is_file() else set()
     recent = []
-    for entry in git(root, "log", "--since=30.days", "--format=%h%x09%an%x09%ad%x09%s", "--date=short", "-20", base, "--", rulebook.FOLDER+"/").decode("utf8", "replace").splitlines():
+    for entry in git(root, "log", "--since=30.days", "--format=%H%x09%an%x09%ad%x09%s", "--date=short", "-20", base, "--", rulebook.FOLDER+"/").decode("utf8", "replace").splitlines():
         sha, who, when, what = (entry.split("\t", 3)+["", "", ""])[:4]
-        recent.append(dict(commit=sha, author=who[:60], date=when, subject=what[:120]))
+        if sha not in cut:
+            recent.append(dict(commit=sha[:10], author=who[:60], date=when, subject=what[:120]))
     tree = lambda ref, place="": git(root, "rev-parse", f"{ref}^{{tree}}" if not place else f"{ref}:{place}").decode().strip()
     try:
         folder = tree(base, rulebook.FOLDER)
     except subprocess.SubprocessError:
         folder = ""
-    out = dict(format=1, version=__version__, base=base, head=head or "working folder", **({"tree": tree(head)} if head else {}), rules_tree=folder, day=day.isoformat(), results=rows, edited_rules=edited, recent_rule_edits=recent,
+    out = dict(format=1, version=__version__, base=base, head=head or "working folder", **({"tree": tree(head)} if head else {}), rules_tree=folder, day=day.isoformat(), results=rows, edited_rules=edited, recent_rule_edits=recent, short_history=bool(cut),
                unreadable_rules=bad, rules_have_owner=owners(root, base), counts=dict(sorted(Counter(r["result"] for r in rows).items())), files=len(touched))
-    return dict(out, digest=digest({k: v for k, v in out.items() if k != "recent_rule_edits"}))
+    return dict(out, digest=digest({k: v for k, v in out.items() if k not in ("recent_rule_edits", "short_history")}))
 
 
 def place(row):
