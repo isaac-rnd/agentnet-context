@@ -40,7 +40,7 @@ def install():
     a=parser.parse_args()
     source=Path(__file__).resolve().parent
     root=a.repo.resolve()
-    home=Path.home()/".agentnet"/"runtime"/"1.4.0"
+    home=Path.home()/".agentnet"/"runtime"/"1.5.0"
     if home.resolve().is_relative_to(root):
         raise SystemExit("Use a project outside the private runtime.")
     sub="Scripts" if sys.platform=="win32" else "bin"
@@ -54,7 +54,7 @@ def install():
         except (subprocess.CalledProcessError,OSError):
             raise SystemExit("Python could not create a private environment. On Debian or Ubuntu, run this first, then try again:\n\n"
                              "  sudo apt install python3-venv") from None
-    wheel=source/"dist"/"agentnet_context-1.4.0-py3-none-any.whl"
+    wheel=source/"dist"/"agentnet_context-1.5.0-py3-none-any.whl"
     package=str(wheel if wheel.is_file() else source)
     extras=(["mcp","events"] if a.clients or a.agents else [])+(["syntax"] if a.syntax else [])
     offline=wheel.is_file() and not extras
@@ -87,7 +87,7 @@ def install():
         print(f"\nTo use the agentnet command, add this folder to your PATH:\n\n  {missing}")
     elif missing:
         print(f'\nTo use the agentnet command, run this line. Add it to your shell profile to keep it:\n\n  export PATH="{missing}:$PATH"')
-    print(f'\nNext:\n\n  cd "{result["root"]}"\n  agentnet add path/to/your-policy.docx\n  agentnet sync\n  agentnet review\n')
+    print(f'\nNext:\n\n  cd "{result["root"]}"\n  agentnet add path/to/your-policy.docx\n  agentnet sync\n  agentnet app\n')
     if a.agents and not status:
         print("Then restart your agent in this project and ask for a change in your own words.")
     sys.exit(status)

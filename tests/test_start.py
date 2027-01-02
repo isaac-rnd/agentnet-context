@@ -62,7 +62,7 @@ class TestStart(Home):
 
     @unittest.skipIf(sys.platform == "win32", "Links are not used on Windows")
     def test_the_command_is_linked_without_touching_other_programs(self):
-        cli = self.home/".agentnet/runtime/1.4.0/bin/agentnet"
+        cli = self.home/".agentnet/runtime/1.5.0/bin/agentnet"
         cli.parent.mkdir(parents=True)
         cli.write_text("")
         own, common = self.home/".agentnet/bin", self.home/".local/bin"

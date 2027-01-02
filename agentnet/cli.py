@@ -17,10 +17,14 @@ START = """Tell your coding agent what the business approved.
 start here, from inside your project:
   agentnet onboard .          Set up this project
   agentnet agents add         Connect Claude Code, Codex and Copilot
+  agentnet app                Connect sources and approve rules in your browser
+
+the same, step by step in the terminal:
   agentnet add FILE           Add a policy or other document
-  agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab or Guru
+  agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket
   agentnet sync               Read what is new
   agentnet review             Approve rules on a local screen
+  agentnet doctor             Test every connected service
   agentnet notes add TEXT     Write down a reason for your team
   agentnet assist "QUESTION"  See what your agent would be told"""
 

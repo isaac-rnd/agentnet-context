@@ -235,8 +235,15 @@ def store_sections(db, records, batch, changed, removed):
     return delta
 
 
+def made():
+    """Identify the code that reads files into the index. Another version may leave parts of it empty."""
+    return digest([__version__, scan.REVISION, links.REVISION, documents.REVISION, facts.REVISION, redact.REVISION])
+
+
 def require_fresh(db, cfg):
     st = state(db)
+    if st.get("ready") and st.get("made") != made():
+        raise ValueError("Another version of AgentNet read this project. Run agentnet sync once to read it again.")
     if not st.get("ready") or time.time() >= st["expires"] or st["stamp"] != inventory(cfg)[2]:
         raise ValueError("Index unavailable or stale. Operator must run sync.")
     return st
@@ -441,7 +448,7 @@ def sync(path, getter=None, local=False):
             # One transaction. Readers keep the previous index until this commits, and a failure changes nothing.
             cfg = config(path)
             distant = connectors.remote(cfg)
-            if old.get("ready") and started < old["expires"] and old["stamp"] == inventory(cfg)[2]:
+            if old.get("ready") and started < old["expires"] and old.get("made") == made() and old["stamp"] == inventory(cfg)[2]:
                 # Another agent refreshed while this one waited.
                 db.rollback()
                 return dict(snapshot=old["snapshot"], changed=0)
@@ -536,7 +543,7 @@ def sync(path, getter=None, local=False):
         if not domain_memory or domain_memory != old.get("memory_scope"):
             db.execute("DELETE FROM memory")
             put(db,"memory_generation",str(writer_id))
-        meta = dict(cleaning=redact.REVISION, skipped=len(skipped), remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
+        meta = dict(made=made(), cleaning=redact.REVISION, skipped=len(skipped), remote=remote_binding(cfg), notes=notes, collections=marks, collected=report,reconciliation=reconciliation,memory_scope=domain_memory, feeds=checkpoints, decision_scope=domain, access=access, validators=validators, grant=cfg.get("_grant"), head=head, snapshot=snapshot, stamp=stamp, versions=versions,
                     provider=cfg["provider"], encoder_digest=cfg.get("_encoder_sha"),
                     model=model, expires=expires, ready=True, synced=started)
         for k,v in meta.items():
