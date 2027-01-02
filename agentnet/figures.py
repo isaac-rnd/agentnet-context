@@ -60,17 +60,33 @@ def callee(n):
 
 
 def finish(path, rows):
-    """Give equal addresses a counter. They are then weaker: the order in the file decides, so they are marked."""
-    stem, seen = re.sub(r"\.\w+$", "", path), Counter((r["scope"], r["key"]) for r in rows)
-    nth = Counter()
+    """Number equal names in the order of the file, as `name~2of3`. When the count changes, such an address is gone, so it never slides to a neighbour."""
+    rows.sort(key=lambda r: r["line"])
+    stem, seen, nth = re.sub(r"\.\w+$", "", path), Counter((r["scope"], r["key"]) for r in rows), Counter()
     for r in rows:
-        k = (r["scope"], r["key"]); nth[k] += 1
+        k = (r["scope"], r["key"])
+        nth[k] += 1
         r["sure"] = seen[k] == 1 and not r.pop("weak", False)
-        r["address"] = f"{path}#{r['scope']}{':' if r['scope'] and r['key'] else ''}{r['key']}" + (f"~{nth[k]}" if seen[k] > 1 else "")
+        r["address"] = f"{path}#{r['scope']}{':' if r['scope'] and r['key'] else ''}{r['key']}" + (f"~{nth[k]}of{seen[k]}" if seen[k] > 1 else "")
         r["path"], r["near"] = path, " ".join([stem.replace("/", " "), r["scope"], r.get("near", "")])
-        r.setdefault("unit", None)
-        r["unit"] = r["unit"] or unit_of(r["name"])
+        r["unit"] = r.get("unit") or (unit_of(r["name"]) if r["role"] != "text" else None)
     return rows
+
+
+QUANTITY = re.compile(r"\s*(\d+(?:\.\d+)?)\s*(/|per\s+|an?\s+)?\s*([A-Za-z]+)\s*")
+INTERVAL = re.compile(r"(?i)\binterval\s+'(\d+(?:\.\d+)?)\s+([a-z]+)'")
+
+
+def quantities(text):
+    """(value, unit, label, lines before it) for text that is a quantity, such as '10 years' and '5/hour', and for intervals in SQL."""
+    number = lambda s: float(s) if "." in s else int(s)
+    whole = QUANTITY.fullmatch(text[:60]) if len(text) <= 60 else None
+    if whole and whole[3].lower() in UNIT:
+        # In 5/hour the unit belongs to the period, not to the 5.
+        yield number(whole[1]), None if whole[2] else UNIT[whole[3].lower()], ("per " if whole[2] else "")+UNIT[whole[3].lower()], 0
+    for m in INTERVAL.finditer(text):
+        if m[2].lower() in UNIT:
+            yield number(m[1]), UNIT[m[2].lower()], "interval "+UNIT[m[2].lower()], text[:m.start()].count("\n")
 
 
 def python(path, text):
@@ -180,6 +196,19 @@ def python(path, text):
         else: visit(n, scope, to, near)
 
     for s in tree.body: visit(s, [], "")
+
+    def written(n, scope, to):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            scope = [*scope, n.name]
+        elif isinstance(n, ast.Assign): to = short(n.targets[0])
+        elif isinstance(n, ast.AnnAssign): to = short(n.target)
+        elif isinstance(n, ast.Call): to = (to+"=" if to else "")+callee(n)
+        elif isinstance(n, ast.keyword): to = f"{to}({n.arg})"
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            for v, unit, label, down in quantities(n.value):
+                rows.append(dict(scope=".".join(scope), key=f"{to} '{label}'".strip(), role="text", op="==", value=v, unit=unit, line=n.lineno+down, name=to or label))
+        for c in ast.iter_child_nodes(n): written(c, scope, to)
+    written(tree, [], "")
     # A name given once at the top takes the words and the comparison of the places that use it.
     for r in rows:
         if r["role"] == "constant" and not r["scope"] and r["key"] in uses:
@@ -258,7 +287,14 @@ def script(path, text):
 
     tops, i = {}, 0
     while i < len(w):
-        if not NUM.match(w[i]): i += 1; continue
+        if not NUM.match(w[i]):
+            if w[i][0] in "'\"`" and len(w[i]) < 20_000:
+                o, p = opens.get(i, -1), w[i-1] if i else ""
+                to = left_name(i-2) if p == "=" else w[i-2].strip("'\"") if p == ":" and i > 1 else left(o-1)[0] if o > 0 and w[o] == "(" else ""
+                for v, unit, label, down in quantities(w[i][1:-1]):
+                    rows.append(dict(scope=line_scope[i], key=f"{to} '{label}'".strip(), role="text", op="==", value=v, unit=unit, line=f.line[i]+down, name=to or label))
+            i += 1
+            continue
         a = b = i
         number = lambda s: float(s.replace("_", "")) if "." in s else int(s.replace("_", ""))
         v = number(w[i])
@@ -366,21 +402,37 @@ def read(path, text):
         return None
 
 
+LONG = dict(month=(28, 31), year=(365, 366))
+
+
 def same(a, ua, b, ub):
     """True, False, or None when the units do not allow a comparison."""
     eq = lambda x, y: abs(x-y) <= 1e-9*max(1, abs(x), abs(y))
     if ub == "cent" and ua in MONEY:
         return eq(a*100, b)
     if ua == ub or not ua or not ub:
-        if eq(a, b): return True
-        if "percent" in (ua, ub) and (eq(a, b*100) or eq(a*100, b)): return True
-        return False
+        if eq(a, b):
+            return True
+        return "percent" in (ua, ub) and (eq(a, b*100) or eq(a*100, b))
+    if {ua, ub} == {"month", "year"}:
+        return eq(a*(12 if ua == "year" else 1), b*(12 if ub == "year" else 1))
+    if (ua in LONG) != (ub in LONG) and SIZE.get(ub if ua in LONG else ua, ("",))[0] == "t":
+        # A month has 28 to 31 days and a year 365 or 366. One year is 365 days, and it is certainly not 180.
+        (n, long), (m, unit) = ((a, ua), (b, ub)) if ua in LONG else ((b, ub), (a, ua))
+        days = m*SIZE[unit][1]/86400
+        return n*LONG[long][0]-1e-9 <= days <= n*LONG[long][1]+1e-9
     fa, fb = SIZE.get(ua), SIZE.get(ub)
     if fa and fb and fa[0] == fb[0]:
-        if eq(a*fa[1], b*fb[1]): return True
+        if eq(a*fa[1], b*fb[1]):
+            return True
         # 10 MB is written as 10_000_000 as often as 10 * 1024 * 1024
         return fa[0] == "b" and eq(a*1000**("byte kb mb gb".split().index(ua)), b*1000**("byte kb mb gb".split().index(ub)))
     return None
+
+
+def guess_unit(a, ua, b):
+    """The unit in which an unmarked number of the code would equal the page, if there is one."""
+    return next((u for u in ("ms", "second", "minute", "hour", "day", "week", "month", "cent", "byte", "kb") if u != ua and same(a, ua, b, u)), None) if ua else None
 
 
 def limit(op, value):

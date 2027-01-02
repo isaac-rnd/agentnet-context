@@ -38,6 +38,17 @@ A rule is delivered in full when the request names it, when it governs the funct
 
 In our tests, 20 unrelated requests got a rule 14 times before version 1.5, and never after it. We tuned the matching on those requests. A second set that we did not tune on went from about 14 wrong rules to 3, so expect an occasional wrong one.
 
+## How a rule is linked to its number
+
+1. **Suggest.** An agent calls the MCP tool `link_rules`, or a person searches in the app. A suggestion holds the exact sentence, the number in it, a file, a line and the number there.
+2. **Verify.** AgentNet checks it without a model. The sentence must stand on a connected page exactly once and be complete, so that a condition cannot be dropped. The file must belong to the project and not be a test. The number must be on that line. AgentNet compares the two itself and never asks the agent for the result.
+3. **Approve.** Only the review screen can approve. The words of the agent are shown last and marked as its own.
+4. **Compare.** `agentnet check` reads the linked files as they are on disk.
+
+The place is stored as a name, such as `shop/returns.py#REFUND_DAYS`, and never as a line number. Adding lines above it changes nothing. When two numbers in one function have the same name, the place also says which one, such as the second of two. If that count changes, the check says "not checked" instead of guessing.
+
+An agent that can run commands works under your user account. It could write AgentNet's private files directly. So this protects against mistakes, not against an agent that wants to cheat.
+
 ## The local app
 
 `agentnet app` serves one page to this computer only. Its address works once and is exchanged for a key that lives in the page. Requests from another site, another host name or without the key are refused. Tokens stay in memory and are never sent back to the page. The app and the commands take turns when they write, so two of them cannot overwrite each other's approvals.

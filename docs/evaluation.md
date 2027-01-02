@@ -46,6 +46,16 @@ python tools/trials.py report ../copilot-trial/trial.json
 
 The report keeps the two arms separate. It divides total observed spend, including rejected patches, by the number accepted. Missing cost data or zero accepted patches gives null. The tool prepares checkouts and validates operator-entered measurements. It does not launch either client or attest to the measurements. No live client cost comparison is available for this preview.
 
+## Can an agent find the number?
+
+Another author, who did not see AgentNet, wrote 60 rules in plain language for six business applications: a clinic, fishing licences, event tickets, boat berths, accounting and staff holidays. In 24 cases the code had the same number, in 24 cases it had another one, and 12 rules had nothing in the code. An agent then used `agentnet link` to suggest the numbers.
+
+@EXAM@
+
+We improved AgentNet after the first run, because it had refused 9 correct suggestions. So the last column shows what it does now with the same answers, and is not a blind result. Each model ran once. The applications are public, so a model may have seen them before.
+
+Matching by similar words alone was much worse. On 24 other pairs by another author, it found 2 of 12 real differences and reported 3 false ones. That is why AgentNet does not claim a difference from words alone.
+
 ## Real change requests
 
 This asks for changes that really happened in four open-source projects. The question is the maintainers' own changelog entry in Flask and Werkzeug, and the title of the commit in Preact and Hono. AgentNet sees the code, documentation and past commits from **before** the change. An answer is right when it names a function that the maintainers then edited.

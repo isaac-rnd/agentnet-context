@@ -18,7 +18,9 @@ from .features import COMMON, digest, terms
 from .scan import SKIP, git, inventory
 
 OPEN, EACH, LONG, SHORT = 20, 3, 400, 160
-KEYS = {"source", "quote", "page_number", "file", "line", "code_number"}
+HOW = ("For each sentence, find the line in the code where its number is defined and send back: source, quote (copied exactly), sentence_number (one of numbers), file, line, code_number (as the code writes it) and why. "
+       "Send the link also when the two numbers differ. Finding differences is the purpose. Leave a sentence out only when no code carries it out.")
+KEYS = {"source", "quote", "sentence_number", "file", "line", "code_number"}
 TESTS = re.compile(r"(^|/)(tests?|testing|t|__tests__|fixtures|examples?|docs?|node_modules|dist|vendor|third_party)/|(^|/)(test_|conftest)|[._](test|spec|stories)\.|(^|/)(package(-lock)?|tsconfig[^/]*|composer)\.json$|\.lock$")
 WORDS = {**facts.NUMBER, **{w: n for n, w in zip(range(13, 20), "thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())},
          **dict(twenty=20, thirty=30, forty=40, fifty=50, sixty=60, seventy=70, eighty=80, ninety=90, half=.5, twice=2, double=2, triple=3)}
@@ -27,7 +29,7 @@ ORDINAL = {w: n for n, w in enumerate("first second third fourth fifth sixth sev
 PART = re.compile(r"(?i)\b(an?|one|\d+|"+"|".join(facts.NUMBER)+r")\s+(?:(\w+)\s+and|and)\s+an?\s+(half|quarter)\b(?:\s+(\w+))?")
 SAME = {"€": "euro", "eur": "euro", "$": "dollar", "usd": "dollar", "£": "pound", "gbp": "pound", "business day": "day", "attempt": "time", "character": "character", "%": "percent"}
 # What a person can choose when the code does not state its unit.
-UNITS = ("ms", "second", "minute", "hour", "day", "week", "month", "year", "percent", "euro", "dollar", "pound", "cent", "kb", "mb", "gb", "character", "time")
+UNITS = ("ms", "second", "minute", "hour", "day", "week", "month", "year", "percent", "euro", "dollar", "pound", "cent", "byte", "kb", "mb", "gb", "character", "time")
 
 
 def flat(text):
@@ -125,8 +127,11 @@ def verify(db, cfg, item, who="agent", files=None):
     def no(reason):
         raise ValueError(reason)
     if not isinstance(item, dict) or not KEYS <= set(item) or set(item)-KEYS-{"why"}:
-        no("Give exactly source, quote, page_number, file, line, code_number and, if you like, why")
-    if not all(isinstance(item[k], str) for k in ("source", "quote", "file")) or type(item["line"]) is not int or any(type(item[k]) not in (int, float) for k in ("page_number", "code_number")):
+        no("Give exactly source, quote, sentence_number, file, line, code_number and, if you like, why. sentence_number is the number that the sentence writes, such as 14")
+    # Agents often write a number as text.
+    plain = lambda v: (float(v) if "." in v else int(v)) if isinstance(v, str) and re.fullmatch(r"-?\d{1,15}(\.\d{1,9})?", v) else v
+    item = {k: plain(v) if k in ("line", "sentence_number", "code_number") else v for k, v in item.items()}
+    if not all(isinstance(item[k], str) for k in ("source", "quote", "file")) or type(item["line"]) is not int or any(type(item[k]) not in (int, float) for k in ("sentence_number", "code_number")):
         no("A field has the wrong type")
     quote = flat(item["quote"])
     if not 8 <= len(quote) <= LONG:
@@ -139,7 +144,7 @@ def verify(db, cfg, item, who="agent", files=None):
         no("Quote the whole sentence, so that no condition is lost")
     if len(whole) > 1 or flat(whole[0][1]["body"]).count(quote) != 1:
         no("This sentence stands on the page more than once. A person must link it")
-    if float(item["page_number"]) not in numbers(quote):
+    if float(item["sentence_number"]) not in numbers(quote):
         no("The sentence does not hold that number")
     origin = item["file"] if item["file"].startswith(("repo/", "repo@")) else "repo/"+item["file"].removeprefix("./")
     if TESTS.search(origin.partition("/")[2]):
@@ -151,15 +156,14 @@ def verify(db, cfg, item, who="agent", files=None):
         no("That file cannot be read")
     near = [r for r in found if abs(r["value"]-item["code_number"]) < 1e-9 and abs(r["line"]-item["line"]) <= 2]
     near = [r for r in near if r["line"] == item["line"]] or near
+    near = [r for r in near if r["sure"]] if sum(r["sure"] for r in near) == 1 else near
     if len(near) != 1:
         no("That number is not on that line" if not near else "That number stands there twice. Give its constant a name first")
     row = near[0]
-    if not row["sure"]:
-        no("That number has no name of its own. Give it a constant first")
     name, section = whole[0]
     says = re.sub(r"[^\w\s.,:;()%/=+'-]", "", flat(str(item.get("why") or "")))[:SHORT]
-    return dict(id=digest([name, section["path"], quote, float(item["page_number"]), row["address"]])[:16], source=name, section=section["path"], sha=section["sha"], quote=quote,
-                page=item["page_number"], at=row["address"], line=row["line"], says=says, who=who, made=datetime.now(timezone.utc).isoformat(), answer="")
+    return dict(id=digest([name, section["path"], quote, float(item["sentence_number"]), row["address"]])[:16], source=name, section=section["path"], sha=section["sha"], quote=quote,
+                page=item["sentence_number"], at=row["address"], line=row["line"], says=says, who=who, made=datetime.now(timezone.utc).isoformat(), answer="")
 
 
 def suggest(path, items, who="agent"):
@@ -201,7 +205,7 @@ def guess(db, cfg, checks, source):
         if "at" in c:
             value = next((r["value"] for r in rows(cfg, c["at"].partition("#")[0]) or () if r["address"] == c["at"]), None)
             try:
-                row = verify(db, cfg, dict(source=source, quote=c["quote"], page_number=c["expected"], file=c["at"].partition("#")[0], line=c["line"], code_number=value), "shared words", files)
+                row = verify(db, cfg, dict(source=source, quote=c["quote"], sentence_number=c["expected"], file=c["at"].partition("#")[0], line=c["line"], code_number=value), "shared words", files)
                 db.execute("INSERT OR IGNORE INTO inbox VALUES(:id,:source,:section,:sha,:quote,:page,:at,:line,:says,:who,:made,:answer)", row)
             except ValueError:
                 pass
@@ -225,7 +229,7 @@ def measure(cfg, check):
     if found is None:
         return dict(out, status="unknown", reason="The linked file is missing or cannot be read. Show AgentNet where the number is now")
     hit = [r for r in found if r["address"] == check["at"]]
-    if len(hit) != 1 or not hit[0]["sure"]:
+    if len(hit) != 1:
         return dict(out, status="unknown", reason="The linked number is no longer there. Show AgentNet where it is now")
     return dict(out, **compare(check["value"], check.get("unit", ""), check["operator"], hit[0], check.get("code_unit", "")))
 
@@ -237,6 +241,9 @@ def compare(value, unit, operator, row, code_unit=""):
     seen = dict(observed=[row["op"] or "==", row["value"]], variable=row["name"] if row["role"] != "comparison" else row["key"], line=row["line"], code_unit=theirs or "")
     if equal is None:
         return dict(seen, status="unknown", reason=f"The page counts in {unit}s and the code in {theirs}s. A person must compare them")
+    likely = figures.guess_unit(value, unit, row["value"]) if not equal and not theirs else None
+    if likely:
+        return dict(seen, status="unknown", likely_unit=likely, reason=f"This is the same if the code counts in {'milliseconds' if likely == 'ms' else likely+'s'}. Choose the unit below")
     changed = operator and row["op"] and "==" not in (operator, row["op"]) and operator != row["op"]
     if equal and not changed:
         return dict(seen, status="match")
@@ -259,7 +266,7 @@ def excerpt(cfg, origin, line, around=3):
 def describe(cfg, row):
     """One suggestion as a person needs to see it. The result is computed here, never taken from the agent."""
     origin = row["at"].partition("#")[0]
-    found = [r for r in rows(cfg, origin) or [] if r["address"] == row["at"] and r["sure"]]
+    found = [r for r in rows(cfg, origin) or [] if r["address"] == row["at"]]
     operator, unit = meaning(row["quote"], row["page"])
     page = int(row["page"]) if float(row["page"]).is_integer() else row["page"]
     out = dict(id=row["id"], source=row["source"], section=row["section"], quote=row["quote"], page=dict(value=page, operator=operator, unit=unit), at=row["at"], says=row["says"], who=row["who"])
@@ -270,11 +277,11 @@ def describe(cfg, row):
     notes = []
     if result["status"] == "match" and figures.border((operator, page), (r["op"] or "", r["value"])):
         notes.append("The number is the same, but the line may be drawn one step apart. Compare the signs")
-    if unit and not r["unit"]:
+    if unit and not r["unit"] and result["status"] != "unknown":
         notes.append("The code does not say its unit")
     uses = list(dict.fromkeys(s for s, *_ in r.get("used", ()) if s))
     return dict(out, status=result["status"], line=r["line"], code=dict(value=r["value"], operator=r["op"] or "", unit=r["unit"] or "", name=result["variable"]), notes=notes,
-                used=uses[:4], excerpt=excerpt(cfg, origin, r["line"]), **({"reason": result["reason"]} if "reason" in result else {}))
+                used=uses[:4], excerpt=excerpt(cfg, origin, r["line"]), **{k: result[k] for k in ("reason", "likely_unit") if k in result})
 
 
 def waiting(db, cfg, source=None, section=None):
@@ -331,9 +338,9 @@ def sentences(path, limit=OPEN):
                 rank = 0 if rule else 1 if ("src/"+name, quote) in likely else 2 if facts.values(facts.plain(quote), header) or facts.LIMITING.search(quote) else 3
                 # A year, a date or a version is not a limit.
                 if rank < 3 or not re.search(r"\b(?:19|20)\d\d\b|\bv?\d+\.\d+\.\d+|(?i:\bversion )\d", quote):
-                    out.append((rank, name, r["ordinal"], dict(source=name, section=r["path"], quote=quote, **({"under": flat(header or lead)[:200]} if header or lead else {}))))
+                    out.append((rank, name, r["ordinal"], dict(source=name, section=r["path"], quote=quote, numbers=[int(n) if n == int(n) else n for n in dict.fromkeys(numbers(quote))], **({"under": flat(header or lead)[:200]} if header or lead else {}))))
     out.sort(key=lambda x: x[:3])
-    return dict(sentences=[x[3] for x in out[:limit]], more=max(0, len(out)-limit), waiting_for_a_person=len(busy))
+    return dict(how=HOW, sentences=[x[3] for x in out[:limit]], more=max(0, len(out)-limit), waiting_for_a_person=len(busy))
 
 
 def numbered(db, source, section):
@@ -355,7 +362,7 @@ def likely(path, quote, number, query="", limit=12):
     cfg = config(path)
     operator, unit = meaning(quote, number)
     bag = lambda text: {stem(w) for w in terms(text) if w not in COMMON and len(w) > 1 and not w.isdigit()}
-    every = [r for origin in allowed(cfg) for r in rows(cfg, origin) or () if r["sure"] and r["role"] not in ("position", "other", "math")]
+    every = [r for origin in allowed(cfg) for r in rows(cfg, origin) or () if r["role"] not in ("position", "other", "math")]
     held = [bag(r["near"]+" "+r["name"]) for r in every]
     seen, want = Counter(w for h in held for w in h), bag(quote)
     asked, found = bag(query), []

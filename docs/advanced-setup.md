@@ -4,10 +4,10 @@ Most people don't need this page. [Set up AgentNet](start.md) covers installing 
 
 ## Install the VS Code extension
 
-[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.5.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
+[Download the unsigned VSIX](https://isaac-rnd.github.io/agentnet-context/agentnet-context-1.6.0.vsix). In VS Code run Extensions: Install from VSIX and choose that file. Alternatively run the following command from the download directory.
 
 ```sh
-code --install-extension agentnet-context-1.5.0.vsix
+code --install-extension agentnet-context-1.6.0.vsix
 ```
 
 1. Open a trusted Git checkout. If you installed Python yourself, set agentnet.python in user settings to the absolute interpreter path that contains AgentNet. The default is the install.py runtime.

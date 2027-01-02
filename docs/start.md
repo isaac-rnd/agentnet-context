@@ -1,6 +1,6 @@
 # Set up AgentNet
 
-Four short steps. At the end, your coding agent can look up the rules your business approved.
+Six short steps. At the end, your coding agent can look up the rules your business approved.
 
 **You need**
 
@@ -40,55 +40,94 @@ agentnet agents
 
 You should see `connected` next to your agents. If the `agentnet` command is not found, run the `export PATH` line that the installer printed.
 
-## 2. Connect a document
+## 2. Start with one document
+
+Choose a document that holds a business rule, such as a policy or a specification. It can be a Word, PDF, HTML, Markdown or text file.
+
+```sh
+agentnet start path/to/policy.docx
+```
+
+AgentNet reads the document, connects your agents, and tells you how many sentences hold a number.
+
+No document at hand? Save this as `refund-policy.md`, outside your project, and change the numbers to fit your code:
+
+```md
+# Refund policy
+
+## Refund window
+
+Customers must request a refund within 14 days.
+
+Owner: Finance
+```
+
+You can [connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket](connectors.md#connect-a-whole-space-or-project) later.
+
+## 3. Let your agent find the numbers
+
+Restart your agent in the project and say:
+
+> Link our rules to the code.
+
+Your agent searches the code for the number that belongs to each sentence. AgentNet then checks, without AI, that the sentence is really on the page and the number is really on that line. It compares the two by itself.
+
+Your agent's model reads these sentences and parts of your code.
+
+**No agent?** Go on to the next step. You can choose each number yourself.
+
+## 4. Approve what is right
 
 ```sh
 agentnet app
 ```
 
-A page opens in your browser. Drop in a document that holds a business rule, such as a policy or a specification. You can also [connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket](connectors.md#connect-a-whole-space-or-project) there.
-
-![Before you connect a source, the app shows what it will read](app-sources.png)
-
-Do you prefer the terminal? `agentnet add FILE` adds a document and `agentnet sync` reads it.
-
-No document at hand? Save this as `delivery-policy.md`, outside your project, and add it:
-
-```md
-# Delivery policy
-
-## Express orders
-
-Express orders must alert at 45 minutes of delay.
-
-Owner: Operations
-```
-
-## 3. Approve a rule
-
-Open **Rules** in the app. For each suggestion:
+Open **Rules**. For each suggestion:
 
 1. Read what the document says.
-2. Tick the code that the rule is about. If no code fits, enter a ticket number, or approve it without code.
-3. Check the owner and the dates.
-4. Choose **Approve rule**, or **Not a rule** to dismiss it.
+2. Look at **The number in the code**. Tick it if it is the right one, or choose **Wrong number**. Without a suggestion, open **Choose the number yourself** and search.
+3. If the code does not say its unit, choose it. For example, the code may count in seconds.
+4. Check the owner and the dates.
+5. Choose **Approve rule**, or **Not a rule** to dismiss it.
+
+![The page says at most 14 days, the code says 30 days](app-link.png)
+
+If the two numbers differ, your approval means that the page is right and the code must change. If the page is wrong, correct the page first.
 
 Your decisions are applied a few seconds after the last one. Choose **Close** when you are done.
 
-Without the app, `agentnet review` opens only this step.
+## 5. Compare them at any time
 
-![The approval screen](review-screen.png)
+```sh
+agentnet check
+```
 
-## 4. Ask your agent
+| Result | Meaning |
+|---|---|
+| agrees | The code has the approved number |
+| DIFFERS | The code has another number. You see both, and who owns the rule |
+| not checked | The number moved, the page changed, or the approval ended. The answer says what to do |
 
-Restart your agent in the project. Then describe a change in your own words:
+This check uses no AI. It compares numbers, so keep your tests and reviews.
 
-> Customers hear about late express orders too late. Please fix it.
+**Tell Claude Code at once.** With this command, Claude Code hears it right after an edit that leaves an approved number:
+
+```sh
+agentnet agents add claude --check-edits
+```
+
+It adds one entry to `.claude/settings.local.json` in your project. `agentnet agents remove claude` takes it out again.
+
+## 6. Work as usual
+
+Describe a change to your agent in your own words:
+
+> Customers complain about our refunds. Please look into it.
 
 The agent decides when to ask AgentNet. If it doesn't, say "check AgentNet first". To see the same information yourself, run:
 
 ```sh
-agentnet assist "Customers hear about late express orders too late"
+agentnet assist "Customers complain about our refunds"
 ```
 
 The answer shows the rule, who approved it, and whether the code agrees with the approved number. If a page may hold a rule that nobody has approved, the answer names the page.
@@ -158,6 +197,8 @@ If `.local/bin/agentnet` exists in your home folder, delete that too.
 | Jira or Confluence answers `404` for everything | The site may be asleep or the product switched off. Open it once in your browser, then try again |
 | The browser says the address was already used | Each address works once. Stop `agentnet app` with Ctrl+C and start it again |
 | No suggestions on the approval screen | Run `agentnet sync` first. If there are still none, check that the page states a clear rule, such as "must" or "within 14 days" |
+| The agent says a link was refused | Read the reason in its answer. Often the sentence was not copied exactly |
+| `The linked number is no longer there` | The code was renamed or moved. Open Rules in `agentnet app` and link the number again |
 | `clarify` in an answer | AgentNet needs a decision. Read the question it asks. Often a rule's text changed and needs a new review |
 | The agent never uses AgentNet | Restart it, run `agentnet agents`, then ask it to "check AgentNet first" |
 | A new file is missing | Run `git add` on it. AgentNet only reads files that Git tracks |

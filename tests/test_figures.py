@@ -56,6 +56,14 @@ class TestReader(unittest.TestCase):
         self.assertEqual(table("a.json", '{"a": {"days": 3}, "list": [1, 2]}'), {"a.days": ("==", 3, "day")})
         self.assertEqual(table("a.toml", "[http]\ntimeout = 30\n"), {"http.timeout": ("==", 30, None)})
 
+    def test_numbers_inside_text_and_the_second_of_two(self):
+        found = table("a.js", "const keep = '10 years';\nconst q = `SELECT 1\n  WHERE at < NOW() - interval '3 month'`;\n")
+        self.assertEqual(found["keep 'year'"], ("==", 10, "year"))
+        self.assertEqual(found["q 'interval month'"], ("==", 3, "month"))
+        rows = figures.read("a.py", "@limiter.limit('5/hour')\ndef ask():\n    if size > 10:\n        stop()\n    if size > 20:\n        stop()\n")
+        self.assertEqual([(r["value"], r["unit"]) for r in rows if r["role"] == "text"], [(5, None)])
+        self.assertEqual([r["address"] for r in rows if r["key"] == "size"], ["a.py#ask:size~1of2", "a.py#ask:size~2of2"])
+
     def test_an_address_survives_edits_and_sees_only_its_own_number(self):
         before = table("a.py", PY)
         after = table("a.py", "# a comment\n\n"+PY.replace("REFUND_DAYS = 30", "REFUND_DAYS = 14"))
@@ -73,7 +81,7 @@ class TestReader(unittest.TestCase):
 
     def test_units(self):
         for a, ua, b, ub, expected in ((30, "day", 720, "hour", True), (20, "percent", .2, None, True), (10, "mb", 10485760, "byte", True), (10, "mb", 10000000, "byte", True), (3, "minute", 180, "second", True),
-                                       (14, "day", 30, "day", False), (6, "month", 365, "day", None), (14, "day", 14, None, True), (50, "euro", 5000, "cent", True), (50, "euro", 50, "day", None), (2, "week", 14, "day", True)):
+                                       (14, "day", 30, "day", False), (6, "month", 365, "day", False), (1, "year", 365, "day", True), (1, "year", 180, "day", False), (1, "year", 31536000, "second", True), (.5, "year", 6, "month", True), (1, "month", 30, "day", True), (14, "day", 14, None, True), (50, "euro", 5000, "cent", True), (50, "euro", 50, "day", None), (2, "week", 14, "day", True)):
             with self.subTest((a, ua, b, ub)):
                 self.assertIs(figures.same(a, ua, b, ub), expected)
 

@@ -72,6 +72,21 @@ def onboard(r):
     return [*out, "", "Next:", "  agentnet agents add    Connect Claude Code, Codex and Copilot", "  agentnet app           Connect your documents and approve rules"]
 
 
+def start(r):
+    p = r["project"]
+    out = ["This project is set up." if p["created"] else "This project was already set up.", f"Found {many(p['functions'], 'function')} and {many(p['tests'], 'test')}. Nothing in your project was changed."]
+    for f in r["files"]:
+        out.append(f"  {f['name']}: " + (f"added, {many(f['sections'], 'section')}" if "sections" in f else f["reason"]))
+    out += [f"  {a['agent']}: {a['status']}" + (f". {a['reason']}" if a.get("reason") else "") for a in r["agents"]]
+    out += ["", f"{many(r['sentences'], 'sentence')} in your documents {'holds' if r['sentences'] == 1 else 'hold'} a number."] if r["files"] or r["sentences"] else ["", "No document is connected yet. Add one with: agentnet start policy.docx"]
+    ready = any(a["status"] in ("connected", "already connected", "updated") for a in r["agents"])
+    if ready and r["sentences"]:
+        out += ["", "Next:", "  1. Restart your agent in this project and say:  Link our rules to the code", "  2. Run  agentnet app  and approve what is right", "  3. Run  agentnet check", "", "Your agent's model will read these sentences and parts of your code."]
+    else:
+        out += ["", "Next: run  agentnet app  to connect documents, approve rules and choose their numbers"]
+    return out
+
+
 def add(r):
     out = [f"{'Added' if r['added'] else 'This is what would be read from'} {r['id']}: {many(len(r['sections']), 'section')}"]
     out += ["  "+"  "*max(0, s["level"]-1)+(s["section"].split(" > ")[-1] or "(text before the first heading)") for s in r["sections"][:12]]

@@ -34,7 +34,7 @@ Orders above 50 euros are delivered for free.
 The link works for an hour and a quarter. We moved here in 2019.
 """
 CODE = "REFUND_DAYS = 30\n\n\ndef can_refund(age_days, order):\n    return age_days <= REFUND_DAYS\n\n\ndef twice(x):\n    return x > 7 or x < 7\n"
-LINK = dict(source="policy", quote="Customers must request a refund within 14 days.", page_number=14, file="shop/returns.py", line=1, code_number=30, why="Refund constant <b>approve me</b>")
+LINK = dict(source="policy", quote="Customers must request a refund within 14 days.", sentence_number=14, file="shop/returns.py", line=1, code_number=30, why="Refund constant <b>approve me</b>")
 
 
 class Project(unittest.TestCase):
@@ -82,19 +82,26 @@ class TestSuggest(Project):
         self.assertEqual([s["quote"] for s in found], ["Customers must request a refund within 14 days.", "Orders above 50 euros are delivered for free.", "The link works for an hour and a quarter."])
 
     def test_only_an_honest_pair_is_stored(self):
-        for change, reason in ((dict(quote="Customers must request a refund within 99 days.", page_number=99), "not in that source"), (dict(quote="Customers must request a refund within 14"), "whole sentence"),
-                               (dict(page_number=30), "does not hold"), (dict(source="README"), "not in that source"), (dict(file="../policy.md"), "not part"), (dict(file="/etc/passwd"), "not part"),
+        for change, reason in ((dict(quote="Customers must request a refund within 99 days.", sentence_number=99), "not in that source"), (dict(quote="Customers must request a refund within 14"), "whole sentence"),
+                               (dict(sentence_number=30), "does not hold"), (dict(source="README"), "not in that source"), (dict(file="../policy.md"), "not part"), (dict(file="/etc/passwd"), "not part"),
                                (dict(file="tests/test_returns.py"), "not a test"), (dict(line=5), "not on that line"), (dict(code_number=31), "not on that line"), (dict(approved_by="Maya"), "Give exactly"),
-                               (dict(line="1"), "wrong type"), (dict(page_number=True), "wrong type"), (dict(line=None), "Give exactly"), (dict(line=9, code_number=7), "stands there twice"),
+                               (dict(line="one"), "wrong type"), (dict(sentence_number=True), "wrong type"), (dict(line=None), "Give exactly"), (dict(line=9, code_number=7), "stands there twice"),
                                (dict(file="shop/missing.py"), "not part")):
             with self.subTest(change):
                 self.assertIn(reason, self.one(**change))
-        self.assertEqual(self.one(), "stored for a person")
+        self.assertEqual(self.one(line="1", code_number="30", sentence_number="14"), "stored for a person")
         with closing(connect(self.path)) as db:
             row = linking.waiting(db, config(self.path))[0]
         self.assertEqual((row["at"], row["status"], row["page"], row["code"]["value"], row["code"]["unit"]), ("repo/shop/returns.py#REFUND_DAYS", "drift", dict(value=14, operator="<=", unit="day"), 30, "day"))
         self.assertNotIn("<", row["says"])
         self.assertNotIn("rules", [k for k, v in json.loads(self.path.read_text()).items() if v and k == "rules"])
+
+    def test_the_second_of_two_is_lost_when_the_count_changes(self):
+        both = "def check(size):\n    if size > 5:\n        return 1\n    if size > 30:\n        return 2\n"
+        link = lambda: linking.measure(config(self.path), dict(at="repo/shop/size.py#check:size~2of2", operator=">", value=30, unit="", code_unit="", quote="x"))["status"]
+        for text, expected in ((both, "match"), (both.replace("30", "31"), "drift"), (both+"    if size > 99:\n        return 3\n", "unknown")):
+            self.write("shop/size.py", text)
+            self.assertEqual(link(), expected)
 
     def test_an_agent_cannot_flood_or_repeat(self):
         self.write("shop/many.py", "".join(f"LIMIT_{i} = {i+100}\n" for i in range(30)))
@@ -162,19 +169,20 @@ class TestApprove(Project):
         session.withdraw(dict(source="policy", section="Money back > Refund window", name="refund_window"))
         sync(self.path)
         self.assertEqual(json.loads(self.path.read_text())["rules"], [])
-        self.assertIn("refund_window", [c["field"] for c in Session(self.path, "Maya Okafor").view()["proposals"]])
+        card = next(c for c in Session(self.path, "Maya Okafor").view()["proposals"] if c["field"] == "refund_window")
+        self.assertEqual([x["status"] for x in card["links"]], ["drift"])
 
     def test_a_person_without_an_agent_finds_the_number(self):
         quote = "Customers must request a refund within 14 days."
         self.assertEqual(linking.likely(self.path, quote, 14)[0]["at"], "repo/shop/returns.py#REFUND_DAYS")
         self.assertEqual([x["value"] for x in linking.likely(self.path, quote, 14, "minutes")], [75])
         session = Session(self.path, "Maya Okafor")
-        session.number(dict(source="policy", quote="The link works for an hour and a quarter.", page_number=1.25, file="link.json", line=1, code_number=75))
+        session.number(dict(source="policy", quote="The link works for an hour and a quarter.", sentence_number=1.25, file="link.json", line=1, code_number=75))
         card = next(c for c in session.view()["proposals"] if c["section"].endswith("Opening"))
         self.assertEqual((card["links"][0]["status"], card["links"][0]["who"]), ("match", "Maya Okafor"))
 
     def test_money_and_an_unstated_unit(self):
-        self.one(quote="Orders above 50 euros are delivered for free.", page_number=50, file="web/cart.js", code_number=50)
+        self.one(quote="Orders above 50 euros are delivered for free.", sentence_number=50, file="web/cart.js", code_number=50)
         session = Session(self.path, "Maya Okafor")
         view = session.view()
         card = next(c for c in view["proposals"] if c["section"].endswith("Big orders"))

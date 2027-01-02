@@ -15,11 +15,12 @@ from .store import config, connect, sync, require_fresh
 START = """Tell your coding agent what the business approved.
 
 start here, from inside your project:
-  agentnet onboard .          Set up this project
-  agentnet agents add         Connect Claude Code, Codex and Copilot
+  agentnet start policy.docx  Set up this project with one document and connect your agents
   agentnet app                Connect sources and approve rules in your browser
 
 the same, step by step in the terminal:
+  agentnet onboard .          Set up this project
+  agentnet agents add         Connect Claude Code, Codex and Copilot
   agentnet add FILE           Add a policy or other document
   agentnet connect --help     Connect Confluence, Jira, GitHub, GitLab, Guru or Bitbucket
   agentnet sync               Read what is new
@@ -39,6 +40,8 @@ def main(argv=None):
     target.add_argument("-p","--project",type=Path,help="Use the project in this folder instead of the one you are in")
     commands=parser.add_subparsers(dest="op",required=True,metavar="command",title="all commands")
     commands.add_parser("onboard").add_argument("root",nargs="?",default=".")
+    begin=commands.add_parser("start",help="Set up this project, add documents and connect your agents in one step")
+    begin.add_argument("files",nargs="*",type=Path,help="Word, PDF, HTML, Markdown or text files that hold business rules")
     for action in ("integrate","hook"):
         sub=commands.add_parser(action)
         sub.add_argument("--scope",type=json.loads,default={})
@@ -274,6 +277,10 @@ def main(argv=None):
                     print(json.dumps(reply))
             except Exception:
                 pass
+            return 0
+        if a.op=="start":
+            from .onboard import start
+            show("start",start(a.project or ".",a.files),2)
             return 0
         if a.op=="agents":
             from .agents import manage

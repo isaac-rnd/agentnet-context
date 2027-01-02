@@ -127,7 +127,7 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,n
 
     @tool
     def link_rules(links: list[dict] | None = None) -> str:
-        """Link business sentences to the number in the code that carries them out. Without links: returns sentences that need one. Then search the code yourself and call again with up to 20 links, each {source, quote, page_number, file, line, code_number, why}. Copy the quote exactly. Use the line where the number is defined, not where it is used. Give the number as the code writes it, also when it differs from the page. Leave out sentences that no code carries out. A person decides on every link."""
+        """Link business sentences to the number in the code that carries them out. Call it without links first: it returns the sentences and says how to answer. Then search the code yourself and call it again with up to 20 links, each {source, quote, sentence_number, file, line, code_number, why}. Send a link also when page and code differ. A person decides on every link."""
         from .linking import sentences, suggest
         try:
             if links:

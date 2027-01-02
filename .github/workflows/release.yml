@@ -1,0 +1,47 @@
+name: Release to PyPI
+# Runs only when a maintainer starts it. PyPI must list this repository, this file and the environment `pypi`
+# as a trusted publisher of agentnet-context. No password or token is stored here.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, the same as in pyproject.toml
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the version
+        env:
+          WANTED: ${{ inputs.version }}
+        run: test "$(python -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')" = "$WANTED"
+      - run: python -m pip install build '.[mcp,train,syntax,events,files]'
+      - run: python -m unittest discover
+      - run: python -m build
+      - name: Try the built package on its own
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/clean/bin/agentnet" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

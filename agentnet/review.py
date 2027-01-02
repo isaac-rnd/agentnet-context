@@ -172,6 +172,10 @@ def withdraw(path, source, section, name):
         raise ValueError("No approved rule with this name" if not hit else "Several rules have this name. Withdraw it in agentnet app")
     document["rules"] = [r for r in rules if r is not hit[0]]
     save(path, raw, document)
+    with closing(connect(path)) as db:
+        # Its numbers wait for a person again, so that a later approval does not start from nothing.
+        db.execute("UPDATE inbox SET answer='' WHERE answer='right' AND source=? AND section=?", (hit[0]["source"], hit[0].get("section", "")))
+        db.commit()
     return dict(withdrawn=name, source=hit[0]["source"], section=hit[0].get("section", ""))
 
 

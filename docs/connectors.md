@@ -130,13 +130,19 @@ Open **Rules** in `agentnet app`, or run `agentnet review` for this step alone. 
 - what the document says, in its own words, with the reason and owner if it names them
 - the code it may be about, and why AgentNet thinks so
 - other pages that give a different number
-- the number in the document next to the number in the code, when both are clear
+- **The number in the code**: what the page says, what the code says, and the lines around it
 
-Read the exact text, tick the code it is about, and choose **Approve rule**. Choose **Not a rule** to dismiss a suggestion.
+The number comes from your agent, from you, or from similar words. Tick it only if it is the right one. Then read the exact text and choose **Approve rule**. Choose **Not a rule** to dismiss a suggestion.
 
 A rule does not need code. Approve it without code when it is about how people work, or when the code does not exist yet.
 
-![The approval screen](review-screen.png)
+![The page says at most 14 days, the code says 30 days](app-link.png)
+
+**Let your agent suggest the numbers.** Say "Link our rules to the code" in Claude Code, Codex or Copilot. AgentNet refuses a suggestion when the sentence is not on the page, the number is not on that line, or the file is a test. At most 20 suggestions can wait for you.
+
+**Add a number later.** In the list of approved rules, choose **Link a number**.
+
+**Take a rule back.** Choose **Withdraw** in the list, or run `agentnet withdraw NAME`. Agents no longer get the rule. The page stays connected.
 
 **What approval means**
 
@@ -149,7 +155,15 @@ A rule does not need code. Approve it without code when it is about how people w
 - If the approved section changes, the rule pauses and comes back to this screen. Changes elsewhere in the document don't matter.
 - A dismissed suggestion stays hidden until its text changes.
 - When your agent works on that code, or asks about the same subject, it gets the rule. If only a few words match, the agent gets the name of the rule as a possible one, not as an instruction. Unrelated requests get no rule.
-- For code, it also gets a check. `match` means the numbers agree, and `drift` means they don't. The check compares one number in Python, JavaScript or TypeScript. It also follows a number that the file names once at the top, such as `REFUND_DAYS = 30`. It doesn't prove that the rest of the code is right, so keep running your tests.
+- For a linked number, it also gets a check. `match` means the numbers agree, and `drift` means they don't. Run `agentnet check` to see all of them yourself.
+- If the number is renamed or moved, the check says so and asks you to link it again. It never guesses a new place.
+
+**What the check can read**
+
+- Numbers in Python, JavaScript and TypeScript, and in JSON, TOML, YAML and INI settings files. Numbers inside text count too, such as `'10 years'` or `interval '3 months'`.
+- Units: 30 days and 720 hours are the same. So are 20 percent and 0.2, and 50 euros and 5000 cents.
+- It can't read numbers in a database, in most SQL, or in Java, Go and Rust.
+- It compares the number, not the logic around it. Someone can write a second function that ignores the rule, and the check will not notice.
 
 ### How good are the suggestions?
 
