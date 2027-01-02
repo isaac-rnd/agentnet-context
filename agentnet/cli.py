@@ -8,6 +8,7 @@ from contextlib import closing
 from . import __version__
 from .features import canonical, count
 from .engine import Engine
+from .say import show
 from .store import config, connect, sync, require_fresh
 
 
@@ -278,7 +279,7 @@ def main(argv=None):
             if a.prompt:
                 sys.stdout.write(prompt(result))
             else:
-                print(canonical(result))
+                show("assist",result)
             return 3 if result["status"] in ("clarify","incomplete") else 0
         if a.op in ("blueprint","plan","resume-plan"):
             from .planning import request
@@ -301,13 +302,13 @@ def main(argv=None):
             if a.list:
                 from .discover import choices
                 rows,complete=choices(spec)
-                print(json.dumps(dict(choices=rows,complete=complete),indent=2,ensure_ascii=False))
+                show("choices",dict(choices=rows,complete=complete),2)
                 return 0
             if a.check:
                 from .doctor import examine
                 collect_only(path,spec)
                 result=examine(spec)
-                print(json.dumps(result,indent=2))
+                show("doctor",[result],2)
                 return 0 if result["ok"] else 3
             if not a.name:
                 raise ValueError("Add a short name after the service, such as DOCS")
@@ -323,11 +324,11 @@ def main(argv=None):
             if not found or set(a.names)-{s["id"] for s in found}:
                 raise ValueError("No connection with that name" if a.names else "Nothing is connected yet")
             result=[dict(connection=n,**examine(s)) for n,s in enumerate(found,1)]
-            print(json.dumps(result,indent=2))
+            show("doctor",result,2)
             return 0 if all(r["ok"] for r in result) else 3
         if a.op=="connections":
             from .collect import status
-            print(canonical(status(path)))
+            show("connections",status(path))
             return 0
         if a.op=="notes":
             from . import notes as people
@@ -345,7 +346,7 @@ def main(argv=None):
             from .proposals import listing
             if not 1<=a.limit<=200:
                 raise ValueError("limit must be 1..200")
-            print(canonical(listing(path,a.limit,a.source)))
+            show("rules",listing(path,a.limit,a.source))
             return 0
         if a.op=="app":
             from .app import run
@@ -474,7 +475,7 @@ def main(argv=None):
             from importlib.util import find_spec
             run(path,a.interval,a.events or (a.auto and find_spec("watchfiles") is not None),a.github_port)
         elif a.op=="sync":
-            print(canonical(sync(path)))
+            show("sync",sync(path))
         elif a.op=="serve":
             from .server import serve
             if bool(a.base)!=bool(a.candidate):

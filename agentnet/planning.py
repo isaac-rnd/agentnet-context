@@ -76,6 +76,19 @@ def sources(db,cfg,text,linked):
     return list(found.values())
 
 
+def unreviewed(db,cfg,found):
+    """Pages near this request that may hold a rule nobody has approved. Their wording is not delivered as a rule."""
+    done={(r["source"],r.get("section")) for r in cfg.get("rules",[])}
+    pages=[]
+    for key in sorted((k for k,v in found.items() if k.startswith("src/") and v[1]>=.6),key=lambda k:-found[k][1]):
+        origin,_,ordinal=key.rpartition("@")
+        row=db.execute("""SELECT s.path FROM section s JOIN fact f ON f.origin=s.origin AND f.ordinal=s.ordinal AND f.kind='rule'
+                          WHERE s.origin=? AND s.ordinal=? LIMIT 1""",(origin,int(ordinal))).fetchone()
+        if row and (origin[4:],row[0]) not in done and origin[4:] not in pages:
+            pages.append(origin[4:])
+    return dict(pages=pages[:3],ask="These pages may hold a rule about this that nobody has approved. Ask the user to review them with agentnet app.") if pages else None
+
+
 def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
     if (not isinstance(query,str) or not query.strip() or len(query)>1000 or not isinstance(scope,dict)
             or len(canonical(scope))>1000 or not all(isinstance(v,str) for v in scope.values())):
@@ -130,6 +143,9 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         related_sources=sources(db,cfg,text,linked)
         if related_sources:
             core["related_sources"]=related_sources
+        waiting=unreviewed(db,cfg,found)
+        if waiting:
+            core["unreviewed"]=waiting
         if problems:
             size=budget_for(window,reserve,maximum,False,True,False)
             return fit(cfg,dict(core,status="clarify",questions=problems),None,size["limit"])

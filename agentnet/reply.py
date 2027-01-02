@@ -37,7 +37,7 @@ def brief(packet):
     if not rules:
         # "No reviewed rule governs this" has to stay explicit.
         out["authority"] = context.get("authority", "")
-    for k in ("linked_ticket", "questions", "matches", "other_rules", "more_rules", "notes_to_review", "notes_omitted"):
+    for k in ("unreviewed", "linked_ticket", "questions", "matches", "other_rules", "more_rules", "notes_to_review", "notes_omitted"):
         if context.get(k):
             out[k] = context[k]
     why, code = context.get("why", {}), []

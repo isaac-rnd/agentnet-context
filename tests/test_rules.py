@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from agentnet import app, facts, proposals, review
+from agentnet import app, facts, governance, proposals, review
 from agentnet.adaptive import assist
 from agentnet.cli import main
 from agentnet.store import config, connect, sync
@@ -146,6 +146,18 @@ class TestProposals(Workspace):
     def test_opposite_side_of_a_limit(self):
         check = self.cards()["RET"]["checks"][0]
         self.assertEqual((check["target"], check["operator"], check["expected"], check["observed"]), ("repo/returns.py#refund", ">", 30, [">", 14]))
+
+    def test_a_named_constant_is_read_through(self):
+        for code, seen in (("LIMIT = 14\n\n\ndef refund(order, days):\n    if days > LIMIT:\n        return None\n    return order.total\n", ([">", 14], 1)),
+                           ("LIMIT = 14\n\n\ndef refund(order, days):\n    return days <= LIMIT\n", (["<=", 14], 1)),
+                           ("LIMIT = 14\nLIMIT = 20\n\n\ndef refund(order, days):\n    if days > LIMIT:\n        return None\n", None),
+                           ("LIMIT = 14\n\n\ndef refund(order, days):\n    LIMIT = 3\n    if days > LIMIT:\n        return None\n", None)):
+            with self.subTest(code):
+                self.write("code/returns.py", code)
+                sync(self.path)
+                with closing(connect(self.path)) as db:
+                    row = governance.locate(db, "repo/returns.py#refund")
+                    self.assertEqual(governance.comparisons(row, governance.constants(db, row)).get("days"), seen)
 
     def test_unrelated_pages_get_no_code(self):
         self.write("returns.md", "# Travel\n\nHotel bookings must use the corporate portal.\n")

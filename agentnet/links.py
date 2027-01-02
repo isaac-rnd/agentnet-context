@@ -14,7 +14,7 @@ from .features import identifier
 from .inference import config_keys
 
 # Raise this when an outline would hold different facts for the same file.
-REVISION = 1
+REVISION = 2
 DEPTH = 6
 # Method names so common that one definition in the project proves nothing.
 NOISE = set(dir(dict) + dir(list) + dir(str) + dir(set) + dir(bytes)) | set(
@@ -177,7 +177,10 @@ def outline(origin, text):
     except RecursionError:
         return None
     lines = {f["name"]: f["line"] for f in functions if f["cls"] is None and f["parent"] is None}
-    return dict(names={k: v[0] if len(v) == 1 else "value" for k, v in top.items()}, top=lines, classes=classes, functions=functions,
+    # LIMIT = 30 at the top of a file, assigned once. A rule check reads it through the name.
+    numbers = {s.targets[0].id: [s.value.value, s.lineno] for s in tree.body if isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+               and isinstance(s.value, ast.Constant) and type(s.value.value) is int and len(names[s.targets[0].id]) == 1}
+    return dict(names={k: v[0] if len(v) == 1 else "value" for k, v in top.items()}, top=lines, numbers=numbers, classes=classes, functions=functions,
                 module=dict(calls=sorted(set(calls)), uses=sorted(set(uses)), reads=sorted(set(reads))))
 
 

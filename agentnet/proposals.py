@@ -11,7 +11,7 @@ import re
 from . import collect, facts
 from .engine import node, walk
 from .features import COMMON, digest, identifier, keywords, terms
-from .governance import comparisons
+from .governance import comparisons, constants
 from .inference import primary
 from .store import config, connect, state
 
@@ -81,7 +81,7 @@ def compare(db, rules, links):
         row = node(db, link["id"])
         if not row["origin"].endswith(".py") or node(db, row["id"]+"/1~part"):
             continue
-        known = comparisons(row)
+        known = comparisons(row, constants(db, row))
         for rule in rules:
             amounts = [v for v in rule.get("values", []) if type(v["number"]) is int]
             if len(amounts) != 1 or re.findall(r"(?<!\w)-?\d+(?:\.\d+)?", rule["quote"]) != [str(amounts[0]["number"])]:
