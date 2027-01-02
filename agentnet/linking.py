@@ -158,7 +158,8 @@ def verify(db, cfg, item, who="agent", files=None):
     near = [r for r in near if r["line"] == item["line"]] or near
     near = [r for r in near if r["sure"]] if sum(r["sure"] for r in near) == 1 else near
     if len(near) != 1:
-        no("That number is not on that line" if not near else "That number stands there twice. Give its constant a name first")
+        here = sorted({r["value"] for r in found if abs(r["line"]-item["line"]) <= 1})[:6]
+        no("That number is not on that line"+(f". AgentNet reads {', '.join(map(str, here))} there" if here else "") if not near else "That number stands there twice. Give its constant a name first")
     row = near[0]
     name, section = whole[0]
     says = re.sub(r"[^\w\s.,:;()%/=+'-]", "", flat(str(item.get("why") or "")))[:SHORT]

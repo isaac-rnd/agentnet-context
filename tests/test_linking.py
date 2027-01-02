@@ -84,7 +84,7 @@ class TestSuggest(Project):
     def test_only_an_honest_pair_is_stored(self):
         for change, reason in ((dict(quote="Customers must request a refund within 99 days.", sentence_number=99), "not in that source"), (dict(quote="Customers must request a refund within 14"), "whole sentence"),
                                (dict(sentence_number=30), "does not hold"), (dict(source="README"), "not in that source"), (dict(file="../policy.md"), "not part"), (dict(file="/etc/passwd"), "not part"),
-                               (dict(file="tests/test_returns.py"), "not a test"), (dict(line=5), "not on that line"), (dict(code_number=31), "not on that line"), (dict(approved_by="Maya"), "Give exactly"),
+                               (dict(file="tests/test_returns.py"), "not a test"), (dict(line=5), "not on that line"), (dict(code_number=31), "AgentNet reads 30 there"), (dict(approved_by="Maya"), "Give exactly"),
                                (dict(line="one"), "wrong type"), (dict(sentence_number=True), "wrong type"), (dict(line=None), "Give exactly"), (dict(line=9, code_number=7), "stands there twice"),
                                (dict(file="shop/missing.py"), "not part")):
             with self.subTest(change):
