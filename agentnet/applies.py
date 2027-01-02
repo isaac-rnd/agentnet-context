@@ -2,18 +2,11 @@
 from collections import Counter
 from datetime import date
 from difflib import get_close_matches
-import re
 
-from .proposals import identifier, keywords
+from .features import keywords, written
 from .store import governing
 
 MEANING = ("Weak matches. Use one only if the request is about it. Otherwise ignore it and leave its code alone.")
-
-
-def written(name, text):
-    """True when the text writes this name as code. A plain English word that equals a function name is not a reference."""
-    return identifier(name) or text.strip() == name or bool(
-        re.search(r"`" + re.escape(name) + r"(?:\(\))?`|(?<![\w$])" + re.escape(name) + r"\(\)", text))
 
 
 def active(rule, day):

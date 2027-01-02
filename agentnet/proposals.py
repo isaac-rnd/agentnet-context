@@ -10,31 +10,12 @@ import re
 
 from . import collect, facts
 from .engine import node, walk
-from .features import digest, terms
+from .features import COMMON, digest, identifier, keywords, terms
 from .governance import comparisons
 from .inference import primary
 from .store import config, connect, state
 
-COMMON = set("""a an and any are as at be been by can do does for from get has have how if in into is it its may
- must no not of on only or our out shall should so than that the their them then there these they this to until up
- use used using was we were what when where which who will with within without you your all each every after before
- more less least most new set value data test return true false none self name type rule rules policy page""".split())
 OPPOSITE = {">=": "<", "<=": ">", ">": "<=", "<": ">="}
-
-
-def stem(word):
-    for end in ("ies", "es", "s", "ing", "ed"):
-        if word.endswith(end) and len(word)-len(end) >= 4:
-            return word[:-len(end)]
-    return word
-
-
-def keywords(text):
-    return {stem(w) for w in terms(text) if len(w) > 2 and not w.isdigit() and w not in COMMON}
-
-
-def identifier(name):
-    return "_" in name.strip("_") or bool(re.search(r"[a-z][A-Z]", name))
 
 
 def target(row):

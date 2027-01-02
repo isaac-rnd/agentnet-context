@@ -8,11 +8,11 @@ import time
 
 from .discovery import statements
 from .engine import fit, node, rank, resolve, walk
-from .features import canonical, count, digest, terms
+from .features import canonical, count, digest, identifier, keywords, terms, written
 from .focus import focus
 from .governance import locate, rule_checks
-from .proposals import identifier, keywords
-from .applies import MEANING, active, describe, fitting, written
+from .applies import MEANING, active, describe, fitting
+from .retrieve import code, said, search, similar
 from .store import config, connect, governed_tickets, require_fresh
 from . import collect
 from .topology import contracts
@@ -104,29 +104,29 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
         core["authority"]="Reviewed policy applies within the cited scope. Verify code candidates."
     else:
         day,text=date.today(),query
-        near=[]
         if linked:
             record=node(db,"src/"+linked[0])
-            near=[k for k in walk(db,[record["id"]],2,60) if node(db,k)["kind"]=="symbol" and not k.endswith("~part")][:3]
             text=query+" "+record["body"][:800]
         strong,weak=fitting(db,cfg,text,day)
         every=cfg.get("rules",[])
         governs=lambda keys:{n for n,r in enumerate(every) for k in keys if (row:=node(db,k)) and row["origin"]+"#"+row["name"] in r.get("targets",[])}
         # Code that the request names, then code governed by a rule that fits, then the best matches.
         picked={n for n in strong if active(every[n],day)}|governs(exact)
-        seeds=exact or [row["id"] for n in sorted(picked) for t in every[n].get("targets",[]) if (row:=locate(db,t))]
-        seeds=list(dict.fromkeys(seeds or near))
-        asked=keywords(text)
-        if not seeds:
-            ranked,_=rank(db,cfg,text,"graph")
-            seeds=[k for k in ranked if not k.endswith("~part") and node(db,k)["kind"]=="symbol" and
-                   asked & keywords(node(db,k)["name"]+" "+node(db,k)["body"])][:3]
+        governed=[row["id"] for n in sorted(picked) for t in every[n].get("targets",[]) if (row:=locate(db,t))]
+        found=search(db,text,[f"src/{linked[0]}@0"] if linked else (),near=similar(db,text,cfg))
+        ranked=[r for r in code(db,found) if r[1]>=.05]
+        # Code that the request names, then code governed by a rule that fits, then what the words and links lead to.
+        seeds=list(dict.fromkeys(exact or [*governed,*(r[0] for r in ranked)]))[:3]
+        why={r[0]:said(db,r[0],r[3]) for r in ranked}
+        why.update({k:"governed by a rule that matches" for k in governed},**{k:"named in the request" for k in exact})
         rules,problems=resolve(db,cfg,st,None,scope,day,set(),picked)
         core["authority"]="No approved rule matches this request."
         if linked:
             core["authority"]="No reviewed rule governs this ticket. Confirm expected behavior with its owner before editing."
             core["linked_ticket"]=dict(id=linked[0],**collect.details(db,linked[0]),excerpt=record["body"][:900],
                                        clipped=len(record["body"])>900 or bool(node(db,record["id"]+"/1~part")),reviewed=False)
+        if seeds:
+            core["why"]={k:why[k] for k in seeds}
         related_sources=sources(db,cfg,text,linked)
         if related_sources:
             core["related_sources"]=related_sources

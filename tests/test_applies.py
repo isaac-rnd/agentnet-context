@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from agentnet import applies, review
+from agentnet import features, review
 from agentnet.adaptive import assist
 from agentnet.store import sync
 
@@ -82,10 +82,10 @@ class TestApplies(unittest.TestCase):
             reply, _, _, context = self.ask(text)
             with self.subTest(text):
                 self.assertNotIn(reply["status"], ("clarify", "bypass"))
-        self.assertTrue(applies.written("show", "Rename `show` to display"))
-        self.assertTrue(applies.written("show", "Rename show() to display"))
-        self.assertTrue(applies.written("find_charger", "Rename find_charger"))
-        self.assertFalse(applies.written("show", "Show the map"))
+        self.assertTrue(features.written("show", "Rename `show` to display"))
+        self.assertTrue(features.written("show", "Rename show() to display"))
+        self.assertTrue(features.written("find_charger", "Rename find_charger"))
+        self.assertFalse(features.written("show", "Show the map"))
 
     def test_an_expired_or_changed_rule_is_named_but_never_applied(self):
         document = json.loads(self.path.read_text())

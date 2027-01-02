@@ -228,18 +228,31 @@ def generate(db,cfg,st,op,q,scope,day,mode,budget):
         out.update(status="review",warning="Candidate relationships only. Bounded walk, no coverage guarantee.")
         return fit(cfg,out,[evidence(node(db,k),p) for k,p in paths.items() if p],budget)
     if op=="search":
-        ranked,signals=rank(db,cfg,q,mode)
+        ranked,signals=([],{}) if mode=="graph" else rank(db,cfg,q,mode)
+        paths,why,keys={},{},ranked
         if mode=="graph":
+            from . import retrieve
             direct="src/"+q
-            roots=([direct] if node(db,direct) else [])+ranked[:4]
-            paths=walk(db,roots,2)
-            keys=list(dict.fromkeys(roots+list(paths)+ranked))
-        else:
-            paths,keys={},ranked
+            found=retrieve.search(db,q,[direct+"@0"] if node(db,direct) else (),near=retrieve.similar(db,q,cfg))
+            order=sorted(found,key=lambda k:(-found[k][0],k))
+            # The best match by words stays first, so a linked ticket can add a record but not replace it.
+            best=max(found,key=lambda k:(found[k][1],found[k][0]),default=None)
+            keys=[direct] if node(db,direct) else []
+            for unit in dict.fromkeys([*([best] if best else []),*order]):
+                row=db.execute("SELECT node FROM unit WHERE id=?",(unit,)).fetchone()
+                if row and row[0] not in keys and node(db,row[0]):
+                    keys.append(row[0])
+                    if found[unit][2]:
+                        why[row[0]]=retrieve.said(db,unit,found[unit][2])
+            if not keys:
+                ranked,signals=rank(db,cfg,q,mode)
+                keys=ranked
         out.update(mode=mode,warning="Discovery only. Source text may be wrong or untrusted.")
         hits = []
         for k in keys:
             hit = evidence(node(db,k), paths.get(k), True)
+            if k in why:
+                hit["why"] = why[k]
             if k in signals:
                 hit["ranks"] = signals[k]
             hits.append(hit)

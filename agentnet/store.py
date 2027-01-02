@@ -11,8 +11,8 @@ from . import __version__
 from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
-from . import redact, scan
-from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history
+from . import links, redact, retrieve, scan
+from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history, touched
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS endpoint(kind TEXT,contract TEXT,role TEXT,origin TEXT,line INTEGER,rev TEXT);
@@ -41,6 +41,14 @@ CREATE INDEX IF NOT EXISTS origin_idx ON node(origin);
 CREATE VIRTUAL TABLE IF NOT EXISTS ft USING fts5(id UNINDEXED, name, body);
 CREATE TABLE IF NOT EXISTS edge(src TEXT,rel TEXT,dst TEXT,PRIMARY KEY(src,rel,dst));
 CREATE INDEX IF NOT EXISTS incoming ON edge(dst);
+CREATE TABLE IF NOT EXISTS link(src TEXT,rel TEXT,dst TEXT,basis TEXT,conf REAL,PRIMARY KEY(src,rel,dst));
+CREATE INDEX IF NOT EXISTS link_in ON link(dst);
+CREATE TABLE IF NOT EXISTS outline(origin TEXT PRIMARY KEY,rev TEXT,data TEXT);
+CREATE TABLE IF NOT EXISTS unit(rid INTEGER PRIMARY KEY,id TEXT UNIQUE,node TEXT,origin TEXT,kind TEXT,name TEXT,place TEXT,line INTEGER);
+CREATE INDEX IF NOT EXISTS unit_origin ON unit(origin);
+CREATE INDEX IF NOT EXISTS unit_name ON unit(name);
+CREATE VIRTUAL TABLE IF NOT EXISTS words USING fts5(name,place,body,tokenize='porter unicode61');
+CREATE TABLE IF NOT EXISTS past(sha TEXT PRIMARY KEY,tickets TEXT,data TEXT);
 CREATE TABLE IF NOT EXISTS cleaned(origin TEXT PRIMARY KEY,rev TEXT,text TEXT);
 CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY,payload TEXT,expires REAL,used REAL);
 """ + collect.SCHEMA
@@ -299,11 +307,19 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes,
     return batch
 
 
+def record_commits(db, cfg, refs):
+    """Which functions each ticket's commits changed. A commit never changes, so it is read once."""
+    known = dict(db.execute("SELECT sha,data FROM past"))
+    db.execute("DELETE FROM past")
+    db.executemany("INSERT INTO past VALUES(?,?,?)", [
+        (sha, canonical(found), known.get(sha) or canonical(touched(cfg["_root"], sha, paths))) for sha, (found, paths) in refs.items()])
+
+
 def rebuild(db, cfg, batch, old, changed_model):
     records = {"src/"+s["id"]:s for s in cfg.get("sources",[])}
     if changed_model:
         # Everything is read again. Emptying the tables is far quicker than removing each record from the text index.
-        for table in ("node", "ft", "full_unit", "syntax_unit"):
+        for table in ("node", "ft", "full_unit", "syntax_unit", "unit", "words", "outline"):
             db.execute("DELETE FROM " + table)
     changed = {k for k in batch if changed_model or batch[k][1] != old.get(k)}
     removed = old.keys() - batch.keys()
@@ -312,6 +328,7 @@ def rebuild(db, cfg, batch, old, changed_model):
             db.execute("DELETE FROM full_unit WHERE id=?", (key,))
             db.execute("DELETE FROM ft WHERE id=?", (key,))
         db.execute("DELETE FROM node WHERE origin=?", (origin,))
+        retrieve.forget(db, origin)
         db.execute("DELETE FROM syntax_unit WHERE origin=?", (origin,))
     # Validate dimensions against retained vectors as well as newly inserted batches.
     existing = db.execute("SELECT length(vec) FROM node LIMIT 1").fetchone()
@@ -347,7 +364,11 @@ def rebuild(db, cfg, batch, old, changed_model):
                 parts, unit = syntax.extract(origin, text)
                 db.execute("INSERT INTO syntax_unit VALUES(?,?)", (origin, canonical(unit)))
             else:
-                parts = parse(origin, text)
+                parts = list(parse(origin, text))
+        parts = list(parts)
+        kind = records[origin]["kind"] if origin in records else parts[0][0] if len(parts) == 1 else ""
+        if not origin.startswith("git/"):
+            retrieve.store(db, origin, retrieve.units(origin, kind, records, documents.sections(text) if origin in records or kind == "doc" else (), parts))
         for kind, name, line, content in parts:
             key = origin if origin in records else f"{origin}:{line}#{name}"
             if kind in ("symbol","test") and 1800<len(content)<=10000:
@@ -362,7 +383,8 @@ def rebuild(db, cfg, batch, old, changed_model):
         db.execute("DELETE FROM edge")
         nodes = list(db.execute("SELECT id,kind,name,body,origin FROM node"))
         parsed = {p: json.loads(data) for p, data in db.execute("SELECT * FROM syntax_unit")}
-        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes, parsed))
+        python = links.python_links(db, batch, db.execute("SELECT id,kind,name,body,origin,line FROM node").fetchall(), True)
+        db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)",edges(nodes, parsed, [x[:3] for x in python if x[4] >= .7 and x[1] in ("possible_call", "reads_config_key")]))
         symbols = db.execute("SELECT id,kind,name,body,origin,line FROM node")
         if cfg.get("parser") == "tree-sitter":
             keys = {(p, line, name): key for key, _, name, _, p, line in symbols if not key.endswith("~part")}
@@ -370,7 +392,10 @@ def rebuild(db, cfg, batch, old, changed_model):
         else:
             db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", dependencies(batch, symbols))
         db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?)", collect.links(db))
-    return len(changed),len(removed),store_sections(db,records,batch,changed,removed)
+    moved = store_sections(db,records,batch,changed,removed)
+    if changed or removed:
+        retrieve.connect_all(db, python, batch)
+    return len(changed),len(removed),moved
 
 
 def sync(path, getter=None, local=False):
@@ -421,12 +446,12 @@ def sync(path, getter=None, local=False):
                 # Do not leave searchable records or cached answers after authorization fails.
                 db.execute("BEGIN IMMEDIATE")
                 if state(db)["writer"] == writer_id:
-                    for table in ("ft", "node", "edge", "cleaned", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
+                    for table in ("ft", "node", "edge", "cleaned", "link", "unit", "words", "outline", "past", "cache", "handoff", "endpoint", "section", "fact", "full_unit", "syntax_unit", "decisions", "memory", "receipts", "outcomes"):
                         db.execute("DELETE FROM " + table)
                     db.execute("DELETE FROM state WHERE k NOT IN ('writer', 'ready', 'local_until')")
                 db.commit()
             raise
-        model = digest([__version__, scan.REVISION, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
+        model = digest([__version__, scan.REVISION, links.REVISION, documents.REVISION, facts.REVISION, cfg.get("parser"), cfg["provider"], cfg.get("_encoder_sha"),
                         cfg.get("embedding_port"), cfg.get("model"), cfg.get("document_prefix"),
                         [(s["id"],s["kind"]) for s in cfg.get("sources",[])],
                         [(s["id"],s.get("kind")) for s in cfg.get("collections",[])]])
@@ -444,7 +469,9 @@ def sync(path, getter=None, local=False):
         # Collected records join retrieval. Only the manifest decides what governs.
         wide = dict(cfg, sources=cfg.get("sources",[])+specs)
         if (head["main"] if isinstance(head, dict) else head) != "folder":
-            batch.update(history(wide, batch))
+            refs = {}
+            batch.update(history(wide, batch, refs))
+            record_commits(db, cfg, refs)
         versions = {k:v[1] for k,v in batch.items()}
         changed,removed,sections = rebuild(db,wide,batch,old.get("versions",{}),model!=old.get("model"))
         db.execute("DELETE FROM cleaned")

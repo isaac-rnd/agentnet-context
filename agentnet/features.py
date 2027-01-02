@@ -22,6 +22,33 @@ def terms(text):
     return re.findall(r"[^\W_]+", text.casefold())
 
 
+COMMON = set("""a an and any are as at be been by can do does for from get has have how if in into is it its may
+ must no not of on only or our out shall should so than that the their them then there these they this to until up
+ use used using was we were what when where which who will with within without you your all each every after before
+ more less least most new set value data test return true false none self name type rule rules policy page""".split())
+
+
+def stem(word):
+    for end in ("ies", "es", "s", "ing", "ed"):
+        if word.endswith(end) and len(word)-len(end) >= 4:
+            return word[:-len(end)]
+    return word
+
+
+def keywords(text):
+    return {stem(w) for w in terms(text) if len(w) > 2 and not w.isdigit() and w not in COMMON}
+
+
+def identifier(name):
+    return "_" in name.strip("_") or bool(re.search(r"[a-z][A-Z]", name))
+
+
+def written(name, text):
+    """True when the text writes this name as code. A plain English word that equals a function name is not a reference."""
+    return identifier(name) or text.strip() == name or bool(
+        re.search(r"`" + re.escape(name) + r"(?:\(\))?`|(?<![\w$])" + re.escape(name) + r"\(\)", text))
+
+
 # A deterministic byte-level tokenizer. Greedy longest piece with byte fallback.
 # It measures AgentNet units, not billable tokens for an external provider.
 _PIECES = """ the and for not from with this that will have when must only allow days

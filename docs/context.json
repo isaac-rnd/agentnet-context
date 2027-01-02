@@ -6,48 +6,18 @@
     {
       "method": "one_search",
       "discovery_budget": 800,
-      "symbols_found": 2,
-      "discovery_units": 685,
-      "complete": false,
-      "total_calls": null,
-      "total_units": null,
-      "total_bytes": null
-    },
-    {
-      "method": "split_search",
-      "discovery_budget": 800,
-      "symbols_found": 2,
-      "discovery_units": 658,
-      "complete": false,
-      "total_calls": null,
-      "total_units": null,
-      "total_bytes": null
-    },
-    {
-      "method": "map",
-      "discovery_budget": 800,
-      "symbols_found": 4,
-      "discovery_units": 674,
-      "complete": true,
-      "total_calls": 5,
-      "total_units": 1871,
-      "total_bytes": 2617
-    },
-    {
-      "method": "one_search",
-      "discovery_budget": 1500,
-      "symbols_found": 4,
-      "discovery_units": 1341,
-      "complete": true,
-      "total_calls": 5,
-      "total_units": 2538,
-      "total_bytes": 3580
-    },
-    {
-      "method": "split_search",
-      "discovery_budget": 1500,
       "symbols_found": 3,
-      "discovery_units": 1354,
+      "discovery_units": 780,
+      "complete": false,
+      "total_calls": null,
+      "total_units": null,
+      "total_bytes": null
+    },
+    {
+      "method": "split_search",
+      "discovery_budget": 800,
+      "symbols_found": 2,
+      "discovery_units": 757,
       "complete": false,
       "total_calls": null,
       "total_units": null,
@@ -55,7 +25,7 @@
     },
     {
       "method": "map",
-      "discovery_budget": 1500,
+      "discovery_budget": 800,
       "symbols_found": 4,
       "discovery_units": 674,
       "complete": true,
@@ -65,23 +35,53 @@
     },
     {
       "method": "one_search",
-      "discovery_budget": 3000,
+      "discovery_budget": 1500,
       "symbols_found": 4,
-      "discovery_units": 1341,
+      "discovery_units": 1137,
       "complete": true,
       "total_calls": 5,
-      "total_units": 2538,
-      "total_bytes": 3580
+      "total_units": 2334,
+      "total_bytes": 3337
     },
     {
       "method": "split_search",
-      "discovery_budget": 3000,
+      "discovery_budget": 1500,
       "symbols_found": 4,
-      "discovery_units": 2061,
+      "discovery_units": 1354,
       "complete": true,
       "total_calls": 6,
-      "total_units": 3258,
-      "total_bytes": 4648
+      "total_units": 2551,
+      "total_bytes": 3669
+    },
+    {
+      "method": "map",
+      "discovery_budget": 1500,
+      "symbols_found": 4,
+      "discovery_units": 674,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 1871,
+      "total_bytes": 2617
+    },
+    {
+      "method": "one_search",
+      "discovery_budget": 3000,
+      "symbols_found": 4,
+      "discovery_units": 1137,
+      "complete": true,
+      "total_calls": 5,
+      "total_units": 2334,
+      "total_bytes": 3337
+    },
+    {
+      "method": "split_search",
+      "discovery_budget": 3000,
+      "symbols_found": 4,
+      "discovery_units": 1757,
+      "complete": true,
+      "total_calls": 6,
+      "total_units": 2954,
+      "total_bytes": 4278
     },
     {
       "method": "map",

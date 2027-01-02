@@ -149,15 +149,17 @@ def parse(path, text):
         yield kind, Path(path).name, residual[0][0], "\n".join(s for n, s in residual)
 
 
-def edges(nodes, parsed=()):
+def edges(nodes, parsed=(), python=None):
+    from .links import mentioned
     by_symbol, by_record, links, by_file = {}, {}, set(), {}
     groups = {}
     for key, kind, name, body, origin in nodes:
         if origin.startswith(("repo/", "repo@")):
             alias, _, path = origin.partition("/")
             groups.setdefault(alias, []).append((key, kind, name, body, "repo/" + path))
-    for group in groups.values():
+    for group in groups.values() if python is None else ():
         links.update(python_edges(group))
+    links.update(python or ())
     if len(groups) > 1:
         links.update(event_edges([row for group in groups.values() for row in group]))
     for key, kind, name, body, origin in nodes:
@@ -184,7 +186,9 @@ def edges(nodes, parsed=()):
                 links.add((key,"mentions",by_record[ref]))
         if origin in parsed or (origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT))):
             continue
-        for sym in set(re.findall(r"[A-Za-z_$][\w$]*",body)) & by_symbol.keys():
+        # Code may use any name. A document names a function only when it writes the name as code.
+        said = re.findall(r"[A-Za-z_$][\w$]*",body) if kind in ("symbol","test") else {n.rpartition(".")[2] for n in mentioned(body)}
+        for sym in set(said) & by_symbol.keys():
             if sym == name or len(by_symbol[sym]) != 1:
                 continue
             target = next(iter(by_symbol[sym]))
@@ -198,30 +202,79 @@ def edges(nodes, parsed=()):
     return sorted(links)
 
 
-def history(cfg, available):
-    """Index ticket subjects and optional modal rule hints touching scoped files."""
+def numbers(cfg):
+    """Commit shorthand such as #12, for a connected repository that is the one checked out here."""
+    found = {}
+    try:
+        address = git(cfg["_root"], "config", "--get", "remote.origin.url").decode().strip().removesuffix(".git").casefold()
+    except (OSError, subprocess.SubprocessError):
+        return found
+    for s in cfg.get("collections", []):
+        place = s["project"] if s["provider"] == "gitlab" else f"{s.get('owner')}/{s.get('repo')}"
+        if s["provider"] in ("github", "gitlab", "bitbucket") and re.search(r"[/:]" + re.escape(str(place).casefold()) + "$", address):
+            found.update({"#": s["id"] + ("-pr-" if s["provider"] == "bitbucket" else "-"), **({"!": s["id"]+"-mr-"} if s["provider"] == "gitlab" else {})})
+    return found
+
+
+def history(cfg, available, refs=None):
+    """Index ticket subjects and optional modal rule hints touching scoped files. `refs` receives the tickets of each commit."""
     from .discovery import statements
     discover=cfg.get("discover_history") is True
     tickets = {s["id"] for s in cfg.get("sources", []) if s["kind"] == "ticket"}
-    depth = cfg.get("history", 50)
+    tickets |= {s["id"] for s in cfg.get("sources", []) if s["kind"] == "change"} if refs is not None else set()
+    depth = cfg.get("history", 300 if cfg.get("collections") else 50)
     if type(depth) is not int or not 0 <= depth <= 500:
         raise ValueError("history must be between 0 and 500")
     if (not tickets and not discover) or not depth:
         return {}
     raw = git(cfg["_root"], "log", "--no-renames", "--no-ext-diff", "--no-textconv",
-              f"-{depth}", "--format=%x1e%H%x00%s", "--name-only", "-z")
-    changes = {}
+              f"-{depth}", "--format=%x1e%H%x00%s%x00%b", "--name-only", "-z")
+    changes, short = {}, numbers(cfg) if refs is not None else {}
     for record in raw.split(b"\x1e")[1:]:
         fields = record.decode("utf-8", errors="replace").split("\x00")
-        if len(fields) < 2 or not re.fullmatch("[0-9a-f]{40,64}",fields[0]):
+        if len(fields) < 3 or not re.fullmatch("[0-9a-f]{40,64}",fields[0]):
             continue
-        sha, subject = fields[:2]
-        matched=tickets.intersection(re.findall(r"[\w]+(?:-[\w]+)*",subject))
+        sha, subject, body = fields[:3]
+        named=subject if refs is None else subject+"\n"+body[:4000]
+        matched=tickets.intersection([*re.findall(r"[\w]+(?:-[\w]+)*",named), *(short[m]+n for m, n in re.findall(r"(?<![\w/&])([#!])(\d{1,9})\b",named) if m in short)])
         if (not matched and not (discover and any(statements(subject)))) or SENSITIVE_PATTERN.search(subject):
             continue
-        paths = ["repo/"+f.lstrip("\n") for f in fields[2:]]
+        paths = ["repo/"+f.lstrip("\n") for f in fields[3:]]
         paths = [p for p in paths if p in available and "\n" not in p][:30]
         if paths:
             text = "\n".join([subject[:350],*paths])
             changes["git/"+sha] = (text, digest(text.encode()))
+            if refs is not None and matched:
+                refs[sha] = (sorted(matched)[:5], [p[5:] for p in paths])
     return changes
+
+
+def touched(root, sha, paths, limit=12):
+    """Functions whose lines one commit changed, as (path, name). A sweeping commit says little, so it gives none."""
+    out = []
+    code = [p for p in paths if p.endswith((".py", *EXT, ".js", ".rs", ".go"))][:12]
+    if not code:
+        return out
+    diff = git(root, "show", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--format=", sha, "--", *code)
+    spots, path = {}, None
+    for line in diff.decode("utf-8", errors="replace").split("\n"):
+        if line.startswith("+++ b/"):
+            path = line[6:].split("\t")[0]
+        elif line.startswith("+++ "):
+            path = None
+        elif path and (m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)):
+            spots.setdefault(path, []).append((int(m[1]), int(m[1])+max(int(m[2] or 1), 1)-1))
+    for path, ranges in spots.items():
+        try:
+            text = git(root, "show", f"{sha}:{path}")
+        except subprocess.SubprocessError:
+            continue
+        if len(text) > 256000:
+            continue
+        found = [(line, line+body.count("\n"), name) for kind, name, line, body in parse(path, text.decode("utf-8", errors="replace")) if kind in ("symbol", "test")]
+        for a, b in ranges:
+            inside = [f for f in found if f[0] <= b and a <= f[1]]
+            # A change inside a nested function belongs to the inner one.
+            out += [(path, f[2]) for f in inside if not any(g is not f and f[0] <= g[0] and g[1] <= f[1] and g[0] <= a and b <= g[1] for g in inside)]
+    out = list(dict.fromkeys(out))
+    return out if len(out) <= limit else []

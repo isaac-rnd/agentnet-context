@@ -3,10 +3,9 @@ from contextlib import closing
 from datetime import date
 import re
 
-from .applies import written
 from .collect import tickets as collected
 from .engine import node
-from .features import canonical, count, digest
+from .features import canonical, count, digest, written
 from . import notes as people
 from .focus import focus
 from .planning import build
