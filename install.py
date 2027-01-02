@@ -87,7 +87,7 @@ def install():
         print(f"\nTo use the agentnet command, add this folder to your PATH:\n\n  {missing}")
     elif missing:
         print(f'\nTo use the agentnet command, run this line. Add it to your shell profile to keep it:\n\n  export PATH="{missing}:$PATH"')
-    print(f'\nNext:\n\n  cd "{result["root"]}"\n  agentnet add path/to/your-policy.docx\n  agentnet sync\n  agentnet app\n')
+    print(f'\nNext:\n\n  cd "{result["root"]}"\n  agentnet app\n\nA page opens where you connect documents and services, and approve rules.')
     if a.agents and not status:
         print("Then restart your agent in this project and ask for a change in your own words.")
     sys.exit(status)
