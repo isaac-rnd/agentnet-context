@@ -1,11 +1,12 @@
 """Single-operator durable snapshot and vector index. A failed refresh closes reads."""
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 from . import __version__
 from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
@@ -143,6 +144,27 @@ def config(path):
     elif "principal" in cfg or "_expires" in cfg or "_grant" in cfg:
         raise ValueError("Configure an access_file for this principal")
     return cfg
+
+
+@contextmanager
+def locked(path):
+    """One writer at a time across programs, so that a check and the save that follows it belong together."""
+    folder = Path.home()/".agentnet"/"locks"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(folder/digest(str(Path(path).resolve()))[:24], "a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def connect(path):

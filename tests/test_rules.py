@@ -2,6 +2,7 @@ from contextlib import closing, redirect_stderr, redirect_stdout
 import http.client
 import io
 import json
+import os
 from pathlib import Path
 import random
 import tempfile
@@ -10,7 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from agentnet import facts, proposals, review
+from agentnet import app, facts, proposals, review
 from agentnet.adaptive import assist
 from agentnet.cli import main
 from agentnet.store import config, connect, sync
@@ -377,7 +378,9 @@ class TestScreen(Workspace):
             Thread(target=lambda: (time.sleep(.2), server.shutdown()), daemon=True).start()
             return server, address
         review_serve = review.serve
-        with patch.object(review, "serve", reviewer), patch("sys.stdin", Terminal()), patch("sys.stderr", Terminal()):
+        # These tests may run inside an agent, where approving is refused.
+        plain = patch.dict(os.environ, dict.fromkeys(app.AGENT_SHELLS, ""))
+        with plain, patch.object(review, "serve", reviewer), patch("sys.stdin", Terminal()), patch("sys.stderr", Terminal()):
             result = review.run(self.path, "Maya", browser=False)
         self.assertEqual((result["approved"], result["left"]), (1, 2))
         self.assertEqual(assist(self.path, "Change signal_delay")["status"], "inspect")

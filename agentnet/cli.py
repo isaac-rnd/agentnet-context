@@ -147,6 +147,7 @@ def main(argv=None):
     link.add_argument("--check",action="store_true",help="Test this connection step by step without saving it")
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    commands.add_parser("disconnect",help="Forget a connected space, project or repository").add_argument("name")
     doctor=commands.add_parser("doctor",help="Test every connected service. The report holds no tokens, names or text")
     doctor.add_argument("names",nargs="*",help="Only these connections")
     agents=commands.add_parser("agents",help="Connect Claude Code, Codex and GitHub Copilot to this project")
@@ -165,6 +166,10 @@ def main(argv=None):
     found=commands.add_parser("rules",help="List rules found in your documents that nobody has reviewed")
     found.add_argument("--limit",type=int,default=20)
     found.add_argument("--source",help="Only this record")
+    window=commands.add_parser("app",help="Open AgentNet in your browser: sources, context, rules, notes and agents")
+    window.add_argument("--name",help="Your name on approved rules. Defaults to your system user name")
+    window.add_argument("--no-browser",action="store_true",help="Print the address without opening a browser")
+    window.add_argument("--port",type=int,default=0)
     screen=commands.add_parser("review",help="Open a local screen to approve or dismiss proposed rules")
     screen.add_argument("--name",help="Reviewer to record. Defaults to your system user name")
     screen.add_argument("--port",type=int,default=0)
@@ -308,6 +313,10 @@ def main(argv=None):
                 raise ValueError("Add a short name after the service, such as DOCS")
             print(canonical(connect_collection(path,spec,a.preview)))
             return 0
+        if a.op=="disconnect":
+            from .intake import disconnect
+            print(canonical(disconnect(path,a.name)))
+            return 0
         if a.op=="doctor":
             from .doctor import examine
             found=[s for s in config(path).get("collections",[]) if not a.names or s["id"] in a.names]
@@ -337,6 +346,10 @@ def main(argv=None):
             if not 1<=a.limit<=200:
                 raise ValueError("limit must be 1..200")
             print(canonical(listing(path,a.limit,a.source)))
+            return 0
+        if a.op=="app":
+            from .app import run
+            print(canonical(run(path,a.name,not a.no_browser,a.port)))
             return 0
         if a.op=="review":
             from .review import run

@@ -437,9 +437,8 @@ WHY = {"possible_call": ("calls", "is called by"), "overrides": ("replaces the m
        "reads_config_key": ("reads the setting", "is read by"), "part_of": ("is part of", "has the part"), "governs": ("governs", "is governed by")}
 
 
-def reason(rel, basis, forward):
+def reason(rel, forward):
     """Fixed words only. Titles from documents are shown apart, so text can never pose as a reason."""
     if rel.startswith("possible_event:"):
         return "sends an event to" if forward else "receives an event from"
-    said = WHY.get(rel, ("is related to", "is related to"))[0 if forward else 1]
-    return said + (" (suggested, " + basis + ")" if basis == "only method with this name" else "")
+    return WHY.get(rel, ("is related to", "is related to"))[0 if forward else 1]

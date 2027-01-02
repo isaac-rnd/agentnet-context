@@ -160,4 +160,5 @@ def said(db, key, link):
     row = db.execute("SELECT origin,kind,name FROM unit WHERE id=?", (other,)).fetchone()
     label = row["origin"][4:] if row and row["origin"].startswith("src/") else row["name"] if row else other
     kind = {"ticket": "ticket", "change": "change", "symbol": "", "test": "test"}.get(row["kind"], "page") if row else ""
-    return f"{reason(rel, basis, src == key)} {label}" + (f" ({kind}, not reviewed)" if kind in ("ticket", "change") else f" ({kind})" if kind else "")
+    sure = ", suggested: the only method with this name" if basis == "only method with this name" else ""
+    return f"{reason(rel, src == key)} {label}{sure}" + (f" ({kind}, not reviewed)" if kind in ("ticket", "change") else f" ({kind})" if kind else "")
