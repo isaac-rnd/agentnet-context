@@ -4,6 +4,7 @@ from collections import OrderedDict
 from functools import wraps
 from threading import Lock
 
+from . import connectors
 from .engine import Engine
 from .features import canonical, count, digest
 from .routing import deliver
@@ -36,6 +37,8 @@ def serve(path,base=None,candidate=None,reference=None,mutants=None,live=False,n
     from mcp.types import ToolAnnotations
     from .live import ensure
 
+    # An agent is waiting for the answer, so a busy service gets a short wait only.
+    connectors.PATIENCE = 8
     mcp = FastMCP("AgentNet",instructions=GUIDE+notice)
     engine = Engine(path)
     hints = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)

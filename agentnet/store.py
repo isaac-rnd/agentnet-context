@@ -470,8 +470,14 @@ def sync(path, getter=None, local=False):
         for k,v in meta.items():
             put(db,k,v)
         db.commit()
+        exposed = [k for k, v in old.get("collected", {}).items() if "Invalid header value" in str(v.get("error"))]
+        if exposed:
+            # Earlier versions stored the text of this error, which repeats the malformed token. Rewrite the file.
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         bulk = {"src/"+s["id"] for s in specs}
-        return dict(collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
+        return dict(**({"replace_token": exposed} if exposed else {}), collections=report,reconciliation=reconciliation,feed_pages=sum(c["pages"] for c in checkpoints.values()),
                     deleted_records=sorted(k for k in old.get("versions",{}) if k.startswith("src/") and k not in versions and k not in gathered),
                     access=access,snapshot=snapshot,sections=sections,notes={k:v for k,v in notes.items() if "src/"+k not in bulk},provider=cfg["provider"],head=head,changed=changed,removed=removed,
                     indexed=len(versions),nodes=db.execute("SELECT COUNT(*) FROM node").fetchone()[0],

@@ -29,7 +29,25 @@ ROUTES = {
 }
 
 
-class RemoteError(ValueError):
+class Notice(ValueError):
+    """A message written here. Only these are stored or shown, because other errors can quote a token or a page."""
+
+
+def credential(name):
+    """Read a token from the environment. http.client would repeat a malformed value in its error text."""
+    value = SESSION.get(name) or os.environ.get(name, "")
+    if not value.strip():
+        raise Notice(f"Set {name} first")
+    if not re.fullmatch(r"(?i:Basic|Bearer|Token) [!-~]{4,8000}", value):
+        raise Notice(f"{name} must hold Basic or Bearer, one space and the credential, on one line")
+    return value
+
+
+# Tokens typed into the local app. They stay in this process, so child programs never inherit them.
+SESSION = {}
+
+
+class RemoteError(Notice):
     """An HTTP failure with enough detail to tell lost access from a temporary limit."""
     def __init__(self, status, limited=False, wait=None):
         self.status, self.limited, self.wait = status, limited or status == 429, wait
@@ -48,12 +66,12 @@ def atlassian(spec):
     """Site host for classic tokens, or the gateway that scoped tokens require."""
     if "cloud_id" in spec:
         if not isinstance(spec["cloud_id"], str) or not re.fullmatch("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", spec["cloud_id"]):
-            raise ValueError("Use the Atlassian cloud ID, a lowercase UUID")
+            raise Notice("Use the Atlassian cloud ID, a lowercase UUID")
         product = "confluence" if spec["provider"] == "confluence" else "jira"
         return "api.atlassian.com", f"/ex/{product}/{spec['cloud_id']}"
     tenant = spec.get("tenant")
     if not isinstance(tenant, str) or not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9-]{0,62}", tenant):
-        raise ValueError("Invalid Atlassian tenant")
+        raise Notice("Invalid Atlassian tenant")
     return tenant + ".atlassian.net", ""
 
 
@@ -77,20 +95,20 @@ def validate_readers(cfg):
     remote = [s for s in cfg.get("sources", []) if "provider" in s]
     if "permission_seconds" not in cfg:
         if any("upstream_id" in s for s in cfg.get("sources", [])):
-            raise ValueError("Set permission_seconds to enable upstream checks")
+            raise Notice("Set permission_seconds to enable upstream checks")
         return
     seconds = cfg["permission_seconds"]
     if type(seconds) is not int or not 1 <= seconds <= 900 or not remote:
-        raise ValueError("Set permission_seconds to 1..900 with at least one remote record")
+        raise Notice("Set permission_seconds to 1..900 with at least one remote record")
     readers = {}
     for s in remote:
         expected = s.get("upstream_id")
         if (s["provider"] not in IDENTITY or not s.get("auth_env") or
                 not isinstance(expected, str) or not expected.strip()):
-            raise ValueError("Every remote record needs an identity-capable provider, upstream_id and auth_env")
+            raise Notice("Every remote record needs an identity-capable provider, upstream_id and auth_env")
         host = endpoint(s)[0]
         if readers.setdefault(host, expected) != expected:
-            raise ValueError("Use a single delegated reader per host")
+            raise Notice("Use a single delegated reader per host")
 
 
 def verify_reader(spec, getter, headers, verified):
@@ -101,7 +119,7 @@ def verify_reader(spec, getter, headers, verified):
         info = getter(host, route, dict(headers))
         if (not isinstance(info, dict) or type(info.get(field)) not in (str, int)
                 or str(info[field]) != spec["upstream_id"] or info.get("active") is False):
-            raise ValueError("Delegated reader could not be verified")
+            raise Notice("Delegated reader could not be verified")
         verified.add(key)
 
 
@@ -122,7 +140,7 @@ def endpoint(spec, cursor=None):
     for key in re.findall(r"{(\w+)}", path):
         value = str(spec[key])
         if not value or value in (".", "..") or "/" in value or "\\" in value:
-            raise ValueError("Invalid record identifier")
+            raise Notice("Invalid record identifier")
         path = path.replace("{"+key+"}", quote(value, safe=""))
     if provider == "slack":
         params.update(channel=spec["channel"], ts=spec["ts"])
@@ -153,6 +171,8 @@ def noted(res):
 
 LISTS = re.compile(r"/(issues|merge_requests|wikis|repos|collections|projects|query)$")
 TRIES, LONGEST = 3, 60
+# Seconds that one request may spend waiting in total. An agent that waits for an answer gets less.
+PATIENCE = 60
 
 
 def listing(host, path):
@@ -162,10 +182,14 @@ def listing(host, path):
 
 def connection(host):
     """Honor the operator's HTTPS proxy. The tunnel keeps headers hidden from it."""
-    proxy = urlsplit("" if proxy_bypass(host) else getproxies().get("https", ""))
-    if not proxy.hostname:
+    address = "" if proxy_bypass(host) else getproxies().get("https", "").strip()
+    if not address:
         return http.client.HTTPSConnection(host, timeout=30)
-    conn = http.client.HTTPSConnection(proxy.hostname, proxy.port or 443, timeout=30)
+    proxy = urlsplit(address if "://" in address else "http://"+address)
+    # Only a plain HTTP proxy is supported. Anything else would send its password or skip the proxy silently.
+    if proxy.scheme != "http" or not proxy.hostname:
+        raise Notice("Set HTTPS_PROXY to an address that starts with http://")
+    conn = http.client.HTTPSConnection(proxy.hostname, proxy.port or 80, timeout=30)
     login = f"{unquote(proxy.username)}:{unquote(proxy.password or '')}" if proxy.username else ""
     conn.set_tunnel(host, 443, {"Proxy-Authorization": "Basic "+b64encode(login.encode()).decode()} if login else {})
     return conn
@@ -193,6 +217,7 @@ def refused(res, attempt):
 
 
 def request(host, path, headers):
+    waited = 0
     for attempt in range(TRIES):
         last = attempt == TRIES-1
         conn = connection(host)
@@ -200,30 +225,34 @@ def request(host, path, headers):
             try:
                 conn.request("GET", path, headers=headers)
                 res = conn.getresponse()
+            except ValueError as error:
+                raise error if isinstance(error, Notice) else Notice("The request could not be sent. Check the token's format") from None
             except (OSError, http.client.HTTPException):
-                if last:
+                if last or waited + 2**attempt > PATIENCE:
                     raise
+                waited += 2**attempt
                 time.sleep(2**attempt)
                 continue
             if res.status == 304 and "If-None-Match" in headers:
                 return None
-            if "AUTHENTICATED_FAILED" in str(res.getheader("X-Seraph-LoginReason") or ""):
+            if re.search("FAILED|DENIED", str(res.getheader("X-Seraph-LoginReason") or "").upper()):
                 # Jira Cloud answers 200 with no issues when a token is wrong or expired.
                 raise RemoteError(401)
             if res.status != 200:
                 error = refused(res, attempt)
-                if last or error.wait is None or error.wait > LONGEST:
+                if last or error.wait is None or error.wait > LONGEST or waited + error.wait > PATIENCE:
                     raise error
+                waited += error.wait
                 time.sleep(error.wait + random.random())
                 continue
             many = listing(host, path)
             cap = 16_000_000 if many or "/search/jql?" in path else 4_000_000
             body = res.read(cap+1)
             if len(body) > cap:
-                raise ValueError("Oversize remote response")
+                raise Notice("Oversize remote response")
             payload = json.loads(body)
             if isinstance(payload, list) != many and not isinstance(payload, dict):
-                raise ValueError("Unexpected response shape")
+                raise Notice("Unexpected response shape")
             if isinstance(payload, list):
                 rows = RemoteList(payload)
                 rows.facts = noted(res)
@@ -256,7 +285,7 @@ def normalize(spec, item, notes=None):
         text = extract(from_html(item["body"]["storage"]["value"]), notes)
     elif p == "teams":
         if item.get("deletedDateTime"):
-            raise ValueError("Deleted message")
+            raise Notice("Deleted message")
         body = item["body"]
         # Plain messages are not markup. Parsing "a<b" as HTML would drop the rest of the sentence.
         text = body["content"] or "" if body.get("contentType") == "text" else extract(from_html(body["content"] or ""), notes)
@@ -266,7 +295,7 @@ def normalize(spec, item, notes=None):
     elif p == "guru":
         text = extract(from_html(item["content"]), notes)
     else:
-        raise ValueError("Unsupported record")
+        raise Notice("Unsupported record")
     return (title + "\n" + text).strip()
 
 
@@ -275,12 +304,12 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None, n
     p = spec["provider"]
     headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/0.8", **VERSION.get(p, {})}
     if spec.get("auth_env"):
-        headers["Authorization"] = os.environ[spec["auth_env"]]
+        headers["Authorization"] = credential(spec["auth_env"])
     elif p not in ("github", "github_pr", "gitlab", "bitbucket"):
-        raise ValueError("Missing auth_env for private source")
+        raise Notice("Missing auth_env for private source")
     if "upstream_id" in spec:
         if not headers.get("Authorization", "").strip():
-            raise ValueError("Delegated credentials are required")
+            raise Notice("Delegated credentials are required")
         verify_reader(spec, getter, headers, verified if verified is not None else set())
         # A successful full read under the pinned identity renews this record's access.
         validators = None
@@ -296,7 +325,7 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None, n
         item = getter(host, path, headers)
         if item is None:
             if "If-None-Match" not in headers:
-                raise ValueError("Unexpected empty response")
+                raise Notice("Unexpected empty response")
             validators[spec["id"]] = previous[:2]
             return previous[2], previous[3]
         if conditional and getattr(item, "etag", None):
@@ -306,16 +335,16 @@ def fetch(spec, getter=None, *, previous=None, validators=None, verified=None, n
             break
         if not item.get("ok"):
             code = re.sub(r"[^a-z_]", "", str(item.get("error")))[:40]
-            raise ValueError(f"Slack API error {code}".strip())
+            raise Notice(f"Slack API error {code}".strip())
         chunks.extend(m["text"] for m in item["messages"])
         cursor = item.get("response_metadata", {}).get("next_cursor")
         if not cursor:
             if item.get("has_more"):
-                raise ValueError("Incomplete thread")
+                raise Notice("Incomplete thread")
             break
     else:
-        raise ValueError("Slack thread exceeds page limit")
+        raise Notice("Slack thread exceeds page limit")
     text = "\n".join(chunks).strip()
     if not text or len(text) > 120_000:
-        raise ValueError("Missing or oversize source content")
+        raise Notice("Missing or oversize source content")
     return text, digest(text.encode())

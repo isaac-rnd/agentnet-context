@@ -11,7 +11,7 @@ import time
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from . import connectors
-from .connectors import RemoteError
+from .connectors import Notice, RemoteError
 from .documents import MAX_TEXT, REVISION, address, from_adf, from_html
 from .features import canonical, digest
 from .scan import SENSITIVE_PATTERN
@@ -35,37 +35,37 @@ def validate(cfg):
     """Reject ambiguous names early. Errors here are operator mistakes, not remote failures."""
     specs = cfg.get("collections", [])
     if not isinstance(specs, list):
-        raise ValueError("collections must be a list")
+        raise Notice("collections must be a list")
     if specs and ("permission_seconds" in cfg or "access_file" in cfg):
-        raise ValueError("Collections need a single-user index without access_file or permission_seconds")
+        raise Notice("Collections need a single-user index without access_file or permission_seconds")
     names, sources = set(), {s["id"].casefold() for s in cfg.get("sources", [])}
     projects = [s.get("project") for s in specs if s.get("provider") == "jira"]
     if len(projects) != len(set(projects)):
-        raise ValueError("Connect each Jira project once")
+        raise Notice("Connect each Jira project once")
     for s in specs:
         provider, name = s.get("provider"), s.get("id")
         if provider not in NEEDS:
-            raise ValueError("Collections support " + ", ".join(sorted(NEEDS)))
+            raise Notice("Collections support " + ", ".join(sorted(NEEDS)))
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z]\w{0,31}", name) or name.casefold() in names | sources:
-            raise ValueError("Give each collection a unique short name of letters, digits and underscores")
+            raise Notice("Give each collection a unique short name of letters, digits and underscores")
         names.add(name.casefold())
         unknown = s.keys()-COMMON-set(NEEDS[provider])-OPTIONAL[provider]
         if unknown or any(not str(s.get(k, "")).strip() for k in NEEDS[provider]):
-            raise ValueError(f"{name} needs {', '.join(NEEDS[provider])}" if not unknown else f"Unknown setting {min(unknown)} in {name}")
+            raise Notice(f"{name} needs {', '.join(NEEDS[provider])}" if not unknown else f"Unknown setting {min(unknown)} in {name}")
         if provider == "jira" and not re.fullmatch(r"[A-Z][A-Z0-9_]{1,31}", s["project"]):
-            raise ValueError("Use a Jira project key such as OPS")
+            raise Notice("Use a Jira project key such as OPS")
         if provider != "jira" and name in projects:
-            raise ValueError("A collection name must differ from connected Jira project keys")
+            raise Notice("A collection name must differ from connected Jira project keys")
         if "jql" in s and (not isinstance(s["jql"], str) or len(s["jql"]) > 500 or re.search(r"(?i)\border\s+by\b", s["jql"])):
-            raise ValueError("Use a short JQL filter without ORDER BY")
+            raise Notice("Use a short JQL filter without ORDER BY")
         if s.get("kind", "doc") not in ("doc", "policy"):
-            raise ValueError("Collected pages can be doc or policy")
+            raise Notice("Collected pages can be doc or policy")
         if type(s.get("limit", LIMIT)) is not int or not 1 <= s.get("limit", LIMIT) <= CEILING:
-            raise ValueError(f"limit must be 1..{CEILING}")
+            raise Notice(f"limit must be 1..{CEILING}")
         if type(s.get("reconcile_seconds", KEEP)) is not int or not 300 <= s.get("reconcile_seconds", KEEP) <= 604800:
-            raise ValueError("reconcile_seconds must be 300..604800")
+            raise Notice("reconcile_seconds must be 300..604800")
         if provider in ("confluence", "jira", "guru") and not s.get("auth_env"):
-            raise ValueError(f"{name} needs auth_env")
+            raise Notice(f"{name} needs auth_env")
         base(s)
 
 
@@ -91,12 +91,12 @@ def base(spec):
     if provider == "gitlab":
         host = spec.get("host", "gitlab.com")
         if not isinstance(host, str) or not re.fullmatch(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}", host):
-            raise ValueError("Use a plain GitLab host name")
+            raise Notice("Use a plain GitLab host name")
         return host, f"/api/v4/projects/{quote(str(spec['project']), safe='')}"
     if provider in ("github", "bitbucket"):
         for k in ("owner", "repo"):
             if not re.fullmatch(r"(?!\.+$)[\w.-]{1,100}", str(spec[k])):
-                raise ValueError("Invalid repository")
+                raise Notice("Invalid repository")
         if provider == "bitbucket":
             return "api.bitbucket.org", f"/2.0/repositories/{spec['owner']}/{spec['repo']}"
         return "api.github.com", f"/repos/{spec['owner']}/{spec['repo']}"
@@ -119,9 +119,7 @@ class Source:
         self.headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5",
                         **connectors.VERSION.get(spec["provider"], {})}
         if spec.get("auth_env"):
-            if not os.environ.get(spec["auth_env"], "").strip():
-                raise ValueError(f"Set {spec['auth_env']} before syncing {spec['id']}")
-            self.headers["Authorization"] = os.environ[spec["auth_env"]]
+            self.headers["Authorization"] = connectors.credential(spec["auth_env"])
         self.getter, self.limit, self.calls = getter, spec.get("limit", LIMIT), 0
         self.site = f"https://{spec['tenant']}.atlassian.net" if spec.get("tenant") else ""
 
@@ -130,12 +128,12 @@ class Source:
         query = "?" + urlencode(params, doseq=True) if params else ""
         reply = self.getter(self.host, self.path + path + query, dict(self.headers))
         if reply is None:
-            raise ValueError("Unexpected empty response")
+            raise Notice("Unexpected empty response")
         return reply
 
     def bounded(self, count):
         if count > self.limit:
-            raise ValueError(f"{self.spec['id']} has more than {self.limit} items. Raise its limit or narrow it")
+            raise Notice(f"{self.spec['id']} has more than {self.limit} items. Raise its limit or narrow it")
 
     def entry(self, remote, name, version, title, kind, url="", text=None, refs=(), notes=()):
         return dict(remote=str(remote), id=name, version=str(version), title=" ".join(str(title or "").split())[:300],
@@ -149,7 +147,7 @@ class Source:
         while True:
             trips += 1
             if trips > 3*self.limit/size + 20:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             rows = self.get(path, per_page=size, page=page, **{clock: iso(begin)}, **params)
             for row in rows:
                 item = build(row)
@@ -179,7 +177,7 @@ class Confluence(Source):
             # Reuse only the cursor. Never follow a URL from a response.
             cursor = (parse_qs(urlsplit(link).query).get("cursor") or [""])[0]
             if not cursor or cursor in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(cursor)
 
     def space_id(self):
@@ -240,7 +238,7 @@ class Jira(Source):
                     self.visible()
                 return found
             if after in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(after)
 
     def visible(self):
@@ -342,7 +340,7 @@ class Guru(Source):
             if not after:
                 return found
             if after in seen:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             seen.add(after)
 
     def card(self, card):
@@ -369,7 +367,7 @@ class Bitbucket(Source):
         while True:
             trips += 1
             if trips > 3*self.limit/50 + 20:
-                raise ValueError("Pagination did not finish")
+                raise Notice("Pagination did not finish")
             page = 1
             while True:
                 rows = self.get("/pullrequests", state=["OPEN", "MERGED", "DECLINED", "SUPERSEDED"], pagelen=50, page=page,
@@ -447,7 +445,9 @@ def pull(spec, prior, known, getter, now):
             present = source.exists(known[key])
         except RemoteError as error:
             if error.limited or error.status not in GONE or error.status == 401:
-                raise
+                # The listing worked, so one refused check proves nothing about this item.
+                uncertain += len(missing)-n
+                break
             present = False
         if present:
             uncertain += 1
@@ -457,7 +457,7 @@ def pull(spec, prior, known, getter, now):
     changed = [checked(v) for v in fresh]
     status = dict(status="partial" if uncertain or pending else "ok", full=full, requests=source.calls)
     if pending:
-        status.update(pending=pending, error=str(problem)[:200] or type(problem).__name__)
+        status.update(pending=pending, error=str(problem)[:200] if isinstance(problem, Notice) else type(problem).__name__)
     if uncertain:
         status["unlisted"] = uncertain
     return changed, removed, dict(synced=now, full_at=now if full else prior["full_at"]), status
@@ -498,7 +498,7 @@ def prepare(db, cfg, old, getter=None, now=None):
     for spec in cfg.get("collections", []):
         name = spec["id"]
         # A new token, filter or parser starts from an empty copy.
-        held = os.environ.get(spec.get("auth_env") or "", "")
+        held = connectors.SESSION.get(spec.get("auth_env")) or os.environ.get(spec.get("auth_env") or "", "")
         binding = digest([{k: v for k, v in spec.items() if k not in ("limit", "reconcile_seconds")}, held, REVISION])
         prior = old.get("collections", {}).get(name)
         reset = not prior or prior["binding"] != binding
@@ -510,7 +510,7 @@ def prepare(db, cfg, old, getter=None, now=None):
             staged[name] = dict(binding=binding, reset=reset, changed=changed, removed=removed, mark=mark, status=status)
         except (ValueError, OSError, http.client.HTTPException, KeyError, TypeError, AttributeError) as error:
             lost = isinstance(error, RemoteError) and not error.limited and error.status in (401, 403, 404, 410)
-            reason = str(error) if isinstance(error, ValueError) else f"Unexpected response ({type(error).__name__})"
+            reason = str(error) if isinstance(error, Notice) else f"Unexpected response ({type(error).__name__})"
             expired = bool(prior) and now - prior["synced"] >= KEEP
             drop = reset or lost or expired
             staged[name] = dict(binding=binding, reset=drop, changed=[], removed=[], mark=None if drop else prior,
@@ -599,7 +599,9 @@ def status(path):
     with closing(connect(path)) as db:
         db.execute("BEGIN")
         st, cfg = state(db), config(path)
-        now, report = time.time(), st.get("collected", {})
+        now = time.time()
+        report = {k: dict(v, error="The token was malformed. Run sync, then create a new token") if "Invalid header" in str(v.get("error")) else v
+                  for k, v in st.get("collected", {}).items()}
         return dict(ready=bool(st.get("ready")) and now < st["expires"], collections=[dict(
             id=s["id"], provider=s["provider"], **report.get(s["id"], {"status": "not synced"}),
             **({"synced_seconds_ago": int(now-st["collections"][s["id"]]["synced"])} if s["id"] in st.get("collections", {}) else {}))

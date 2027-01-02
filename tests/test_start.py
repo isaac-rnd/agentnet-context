@@ -49,7 +49,7 @@ class TestStart(Home):
 
     def test_errors_say_what_to_do(self):
         onboard(self.root)
-        self.env(SHOP_AUTH="Bearer x")
+        self.env(SHOP_AUTH="Bearer sample")
         self.assertIn("No file found at", self.run_in(self.root, "add", "none.md")[2])
         self.assertIn("File not found", self.run_in(self.root, "-c", "none.json", "sync")[2])
         connect = ("connect", "github", "SHOP", "--owner", "a", "--repo", "b", "--auth-env", "SHOP_AUTH")

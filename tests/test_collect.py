@@ -17,7 +17,7 @@ from agentnet.cli import main
 from agentnet.connectors import RemoteError, RemoteList
 from agentnet.engine import Engine
 from agentnet.intake import connect_collection, listing
-from agentnet.store import config, connect, sync
+from agentnet.store import config, connect, put, state, sync
 
 CLOUD = "11111111-2222-3333-4444-555555555555"
 CONFLUENCE = dict(id="DOCS", provider="confluence", tenant="acme", space="ENG", auth_env="TEST_AUTH")
@@ -611,6 +611,70 @@ class TestTransport(unittest.TestCase):
         answer(self.reply(body="[1]"))
         with self.assertRaises((TypeError, ValueError)):
             connectors.request("api.github.com", "/user", {})
+
+    @patch("agentnet.connectors.time.sleep")
+    @patch("agentnet.connectors.http.client.HTTPSConnection")
+    def test_waiting_is_limited_in_total(self, conn, sleep):
+        conn.return_value.getresponse.side_effect = lambda: self.reply(429, Retry_After="40")
+        with self.assertRaises(RemoteError):
+            connectors.request("api.github.com", "/user", {})
+        self.assertLess(sum(c.args[0] for c in sleep.call_args_list), 62)
+        sleep.reset_mock()
+        with patch.object(connectors, "PATIENCE", 8), self.assertRaises(RemoteError):
+            connectors.request("api.github.com", "/user", {})
+        sleep.assert_not_called()
+        conn.return_value.getresponse.side_effect = lambda: self.reply(body="{}", X_Seraph_LoginReason="AUTHENTICATION_DENIED")
+        with self.assertRaisesRegex(RemoteError, "401"):
+            connectors.request("acme.atlassian.net", "/rest/api/3/myself", {})
+
+    @patch("agentnet.connectors.http.client.HTTPSConnection")
+    def test_only_a_plain_proxy_address_is_used(self, conn):
+        for address, expected in {"proxy.corp:3128": ("proxy.corp", 3128), "http://proxy.corp": ("proxy.corp", 80)}.items():
+            with self.subTest(address), patch.dict(os.environ, {"HTTPS_PROXY": address, "https_proxy": address, "NO_PROXY": "", "no_proxy": ""}):
+                connectors.connection("api.github.com")
+                self.assertEqual(conn.call_args.args, expected)
+        for address in ("https://u:secret@proxy.corp", "socks5://u:secret@proxy.corp:9"):
+            with self.subTest(address), patch.dict(os.environ, {"HTTPS_PROXY": address, "https_proxy": address, "NO_PROXY": "", "no_proxy": ""}):
+                with self.assertRaises(ValueError) as caught:
+                    connectors.connection("api.github.com")
+                self.assertNotIn("secret", str(caught.exception))
+
+
+class TestTokens(Workspace):
+    def test_a_malformed_token_is_never_stored_or_shown(self):
+        secret = "ghp_" + "Zq9"*12
+        for value in (f"Basic {secret}\nABCD==", f"{secret}", f"Bearer {secret}\r", f"Bearer {secret} extra"):
+            with self.subTest(value[:9]), patch.dict(os.environ, {"TEST_AUTH": value}):
+                self.save(GITHUB)
+                self.assertNotIn(secret, json.dumps(self.sync()))
+                self.assertNotIn(secret, json.dumps(collect.status(self.path)))
+                self.assertFalse(any(secret.encode() in f.read_bytes() for f in self.path.parent.rglob("*") if f.is_file()))
+
+    def test_an_older_index_is_cleaned(self):
+        secret = "Invalid header value b'Basic ghp_" + "Zq9"*12
+        self.save(GITHUB)
+        sync(self.path, self.remote)
+        with closing(connect(self.path)) as db:
+            held = state(db)["collected"]
+            held["SHOP"]["error"] = secret
+            put(db, "collected", held)
+            db.commit()
+        self.assertNotIn("ghp_", json.dumps(collect.status(self.path)))
+        self.assertEqual(sync(self.path, self.remote)["replace_token"], ["SHOP"])
+        self.assertFalse(any(b"ghp_" in f.read_bytes() for f in self.path.parent.rglob("*") if f.is_file()))
+
+    def test_one_refused_check_removes_nothing(self):
+        self.save(CONFLUENCE)
+        self.remote.pages = {str(i): dict(title=f"P{i}", body=f"<p>text {i}</p>") for i in range(20)}
+        sync(self.path, self.remote)
+        self.remote.cut, self.remote.fail = 19, {r"/pages/19$": RemoteError(401)}
+        sync(self.path, self.remote)
+        found = collect.status(self.path)["collections"][0]
+        self.assertEqual((found["status"], found["items"]), ("partial", 20))
+        self.remote.cut, self.remote.fail = None, {r"/spaces": RemoteError(403)}
+        sync(self.path, self.remote)
+        found = collect.status(self.path)["collections"][0]
+        self.assertEqual((found["status"], found["items"]), ("lost", 0))
 
 
 if __name__ == "__main__":

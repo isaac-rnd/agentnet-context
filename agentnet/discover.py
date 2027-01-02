@@ -1,8 +1,8 @@
 """List what a token can read, so that a person picks from a list. Names only, nothing is stored."""
-import os
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import collect, connectors
+from .connectors import Notice
 from .features import canonical
 
 CAP = 500
@@ -21,14 +21,12 @@ def reader(spec, getter=None):
                       "slack": ("slack.com", "/api"), "teams": ("graph.microsoft.com", "/v1.0"), "sharepoint": ("graph.microsoft.com", "/v1.0")}[provider]
     headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5", **connectors.VERSION.get(provider, {})}
     if spec.get("auth_env"):
-        if not os.environ.get(spec["auth_env"], "").strip():
-            raise ValueError(f"Set {spec['auth_env']} first")
-        headers["Authorization"] = os.environ[spec["auth_env"]].strip()
+        headers["Authorization"] = connectors.credential(spec["auth_env"])
 
     def get(route, **params):
         reply = getter(host, path+route+("?"+collect.urlencode(params, doseq=True) if params else ""), dict(headers))
         if provider == "slack" and not reply.get("ok"):
-            raise ValueError("Slack API error " + "".join(c for c in str(reply.get("error")) if c.isalpha() or c == "_")[:40])
+            raise Notice("Slack API error " + "".join(c for c in str(reply.get("error")) if c.isalpha() or c == "_")[:40])
         return reply
     return get
 
