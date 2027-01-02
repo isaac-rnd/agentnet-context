@@ -5,7 +5,7 @@ import re
 
 from . import documents
 from .features import COMMON, nearest, terms, written
-from .links import MARKED, mentioned, reason
+from .links import MARKED, files_named, mentioned, reason
 
 TOP, DAMPING, POWER = 60, .5, 1.5
 WEIGHT = {"overrides": .7, "contains": .7, "part_of": .3, "reads_config_key": .5}
@@ -55,7 +55,11 @@ def connect_all(db, python, batch):
         if ".py:" not in a or rel != "possible_call":
             add(a, rel, b, "source", .8 if rel == "possible_call" else 1)
     functions, owned, first, parents = defaultdict(set), defaultdict(set), {}, {}
+    by_file, code_in, whole = defaultdict(set), defaultdict(list), defaultdict(list)
     for id_, origin, kind, name, place in db.execute("SELECT id,origin,kind,name,place FROM unit ORDER BY rid"):
+        if kind in ("symbol", "test", "file") and origin.startswith(("repo/", "repo@")):
+            (whole if kind == "file" else code_in)[origin].append(id_)
+            by_file[origin.rpartition("/")[2]].add(origin)
         if kind == "symbol":
             functions[name].add(id_)
             owned[origin.rpartition("/")[2].rpartition(".")[0], name].add(id_)
@@ -75,6 +79,13 @@ def connect_all(db, python, batch):
             found = owned.get((head.rpartition(".")[2], tail), ()) if head else functions.get(tail, ())
             if len(found) == 1:
                 add(f"{origin}@{ordinal}", "names", next(iter(found)), "written as code", 1)
+        for name in files_named(body):
+            # A short name counts only when one file has it. The link goes to the functions of a small file, or to the file itself.
+            places = by_file.get(name.rpartition("/")[2], ())
+            fit = [p for p in places if ("/"+p.partition("/")[2]).endswith("/"+name.removeprefix("./"))]
+            if len(fit) == 1:
+                for id_ in code_in[fit[0]] if len(code_in[fit[0]]) <= 6 else whole.get(fit[0], ()):
+                    add(f"{origin}@{ordinal}", "names_file", id_, "written as a path", .9)
     bodies = defaultdict(list)
     for origin, ordinal, body in db.execute("SELECT origin,ordinal,body FROM section ORDER BY origin,ordinal"):
         bodies[origin].append((f"{origin}@{ordinal}", body))

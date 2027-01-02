@@ -10,11 +10,12 @@ from pathlib import PurePosixPath
 import re
 import warnings
 
+from . import web
 from .features import identifier
 from .inference import config_keys
 
 # Raise this when an outline would hold different facts for the same file.
-REVISION = 2
+REVISION = 3
 DEPTH = 6
 # Method names so common that one definition in the project proves nothing.
 NOISE = set(dir(dict) + dir(list) + dir(str) + dir(set) + dir(bytes)) | set(
@@ -397,17 +398,18 @@ def resolve(outlines, keys, files, settings):
 def python_links(db, batch, nodes, usable):
     """Outline changed files, then resolve each repository on its own."""
     known = {r[0]: (r[1], r[2]) for r in db.execute("SELECT origin,rev,data FROM outline")} if usable else {}
-    groups, fresh = defaultdict(dict), []
+    groups, scripts, fresh = defaultdict(dict), defaultdict(dict), []
     for origin, (text, rev) in batch.items():
-        if origin.endswith(".py") and origin.startswith(("repo/", "repo@")):
+        script = origin.endswith(web.WEB)
+        if (script or origin.endswith(".py")) and origin.startswith(("repo/", "repo@")):
             if known.get(origin, ("",))[0] == rev:
                 data = known[origin][1]
             else:
-                data = json.dumps(outline(origin, text), separators=(",", ":"))
+                data = json.dumps(web.outline(text) if script else outline(origin, text), separators=(",", ":"))
                 fresh.append((origin, rev, data))
             found = json.loads(data)
             if found:
-                groups[origin.partition("/")[0]][origin] = found
+                (scripts if script else groups)[origin.partition("/")[0]][origin] = found
     db.executemany("INSERT OR REPLACE INTO outline VALUES(?,?,?)", fresh)
     db.executemany("DELETE FROM outline WHERE origin=?", [(k,) for k in known if k not in batch])
     keys, files, settings = {}, {}, defaultdict(lambda: defaultdict(set))
@@ -418,14 +420,19 @@ def python_links(db, batch, nodes, usable):
             keys[origin, line, name] = key
         elif kind == "file" and origin.startswith(("repo/", "repo@")):
             files[origin] = key
-            if not origin.endswith(".py"):
+            if not origin.endswith((".py", *web.WEB)):
                 for field in config_keys(origin, batch[origin][0] if origin in batch else body):
                     if re.fullmatch(r"[A-Z][A-Z0-9_]{3,}", field):
                         settings[origin.partition("/")[0]][field].add(key)
-    return [x for alias, outlines in groups.items() for x in resolve(outlines, keys, files, settings[alias])]
+    return [*(x for alias, outlines in groups.items() for x in resolve(outlines, keys, files, settings[alias])), *(x for outlines in scripts.values() for x in web.links(outlines, keys))]
 
 
 MARKED = re.compile(r"`{1,2}([A-Za-z_][\w.]*)(?:\(\))?`{1,2}|(?<![\w.])([A-Za-z_][\w.]*)\(\)|(?<![\w./-])((?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*)(?![\w/-])")
+
+
+def files_named(text):
+    """Code files that a text writes by name, such as src/simulation.js."""
+    return set(re.findall(r"(?<![\w./:@-])(?:[\w@-][\w.@-]*/)*[\w@-][\w.-]*\.(?:py|java|[cm]?[jt]sx?|go|rs|sql)\b(?!/)", text))
 
 
 def mentioned(text):
@@ -435,7 +442,7 @@ def mentioned(text):
 
 
 WHY = {"possible_call": ("calls", "is called by"), "overrides": ("replaces the method of its base class", "is replaced by"), "contains": ("contains", "is inside"),
-       "names": ("names", "is named in"), "mentions": ("refers to", "is referred to by"), "links_to": ("links to", "is linked from"),
+       "names": ("names", "is named in"), "names_file": ("names the file of", "is in a file named in"), "mentions": ("refers to", "is referred to by"), "links_to": ("links to", "is linked from"),
        "changed": ("led to a commit that changed", "was changed in a commit for"),
        "reads_config_key": ("reads the setting", "is read by"), "part_of": ("is part of", "has the part"), "governs": ("governs", "is governed by")}
 

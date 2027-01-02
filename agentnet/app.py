@@ -185,11 +185,20 @@ class App:
         stem, suffix = Path(name.replace("\\", "/")).stem, Path(name.replace("\\", "/")).suffix.lower()
         key = re.sub(r"[^\w]+", "-", stem).strip("-_")[:60]
         if suffix not in {*documents.CONVERTED, *intake.TEXT} or not key:
-            raise Notice("Drop a Word, PDF, HTML, Markdown or text file")
+            raise Notice("Drop a Word (.docx), PDF, HTML, Markdown or text file. Save older Word files as .docx, and slides or sheets as PDF")
         folder = self.path.parent/"documents"
         folder.mkdir(mode=0o700, exist_ok=True)
         if folder.is_symlink():
             raise Notice("The documents folder must be a regular folder")
+        # policy.docx and policy.html are two sources. A browser user cannot choose an ID.
+        sources = config(self.path).get("sources", [])
+        mine = next((s["id"] for s in sources if "path" in s and (self.path.parent/s["path"]).resolve() == (folder/(key+suffix)).resolve()), None)
+        stem, used = key, {s["id"].casefold() for s in sources}
+        for n in range(1, 50):
+            if mine or key.casefold() not in used:
+                break
+            key = f"{stem}-{suffix[1:]}" + (f"-{n}" if n > 1 else "")
+            mine = next((s["id"] for s in sources if "path" in s and (self.path.parent/s["path"]).resolve() == (folder/(key+suffix)).resolve()), None)
         handle, temporary = tempfile.mkstemp(dir=folder, prefix=".new-", suffix=suffix)
         target = folder/(key+suffix)
         try:

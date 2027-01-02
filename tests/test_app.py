@@ -183,11 +183,16 @@ class TestUse(AppCase):
         self.assertEqual([p.name for p in (self.path.parent/"documents").iterdir()], ["My-returns.md"])
         self.assertTrue(self.ok("POST", "/api/files", text+b"\nMore.\n", X_File_Name="My%20returns.md")["replaced"])
         self.settle()
+        # Another format of the same name is a second source, not an error.
+        page = b"<h1>Returns</h1><p>Refunds must be paid within 14 days.</p>"
+        for replaced in (False, True):
+            self.assertEqual({k: v for k, v in self.ok("POST", "/api/files", page, X_File_Name="My%20returns.html").items() if k in ("id", "replaced")}, dict(id="My-returns-html", replaced=replaced))
+            self.settle()
         for name, body in (("run.sh", text), ("..md", text), ("a.md", b"password: hunter2hunter2"), ("b.md", b"  "), ("", text)):
             with self.subTest(name):
                 self.assertEqual(self.call("POST", "/api/files", body, X_File_Name=name)[0], 400)
-        self.assertEqual([p.name for p in (self.path.parent/"documents").iterdir()], ["My-returns.md"])
-        self.assertEqual(len(config(self.path)["sources"]), 1)
+        self.assertEqual(sorted(p.name for p in (self.path.parent/"documents").iterdir()), ["My-returns-html.html", "My-returns.md"])
+        self.assertEqual(len(config(self.path)["sources"]), 2)
 
     def test_nothing_is_saved_while_reading(self):
         self.app.job = dict(kind="read", source="DOCS", requests=3, began=time.time())

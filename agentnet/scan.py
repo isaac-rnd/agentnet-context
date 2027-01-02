@@ -9,14 +9,15 @@ import stat
 from .documents import CONVERTED, MAX_BYTES
 from .features import digest
 from .jvm_ts import EXT, definitions
+from . import web
 from .inference import primary, python_edges, event_edges
 
-EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".go", ".rs",
+EXTENSIONS = {".py", ".java", ".md", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".go", ".rs",
               ".yaml", ".yml", ".toml", ".properties", ".sql"}
 SKIP = {".git", ".venv", ".agentnet", ".private", "node_modules", "dist",
         "__pycache__", "vendor", "build", "target", "secrets", ".github"}
 # Raise this when the same file would be split or linked differently, so that existing indexes are rebuilt.
-REVISION = 2
+REVISION = 3
 SENSITIVE_PATTERN = re.compile(r"(?im)(-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?key|password|token|secret)\s*[:=]\s*['\"]?[^\s]{8,}|gh[pousr]_[A-Za-z0-9]{25,})")
 
 
@@ -121,18 +122,23 @@ def parse(path, text):
             for fn in ast.walk(tree):
                 if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     found.append((fn.lineno, fn.end_lineno, fn.name))
+    elif path.endswith(web.WEB):
+        found = web.definitions(text)
     elif path.endswith(EXT):
         found = definitions(path, text)
-    elif path.endswith((".js", ".rs", ".go")):
-        pat = (r"^\s*(?:(?:public|private|protected|static|final|async|export|override|abstract)\s+)*"
-               r"(?:[\w<>\[\].,?]+\s+)([A-Za-z_$][\w$]*)\s*\([^;]*\)\s*(?::[^=]+)?\s*(?:throws [^{]+)?\{")
+    elif path.endswith((".rs", ".go")):
+        pat = (r"func\s+(?:\([^)]*\)\s*)?(\w+)\s*[\[(]" if path.endswith(".go") else
+               r"""\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:default|const|async|unsafe|extern(?:\s+"[^"]*")?)\s+)*fn\s+(\w+)\s*[<(]""")
         for n, line in enumerate(lines, 1):
             m = re.match(pat, line)
             if m:
-                depth, end = 0, n
+                depth, end, opened = 0, n, False
                 for end in range(n, len(lines)+1):
-                    depth += lines[end-1].count("{") - lines[end-1].count("}")
-                    if depth <= 0:
+                    # Braces in text and comments do not count.
+                    bare = re.sub(r"""\"(?:\\.|[^"\\])*\"|'(?:\\.|[^'\\])'|//.*""", "", lines[end-1])
+                    opened |= "{" in bare
+                    depth += bare.count("{") - bare.count("}")
+                    if opened and depth <= 0 or not opened and bare.rstrip().endswith(";"):
                         break
                 found.append((n, end, m[1]))
     parts = Path(path.lower()).parts
@@ -182,9 +188,10 @@ def edges(nodes, parsed=(), python=None):
                 for target in by_file.get(changed, [])[:24]:
                     links.add((key, "changed_file_containing", target))
         for ref in set(ref_pattern.findall(body)):
-            if ref in by_record and by_record[ref] != origin:
+            # A file named policy.docx has the ID policy, and that is also an ordinary word.
+            if ref in by_record and by_record[ref] != origin and re.search(r"[-_\d]", ref):
                 links.add((key,"mentions",by_record[ref]))
-        if origin in parsed or (origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT))):
+        if origin in parsed or (origin.startswith(("repo/", "repo@")) and origin.endswith((".py", *EXT, *web.WEB))):
             continue
         # Code may use any name. A document names a function only when it writes the name as code.
         said = re.findall(r"[A-Za-z_$][\w$]*",body) if kind in ("symbol","test") else {n.rpartition(".")[2] for n in mentioned(body)}
@@ -252,7 +259,7 @@ def history(cfg, available, refs=None):
 def touched(root, sha, paths, limit=12):
     """Functions whose lines one commit changed, as (path, name). A sweeping commit says little, so it gives none."""
     out = []
-    code = [p for p in paths if p.endswith((".py", *EXT, ".js", ".rs", ".go"))][:12]
+    code = [p for p in paths if p.endswith((".py", *EXT, *web.WEB, ".rs", ".go"))][:12]
     if not code:
         return out
     diff = git(root, "show", "--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--format=", sha, "--", *code)

@@ -11,7 +11,7 @@ import re
 from . import collect, facts
 from .engine import node, walk
 from .features import COMMON, digest, identifier, keywords, terms
-from .governance import comparisons, constants
+from .governance import CHECKED, comparisons, constants
 from .inference import primary
 from .store import config, connect, state
 
@@ -79,7 +79,7 @@ def compare(db, rules, links):
     out = []
     for link in links:
         row = node(db, link["id"])
-        if not row["origin"].endswith(".py") or node(db, row["id"]+"/1~part"):
+        if not row["origin"].endswith(CHECKED) or node(db, row["id"]+"/1~part"):
             continue
         known = comparisons(row, constants(db, row))
         for rule in rules:

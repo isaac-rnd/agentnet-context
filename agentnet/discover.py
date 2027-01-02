@@ -81,8 +81,10 @@ def choices(spec, getter=None):
         return reply["value"]
     row = lambda name, detail="", **settings: dict(name=" ".join(str(name).split())[:120], detail=" ".join(str(detail or "").split())[:80], settings=settings)
     if provider == "confluence":
-        found = [row(s.get("name") or s["key"], s["key"], space=s["key"]) for s in pages(
+        found = [row(s.get("name") or s["key"], "personal space" if s["key"].startswith("~") else s["key"], space=s["key"]) for s in pages(
             get, "/spaces", "results", cursor("cursor", lambda r: after((r.get("_links") or {}).get("next"), "cursor")), cut, limit=250, status="current")]
+        # A team looks for its own space first.
+        found.sort(key=lambda r: r["settings"]["space"].startswith("~"))
     elif provider == "jira":
         found = [row(p["name"], p["key"], project=p["key"]) for p in pages(
             get, "/project/search", "values", lambda r: None if r.get("isLast", True) or not r.get("values") else {"startAt": r["startAt"]+len(r["values"])}, cut,

@@ -49,7 +49,10 @@ def onboard(root):
         from .planning import overview
         report=overview(db,require_fresh(db,config(path)))
         require_fresh(db,config(path))
-    return dict(discovery=dict(rule_examples=len(report["candidate_rules"]),contracts=report["total_contracts"]),
+        size=dict(db.execute("SELECT kind,COUNT(*) FROM unit GROUP BY kind").fetchall())
+        pages=db.execute("SELECT COUNT(DISTINCT origin) FROM unit WHERE kind NOT IN ('symbol','test','file')").fetchone()[0]
+    return dict(functions=size.get("symbol",0),tests=size.get("test",0),pages=pages,
+                discovery=dict(rule_examples=len(report["candidate_rules"]),contracts=report["total_contracts"]),
                 manifest=str(path),root=str(root),created=created,python=sys.executable,
                 nodes=result["nodes"],edges=result["edges"],snapshot=result["snapshot"],
                 first_key=row["id"] if row else None,first_query=row["name"] if row else None,

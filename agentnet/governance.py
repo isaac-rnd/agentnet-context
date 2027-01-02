@@ -7,12 +7,16 @@ from pathlib import Path
 import re
 from textwrap import dedent
 
+from . import web
 from .connectors import remote
 from .behavior import binding, check, diff, reviewed, read_json
 from .engine import fit, node, resolve
 from .features import canonical
 from .scan import SENSITIVE_PATTERN
 from .store import config, connect, governing, require_fresh
+
+# Files whose comparisons with a number can be read.
+CHECKED = (".py", *web.WEB)
 
 
 def record(path,ticket,scope,field,until,text,output):
@@ -87,11 +91,11 @@ def guards(db,cfg,st,ticket,scope,rules):
         item.update(source=rule["id"],revision=spec["revision"],owner=rule["owner"],quote=marker,
                     variable=spec["variable"],expected=[spec["operator"],value])
         row = node(db,spec["target"])
-        if (not row or row["kind"]!="symbol" or not row["origin"].endswith(".py")
+        if (not row or row["kind"]!="symbol" or not row["origin"].endswith(CHECKED)
                 or node(db,row["id"]+"/1~part")):
             yield dict(item,reason="Review the code anchor")
             continue
-        found = comparisons(row).get(spec["variable"])
+        found = comparisons(row,constants(db,row)).get(spec["variable"])
         if found:
             yield dict(item,status="match" if found[0]==item["expected"] else "drift",
                        observed=found[0],line=found[1],code_revision=row["rev"])
@@ -107,6 +111,8 @@ def constants(db,row):
 
 def comparisons(row,numbers=()):
     """Variables compared with one whole number in an if condition or a return, as {name: ([operator, value], line)}."""
+    if row["origin"].endswith(web.WEB):
+        return web.comparisons(row["body"],row["line"],numbers)
     try:
         fn = ast.parse(dedent(row["body"])).body[0]
     except (SyntaxError,IndexError,RecursionError,ValueError):
@@ -160,7 +166,7 @@ def rule_checks(db,rules):
                 re.findall(r"(?<!\w)-?\d+(?:\.\d+)?",spec["quote"])!=[str(spec["expected"])]):
             yield dict(item,reason="Review the policy anchor")
             continue
-        found = comparisons(row,constants(db,row)).get(spec["variable"]) if row and row["origin"].endswith(".py") else None
+        found = comparisons(row,constants(db,row)).get(spec["variable"]) if row and row["origin"].endswith(CHECKED) else None
         if not found:
             yield dict(item,reason="Review the code anchor")
             continue

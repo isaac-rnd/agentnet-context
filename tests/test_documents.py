@@ -206,6 +206,23 @@ class TestFormats(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unreadable"):
             documents.convert("x.pdf", b"%PDF-1.4 broken")
 
+    @unittest.skipUnless(pypdf, "files extra not installed")
+    def test_pdf_headings_come_from_larger_type(self):
+        def styled(*pages):
+            size, out = 11, []
+            for lines in pages:
+                out.append([])
+                for big, text in lines:
+                    out[-1].append(f"{'' if out[-1] else ''}{text}) Tj T* /F1 12 Tf ({''}" if not big else f") Tj /F1 {big} Tf ({text}) Tj T* /F1 12 Tf (")
+            return pdf(*out)
+        text, _ = documents.convert("x.pdf", styled([(24, "Delivery policy"), (0, "This page holds the rules for every kind of order."), (16, "Express orders"), (0, "Express orders must alert at 45 minutes of delay.")],
+                                                    [(0, "The alert goes to the operations team at once."), (16, "Standard orders"), (0, "Standard orders must alert at 90 minutes of delay.")]))
+        found = {s["path"]: s["body"] for s in documents.sections(text)}
+        self.assertEqual(list(found), ["Delivery policy", "Delivery policy > Express orders", "Delivery policy > Standard orders"])
+        self.assertIn("operations team", found["Delivery policy > Express orders"])
+        text, _ = documents.convert("x.pdf", styled([(18, "Everything here is large"), (18, "so nothing is a heading"), (18, "And this is the third line"), (0, "End of it.")]))
+        self.assertEqual([s["level"] for s in documents.sections(text)], [0])
+
     def test_pdf_without_the_extra_or_time(self):
         answer = subprocess.CompletedProcess([], 0, json.dumps({"error": "PDF support needs the files extra."}).encode(), b"")
         with patch.object(documents.subprocess, "run", return_value=answer), self.assertRaisesRegex(ValueError, "files extra"):

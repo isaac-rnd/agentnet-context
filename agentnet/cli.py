@@ -261,7 +261,7 @@ def main(argv=None):
         if a.op=="agents":
             from .agents import manage
             result=manage(a.action,a.clients,a.project or ".",a.preview)
-            print(json.dumps(result,indent=2))
+            show("agents",result,2)
             return 3 if result["failed"] else 0
         if a.op=="serve" and a.here:
             from .server import serve_here
@@ -297,7 +297,7 @@ def main(argv=None):
             return 3 if result["status"] in ("incomplete","clarify") else 0
         if a.op=="add":
             from .intake import add
-            print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
+            show("add",add(path,a.file,a.id,a.kind,a.preview))
             return 0
         if a.op=="connect":
             from .intake import collect_only,connect_collection
@@ -316,11 +316,11 @@ def main(argv=None):
                 return 0 if result["ok"] else 3
             if not a.name:
                 raise ValueError("Add a short name after the service, such as DOCS")
-            print(canonical(connect_collection(path,spec,a.preview)))
+            show("connect",connect_collection(path,spec,a.preview))
             return 0
         if a.op=="disconnect":
             from .intake import disconnect
-            print(canonical(disconnect(path,a.name)))
+            show("disconnect",disconnect(path,a.name))
             return 0
         if a.op=="doctor":
             from .doctor import examine
@@ -344,7 +344,7 @@ def main(argv=None):
                 who,text=a.name or getuser(),a.text or input("Note: " if a.action=="add" else "ID: ")
                 result=(people.add(path,text,who,a.rule,a.code,a.ticket,a.share) if a.action=="add" else
                         people.change(path,text,a.action=="keep",who))
-            print(json.dumps(result,indent=2,ensure_ascii=False))
+            show("notes" if a.action=="list" else "note",result,2)
             return 0
         if a.op=="rules":
             from .proposals import listing
@@ -366,7 +366,7 @@ def main(argv=None):
             return 0
         if a.op=="onboard":
             from .onboard import onboard
-            print(canonical(onboard(a.root)))
+            show("onboard",onboard(a.root))
             return 0
         if a.op=="access":
             from .access import manage

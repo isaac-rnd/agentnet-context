@@ -21,7 +21,8 @@ def read(path):
     if path.suffix.lower() in documents.CONVERTED:
         return documents.convert(path.name, raw)
     if path.suffix.lower() not in TEXT:
-        raise ValueError("Supported files are .md, .txt, .html, .docx and .pdf")
+        old = {".doc": "Word (.docx)", ".odt": "Word (.docx)", ".rtf": "Word (.docx)", ".pages": "Word (.docx)", ".ppt": "PDF", ".pptx": "PDF", ".xls": "PDF", ".xlsx": "PDF"}.get(path.suffix.lower())
+        raise ValueError("Supported files are Markdown (.md), text (.txt), HTML (.html), Word (.docx) and PDF (.pdf)"+(f". Save this one as {old} first" if old else ""))
     if len(raw) > documents.MAX_TEXT or b"\0" in raw:
         raise ValueError("Oversize or binary text file")
     return raw.decode("utf-8", errors="replace"), []

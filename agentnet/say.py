@@ -64,6 +64,53 @@ def assist(r):
     return [*out, *(["", *b["questions"]] if b.get("questions") else []), *(["", "Other approved rules: "+", ".join(b["other_rules"])] if b.get("other_rules") else [])]
 
 
+def onboard(r):
+    found = [many(r["functions"], "function"), many(r["tests"], "test"), many(r["pages"], "page")]
+    out = ["This project is set up." if r["created"] else "This project was already set up. It is up to date now.", f"Found {', '.join(found[:2])} and {found[2]} in {r['root']}", "Nothing in your project was changed."]
+    if not r["functions"]:
+        out += ["", "No functions were found. AgentNet reads functions in Python, JavaScript, TypeScript, Java, Go and Rust.", "Rules from your documents still work. Approve them without code."]
+    return [*out, "", "Next:", "  agentnet agents add    Connect Claude Code, Codex and Copilot", "  agentnet app           Connect your documents and approve rules"]
+
+
+def add(r):
+    out = [f"{'Added' if r['added'] else 'This is what would be read from'} {r['id']}: {many(len(r['sections']), 'section')}"]
+    out += ["  "+"  "*max(0, s["level"]-1)+(s["section"].split(" > ")[-1] or "(text before the first heading)") for s in r["sections"][:12]]
+    if len(r["sections"]) > 12:
+        out.append(f"  and {len(r['sections'])-12} more")
+    out += [f"Note: {n}" for n in r["notes"][:5]]
+    return [*out, "", "Next: agentnet sync, then agentnet app to approve rules" if r["added"] else "Nothing was added. Run it again without --preview to add it."]
+
+
+def connect(r):
+    out = [f"{'Connected' if r['added'] else 'This is what would be read from'} {r['id']}: {many(r['items'], 'item')}", *(f"  {s['title']}" for s in r["sample"])]
+    if r["items"] > len(r["sample"]):
+        out.append(f"  and {r['items']-len(r['sample']):,} more")
+    why = {"sensitive": "may hold a secret", "oversize": "too long", "empty": "no text"}
+    if r["skipped"]:
+        out.append("Left out: " + ", ".join(f"{n} {why.get(k, k)}" for k, n in r["skipped"].items()))
+    return [*out, "", "Next: agentnet sync, then agentnet app to approve rules" if r["added"] else "Nothing was connected. Run it again without --preview to connect it."]
+
+
+def disconnect(r):
+    return [f"Disconnected {r['id']}. Run agentnet sync to remove its pages."]
+
+
+def agents(r):
+    out = [f"  {a['agent']:<16} {a['status']}" + (f". {a['reason']}" if a.get("reason") else "") + (f"\n{' '*19}{' '.join(a['command'])}" if a.get("command") else "") for a in r["agents"]] or ["No agent was found. Install Claude Code, Codex or GitHub Copilot CLI first."]
+    return [*out, *(["", "Restart your agent in this project, then ask for a change in your own words.", "Its model can read what AgentNet returns: rules, pages and parts of your code."] if "tools" in r else [])]
+
+
+def notes(r):
+    if not r["notes"]:
+        return ["There are no notes yet. Add one with: agentnet notes add \"...\" --rule NAME"]
+    return [*(f"{n['id']}  {n['text']}\n  About {', '.join(map(str, n['about'].values()))}. By {n['by']}, {n['place']}, {n['status']}" for n in r["notes"]),
+            *([f"{r['unreadable_lines']} lines in the notes file could not be read"] if r.get("unreadable_lines") else [])]
+
+
+def note(r):
+    return [f"Note {r['id']}: {r.get('status') or 'saved'}" + (". Commit .agentnet-notes.jsonl to share it." if r.get("place") == "shared" else "")]
+
+
 def doctor(reports):
     out = []
     for r in reports:
