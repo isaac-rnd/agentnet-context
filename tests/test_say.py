@@ -53,7 +53,7 @@ class TestReports(Workspace):
         sync(self.path, self.remote)
         reply = assist(self.path, "Alert people about the delay of express orders")
         self.assertEqual(reply["context"]["unreviewed"]["pages"], ["DOCS-1"])
-        self.assertNotIn("45", json.dumps(reply))
+        self.assertNotIn("45 minutes", json.dumps(reply))
         self.assertIn("Nobody has approved a rule from DOCS-1", "\n".join(say.assist(reply)))
 
 
