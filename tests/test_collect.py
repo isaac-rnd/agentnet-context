@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import io
 import json
 import os
+import ssl
 from pathlib import Path
 import re
 import tempfile
@@ -611,6 +612,15 @@ class TestTransport(unittest.TestCase):
         answer(self.reply(body="[1]"))
         with self.assertRaises((TypeError, ValueError)):
             connectors.request("api.github.com", "/user", {})
+
+    @patch("agentnet.connectors.time.sleep")
+    @patch("agentnet.connectors.http.client.HTTPSConnection")
+    def test_a_bad_certificate_is_not_blamed_on_the_token(self, conn, sleep):
+        conn.return_value.request.side_effect = ssl.SSLCertVerificationError("self-signed certificate")
+        with self.assertRaisesRegex(connectors.Notice, "SSL_CERT_FILE"):
+            connectors.request("api.github.com", "/user", {})
+        self.assertEqual(conn.return_value.request.call_count, 1)
+        sleep.assert_not_called()
 
     @patch("agentnet.connectors.time.sleep")
     @patch("agentnet.connectors.http.client.HTTPSConnection")

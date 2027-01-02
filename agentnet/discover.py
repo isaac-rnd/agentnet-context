@@ -36,14 +36,21 @@ def after(link, name):
     return (parse_qs(urlsplit(link or "").query).get(name) or [None])[0]
 
 
-def pages(get, route, rows, following, **params):
+def pages(get, route, rows, following, cut, **params):
+    """Read a list to its end. `cut` receives a mark when entries are left unread."""
     out, seen, more = [], set(), {}
-    while len(out) < CAP:
+    while True:
+        if len(out) >= CAP:
+            cut.append(route)
+            break
         reply = get(route, **params, **more)
         out.extend(reply if isinstance(reply, list) else reply.get(rows) or [])
         more = following(reply) or {}
         mark = canonical(more)
-        if not more or mark in seen:
+        if not more:
+            break
+        if mark in seen:
+            cut.append(route)
             break
         seen.add(mark)
     return out
@@ -65,35 +72,41 @@ def cursor(name, pick):
 
 def choices(spec, getter=None):
     """Return (rows, complete). Each row holds the settings that `connect` needs."""
-    get, provider = reader(spec, getter), spec["provider"]
+    get, provider, cut = reader(spec, getter), spec["provider"], []
+
+    def one(reply):
+        """A list that this tool reads in one request."""
+        if reply.get("@odata.nextLink"):
+            cut.append("more")
+        return reply["value"]
     row = lambda name, detail="", **settings: dict(name=" ".join(str(name).split())[:120], detail=" ".join(str(detail or "").split())[:80], settings=settings)
     if provider == "confluence":
         found = [row(s.get("name") or s["key"], s["key"], space=s["key"]) for s in pages(
-            get, "/spaces", "results", cursor("cursor", lambda r: after((r.get("_links") or {}).get("next"), "cursor")), limit=250, status="current")]
+            get, "/spaces", "results", cursor("cursor", lambda r: after((r.get("_links") or {}).get("next"), "cursor")), cut, limit=250, status="current")]
     elif provider == "jira":
         found = [row(p["name"], p["key"], project=p["key"]) for p in pages(
-            get, "/project/search", "values", lambda r: None if r.get("isLast", True) or not r.get("values") else {"startAt": r["startAt"]+len(r["values"])},
+            get, "/project/search", "values", lambda r: None if r.get("isLast", True) or not r.get("values") else {"startAt": r["startAt"]+len(r["values"])}, cut,
             maxResults=50, orderBy="key")]
     elif provider == "github":
         found = [row(r["full_name"], "private" if r.get("private") else "public", owner=r["owner"]["login"], repo=r["name"]) for r in pages(
-            get, "/user/repos", "", numbered(100), per_page=100, sort="pushed") if r.get("has_issues", True)]
+            get, "/user/repos", "", numbered(100), cut, per_page=100, sort="pushed") if r.get("has_issues", True)]
     elif provider == "gitlab":
         found = [row(p["path_with_namespace"], p.get("visibility"), project=p["path_with_namespace"]) for p in pages(
-            get, "/projects", "", numbered(100), per_page=100, membership="true", simple="true", archived="false", order_by="last_activity_at")]
+            get, "/projects", "", numbered(100), cut, per_page=100, membership="true", simple="true", archived="false", order_by="last_activity_at")]
     elif provider == "guru":
         found = [row(c["name"], collection=c["id"]) for c in get("/collections")]
     elif provider == "bitbucket":
         follow = cursor("page", lambda r: after(r.get("next"), "page"))
-        spaces = [w["workspace"]["slug"] for w in pages(get, "/user/workspaces", "values", follow, pagelen=100)]
+        spaces = [w["workspace"]["slug"] for w in pages(get, "/user/workspaces", "values", follow, cut, pagelen=100)]
         found = [row(r["full_name"], "private" if r.get("is_private") else "public", owner=w, repo=r["slug"]) for w in spaces for r in pages(
-            get, f"/repositories/{quote(w, safe='')}", "values", follow, pagelen=100, role="member", sort="-updated_on")]
+            get, f"/repositories/{quote(w, safe='')}", "values", follow, cut, pagelen=100, role="member", sort="-updated_on")]
     elif provider == "slack":
         found = [row("#"+c["name"], "private" if c.get("is_private") else "public", channel=c["id"]) for c in pages(
-            get, "/users.conversations", "channels", cursor("cursor", lambda r: (r.get("response_metadata") or {}).get("next_cursor")),
+            get, "/users.conversations", "channels", cursor("cursor", lambda r: (r.get("response_metadata") or {}).get("next_cursor")), cut,
             types="public_channel,private_channel", exclude_archived="true", limit=200)]
     elif provider == "teams":
         found = [row(f"{t['displayName']} / {c['displayName']}", c.get("membershipType"), team=t["id"], channel=c["id"])
-                 for t in get("/me/joinedTeams")["value"] for c in get(f"/teams/{quote(t['id'], safe='')}/channels")["value"]]
+                 for t in one(get("/me/joinedTeams")) for c in one(get(f"/teams/{quote(t['id'], safe='')}/channels"))]
     else:
-        found = [row(s.get("displayName") or s["name"], urlsplit(s.get("webUrl") or "").path, site=s["id"]) for s in get("/sites", search="*")["value"]]
-    return found[:CAP], len(found) < CAP
+        found = [row(s.get("displayName") or s["name"], urlsplit(s.get("webUrl") or "").path, site=s["id"]) for s in one(get("/sites", search="*"))]
+    return found[:CAP], not cut and len(found) <= CAP

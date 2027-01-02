@@ -38,6 +38,30 @@ def service(host, path, headers):
 
 @patch.dict(os.environ, {"TEST_AUTH": "Bearer fixture"})
 class TestDiscover(unittest.TestCase):
+    def test_a_shortened_list_says_so(self):
+        repo = lambda n, **more: dict(full_name=f"acme/r{n}", name=f"r{n}", owner=dict(login="acme"), **more)
+
+        def many(host, path, headers):
+            page = int(path.rpartition("&page=")[2]) if "&page=" in path else 1
+            # Every other repository is hidden, so fewer rows than the limit are left.
+            return [repo(page*100+i, has_issues=i % 2 == 0) for i in range(100)]
+        rows, complete = discover.choices(dict(AUTH, provider="github"), many)
+        self.assertEqual((len(rows), complete), (250, False))
+        few = lambda host, path, headers: [repo(1), repo(2, has_issues=False)]
+        self.assertEqual(discover.choices(dict(AUTH, provider="github"), few)[1], True)
+        more = lambda host, path, headers: {"value": [dict(id="a", displayName="Team", webUrl="")], "@odata.nextLink": "https://graph.microsoft.com/next"}
+        self.assertFalse(discover.choices(dict(AUTH, provider="sharepoint"), more)[1])
+
+    def test_a_token_that_can_write_is_pointed_out(self):
+        for scopes, expected in (("repo, read:org", True), ("read:org, read:user", False), ("", False)):
+            def reply(host, path, headers, scopes=scopes):
+                found = connectors.RemoteList([])
+                found.facts = dict(scopes=scopes) if scopes else {}
+                return found
+            with self.subTest(scopes):
+                report = doctor.examine(dict(AUTH, provider="github", owner="acme", repo="shop", id="A"), reply)
+                self.assertEqual("can also change things (repo)" in report.get("warning", ""), expected)
+
     def test_every_service_offers_settings(self):
         expected = {
             "confluence": [dict(space="ENG"), dict(space="OPS")], "jira": [dict(project="OPS"), dict(project="SHOP")],

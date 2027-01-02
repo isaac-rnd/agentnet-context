@@ -90,5 +90,7 @@ def examine(spec, getter=None):
         check("parsing", parse)
         check("second sync", delta)
         check("deletion", deletion)
+    wide = [s for s in (x.strip() for x in facts.get("scopes", "").split(",")) if s and not s.startswith("read:")]
     return dict(provider=provider, ok=all(r["result"] == "ok" for r in report), checks=report,
-                requests=len(pace), slowest_seconds=round(max(pace, default=0), 1), **({"service": facts} if facts else {}))
+                requests=len(pace), slowest_seconds=round(max(pace, default=0), 1), **({"service": facts} if facts else {}),
+                **({"warning": f"This token can also change things ({', '.join(wide)}). AgentNet only reads. Use a fine-grained token with read access"} if wide else {}))

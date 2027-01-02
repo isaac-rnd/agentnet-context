@@ -74,6 +74,8 @@ def doctor(reports):
         quota = r.get("service", {})
         if quota:
             out.append("  service: " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in quota.items()))
+        if r.get("warning"):
+            out.append("  "+r["warning"])
     return out
 
 

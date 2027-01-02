@@ -5,6 +5,7 @@ import json
 import os
 import random
 import re
+import ssl
 import time
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import getproxies, proxy_bypass
@@ -225,6 +226,9 @@ def request(host, path, headers):
             try:
                 conn.request("GET", path, headers=headers)
                 res = conn.getresponse()
+            except ssl.SSLCertVerificationError:
+                # Python counts this as a ValueError and as an OSError. Trying again cannot help.
+                raise Notice("The service's certificate could not be verified. On a company network, set SSL_CERT_FILE to your company's certificate file") from None
             except ValueError as error:
                 raise error if isinstance(error, Notice) else Notice("The request could not be sent. Check the token's format") from None
             except (OSError, http.client.HTTPException):
