@@ -153,7 +153,7 @@ def build(db,cfg,st,query,scope,window,reserve,maximum,share=False):
             for n in strong.keys()&picked:
                 if every[n]["field"] in rules:
                     rules[every[n]["field"]]["matched_on"]=strong[n]
-            checks=list(rule_checks(db,rules))
+            checks=list(rule_checks(db,rules,cfg))
             core.update(status="inspect",rules=rules,authority="Each rule says why it was matched. Follow it if the request is about that. Verify other candidates.",
                         **({"checks":checks} if checks else {}))
         held=[n for n in [*strong,*weak,*sorted(governs(seeds[:3]))] if n not in picked]

@@ -25,6 +25,7 @@ the same, step by step in the terminal:
   agentnet sync               Read what is new
   agentnet review             Approve rules on a local screen
   agentnet doctor             Test every connected service
+  agentnet check              Compare every approved number with the code
   agentnet notes add TEXT     Write down a reason for your team
   agentnet assist "QUESTION"  See what your agent would be told"""
 
@@ -151,6 +152,11 @@ def main(argv=None):
     link.add_argument("--list",action="store_true",help="Show the spaces, projects, repositories or collections that your token can read")
     link.add_argument("--check",action="store_true",help="Test this connection step by step without saving it")
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
+    gate=commands.add_parser("check",help="Compare the number in every approved rule with the code. Needs no model")
+    gate.add_argument("--hook",action="store_true",help="Answer one edit event of Claude Code on standard input")
+    commands.add_parser("withdraw",help="Take back an approved rule").add_argument("name",help="Short name of the rule")
+    pairs=commands.add_parser("link",help="List sentences with a number, or suggest which number in the code belongs to them")
+    pairs.add_argument("file",nargs="?",help="JSON list of suggestions, or - for standard input. A person still approves each one")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
     commands.add_parser("disconnect",help="Forget a connected space, project or repository").add_argument("name")
     doctor=commands.add_parser("doctor",help="Test every connected service. The report holds no tokens, names or text")
@@ -159,6 +165,7 @@ def main(argv=None):
     agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
     agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
     agents.add_argument("--preview",action="store_true",help="Show the commands without running them")
+    agents.add_argument("--check-edits",action="store_true",help="Also tell Claude Code at once when an edit leaves an approved number. Writes .claude/settings.local.json in this project")
     notes=commands.add_parser("notes",help="Write down a reason once, and every later session gets it")
     notes.add_argument("action",choices=["list","add","keep","remove"],nargs="?",default="list")
     notes.add_argument("text",nargs="?",help="The note to add, or the ID to keep or remove")
@@ -258,9 +265,24 @@ def main(argv=None):
                 raise ValueError("Check the client, session boundary and complete JSONL usage records.") from None
             print(canonical(result))
             return 0 if result["status"]=="completed" else 3
+        if a.op=="check" and a.hook:
+            # A hook must never stop the agent because of its own trouble.
+            try:
+                from .gate import hook
+                reply=hook(json.loads(sys.stdin.read(2_000_000)))
+                if reply:
+                    print(json.dumps(reply))
+            except Exception:
+                pass
+            return 0
         if a.op=="agents":
             from .agents import manage
             result=manage(a.action,a.clients,a.project or ".",a.preview)
+            if not a.preview and (a.check_edits and a.action=="add" or a.action=="remove" and (not a.clients or "claude" in a.clients)):
+                from .gate import install
+                file=Path(result["project"])/".claude"/"settings.local.json"
+                if a.action=="add" or file.exists():
+                    result["edit_check"]=dict(file=install(result["project"],a.action=="remove"),status="removed" if a.action=="remove" else "on")
             show("agents",result,2)
             return 3 if result["failed"] else 0
         if a.op=="serve" and a.here:
@@ -320,6 +342,26 @@ def main(argv=None):
             if not a.name:
                 raise ValueError("Add a short name after the service, such as DOCS")
             show("connect",connect_collection(path,spec,a.preview))
+            return 0
+        if a.op=="check":
+            from .gate import check
+            result=check(path)
+            show("check",result,2)
+            return 1 if result["differs"] else 0
+        if a.op=="withdraw":
+            from .app import person
+            from .review import withdraw
+            person()
+            show("withdraw",withdraw(Path(path),None,None,a.name))
+            sync(path)
+            return 0
+        if a.op=="link":
+            from .linking import sentences,suggest
+            if a.file:
+                text=sys.stdin.read(200_000) if a.file=="-" else Path(a.file).read_text(encoding="utf8")
+                show("link",dict(links=suggest(path,json.loads(text))),2)
+            else:
+                show("link",sentences(path),2)
             return 0
         if a.op=="disconnect":
             from .intake import disconnect

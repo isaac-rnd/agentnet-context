@@ -121,6 +121,8 @@ def resolve(db, cfg, st, ticket, scope, day, targets=None, picked=()):
             current[r["field"]]["section"] = r["section"]
         if "check" in r:
             current[r["field"]]["check"] = r["check"]
+        if "checks" in r:
+            current[r["field"]]["checks"] = r["checks"]
     problems.update(conflicts(current))
     if missing:
         problems.add("Specify " + ", ".join(sorted(missing)) + ".")

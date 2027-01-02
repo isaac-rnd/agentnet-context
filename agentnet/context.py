@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
 
-from . import collect
+from . import collect, linking
 from .links import reason
 from .retrieve import search
 from .store import config, connect, governing, state
@@ -125,10 +125,10 @@ def rules(db, cfg, st):
         revision, _ = governing(db, st["versions"], rule) if st.get("versions") else (None, None)
         mark = "paused" if revision != rule["sha256"] else "expired" if today >= ends else "not started" if today < begins else "active"
         checks = []
-        if mark == "active" and "check" in rule:
+        if mark == "active" and ("check" in rule or "checks" in rule):
             now, _ = resolve(db, cfg, st, None, rule.get("scope", {}), today, set(), {n})
-            checks = [dict(status=c["status"], line=c.get("line")) for c in rule_checks(db, now)]
+            checks = [dict({k: c[k] for k in ("status", "line", "target", "observed", "required", "unit", "code_unit", "reason", "variable") if k in c}) for c in rule_checks(db,now,cfg)]
         out.append(dict(name=rule["field"], title=rule.get("section", "").split(" > ")[-1] or known.get("title") or rule["source"], page=known.get("title") or rule["source"], owner=rule["owner"],
-                        approved_by=rule.get("approved_by", ""), approved_at=rule.get("approved_at", ""), until=rule["until"], state=mark, quote=rule.get("check", {}).get("quote", ""),
-                        code=[t.removeprefix("repo/") for t in rule.get("targets", [])], tickets=rule["tickets"], checks=checks))
+                        approved_by=rule.get("approved_by", ""), approved_at=rule.get("approved_at", ""), until=rule["until"], state=mark, quote=next((c["quote"] for c in [*rule.get("checks", []), *([rule["check"]] if "check" in rule else [])]), ""), source=rule["source"], section=rule.get("section", ""),
+                        numbered=linking.numbered(db, rule["source"], rule.get("section", "")), linked=len(rule.get("checks", []))+("check" in rule), code=[t.removeprefix("repo/") for t in rule.get("targets", [])], tickets=rule["tickets"], checks=checks))
     return out

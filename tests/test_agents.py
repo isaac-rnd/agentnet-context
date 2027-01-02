@@ -351,15 +351,16 @@ class TestServer(Home):
 
         async def work(client, started, tools):
             self.assertIn("call adaptive_context once", started.instructions)
-            self.assertEqual({t.name for t in tools}, {"adaptive_context", "find_context", "inspect_evidence", "change_impact"})
-            self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
+            self.assertEqual({t.name for t in tools}, {"adaptive_context", "find_context", "inspect_evidence", "change_impact", "link_rules"})
+            # One tool stores a suggestion. None can approve.
+            self.assertEqual([t.name for t in tools if not t.annotations.readOnlyHint], ["link_rules"])
             self.assertEqual(set(next(t for t in tools if t.name == "find_context").inputSchema["properties"]), {"query", "budget"})
             (self.root/"pkg"/"dispatch.py").write_text("def renamed_after_start(minutes):\n    return minutes >= 45\n")
             reply = await client.call_tool("find_context", dict(query="renamed_after_start"))
             self.assertFalse(reply.isError)
             return reply.content[0].text
         self.assertIn("minutes >= 45", self.use(self.root/"pkg", work))
-        self.assertEqual(asyncio.run(agents.probe(self.root)), ["adaptive_context", "change_impact", "find_context", "inspect_evidence"])
+        self.assertEqual(asyncio.run(agents.probe(self.root)), ["adaptive_context", "change_impact", "find_context", "inspect_evidence", "link_rules"])
 
 
 if __name__ == "__main__":

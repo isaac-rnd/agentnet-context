@@ -97,7 +97,7 @@ async def probe(root):
         async with asyncio.timeout(60), stdio_client(server, errlog=quiet) as (r, w), ClientSession(r, w) as session:
             await session.initialize()
             tools = (await session.list_tools()).tools
-            if not tools or not all(t.annotations and t.annotations.readOnlyHint for t in tools):
+            if not tools or not all(t.annotations and (t.annotations.readOnlyHint or t.name == "link_rules" and t.annotations.destructiveHint is False) for t in tools):
                 raise ValueError("The server did not offer its read-only tools")
             reply = await session.call_tool("find_context", dict(query="main"))
             if reply.isError:

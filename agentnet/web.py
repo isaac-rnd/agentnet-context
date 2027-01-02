@@ -237,7 +237,7 @@ class File:
                     while self.at(k-1) == "." and NAME.fullmatch(self.at(k-2)):
                         k -= 2
                     chain = [self.at(x) for x in range(k, i, 2)]
-                    owner_ = chain[-3] if len(chain) > 2 and chain[-2] == "prototype" else chain[-2] if chain[-2] not in ("exports", "module", "window", "globalThis", "this") else ""
+                    owner_ = chain[-3] if len(chain) > 2 and chain[-2] == "prototype" else chain[-2] if len(chain) > 1 and chain[-2] not in ("exports", "module", "window", "globalThis", "this") else ""
                     self.keep(before, k, found[1], found[2], owner_)
                     i = found[2]+1
                     continue

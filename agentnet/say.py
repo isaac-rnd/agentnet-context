@@ -91,6 +91,34 @@ def connect(r):
     return [*out, "", "Next: agentnet sync, then agentnet app to approve rules" if r["added"] else "Nothing was connected. Run it again without --preview to connect it."]
 
 
+def check(r):
+    from .gate import place, plain
+    out = []
+    for x in sorted(r["results"], key=lambda x: ["differs", "not checked", "agrees"].index(x["result"])):
+        out.append({"differs": "DIFFERS      ", "not checked": "not checked  ", "agrees": "agrees       "}[x["result"]]+x["rule"])
+        if x["result"] == "differs":
+            out += [f"    Approved: {plain(x['required'] if not x.get('unit') or x['required'][0] == '==' else ['==', x['required'][1]], x.get('unit', ''))}   “{x['quote']}”",
+                    f"    Code:     {plain(['==', x['observed'][1]], x.get('code_unit', ''))}   {place(x)}", f"    Owner:    {x['owner']}"]
+        elif x.get("reason"):
+            out.append("    "+x["reason"])
+    if not r["results"] and not r["without_number"]:
+        return ["No rule is approved yet. Open agentnet app to approve one."]
+    out += ["", f"{r['differs']} {'differs' if r['differs'] == 1 else 'differ'}, {r['agrees']} {'agrees' if r['agrees'] == 1 else 'agree'}, {r['not_checked']} not checked."]
+    if r["without_number"]:
+        out += [f"{many(len(r['without_number']), 'approved rule has', 'approved rules have')} no linked number: {', '.join(r['without_number'][:8])}", "Tell your agent: Link our rules to the code. Or choose the number in agentnet app."]
+    return [*out, "This compares numbers. It does not replace your tests or a review."]
+
+
+def withdraw(r):
+    return [f"Withdrew the rule {r['withdrawn']}. Agents no longer get it. Its page stays connected."]
+
+
+def link(r):
+    if "sentences" in r:
+        return [*(f"  {x['source']}: {x['quote']}" for x in r["sentences"]), "", f"{many(len(r['sentences'])+r['more'], 'sentence')} with a number and no link yet. Tell your agent: Link our rules to the code."] if r["sentences"] else ["Every sentence with a number is linked, decided or waiting for you."]
+    return [f"  {x['status']}" + (f": {x['reason']}" if x.get("reason") else "") for x in r["links"]]
+
+
 def disconnect(r):
     return [f"Disconnected {r['id']}. Run agentnet sync to remove its pages."]
 

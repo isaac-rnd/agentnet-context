@@ -154,9 +154,12 @@ def locate(db,target):
     return rows[0] if len(rows)==1 and not node(db,rows[0]["id"]+"/1~part") else None
 
 
-def rule_checks(db,rules):
-    """Take checks off resolved rules and compare each one with the indexed code."""
+def rule_checks(db,rules,cfg):
+    """Take checks off resolved rules and compare each one with the code."""
+    from .linking import measure
     for field,rule in rules.items():
+        for link in rule.pop("checks",[]):
+            yield dict(measure(cfg,link),field=field)
         spec = rule.pop("check",None)
         if not spec:
             continue
