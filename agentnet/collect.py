@@ -23,9 +23,9 @@ CREATE TABLE IF NOT EXISTS item(collection TEXT, remote TEXT, id TEXT, kind TEXT
 CREATE INDEX IF NOT EXISTS item_id ON item(id);
 """
 NEEDS = {"confluence": ("space",), "jira": ("project",), "github": ("owner", "repo"),
-         "gitlab": ("project",), "guru": ("collection",)}
+         "gitlab": ("project",), "guru": ("collection",), "bitbucket": ("owner", "repo")}
 OPTIONAL = {"confluence": {"tenant", "cloud_id", "kind"}, "jira": {"tenant", "cloud_id", "jql"}, "github": set(),
-            "gitlab": {"host"}, "guru": {"kind"}}
+            "gitlab": {"host"}, "guru": {"kind"}, "bitbucket": set()}
 COMMON = {"id", "provider", "auth_env", "limit", "reconcile_seconds"}
 LIMIT, CEILING, KEEP = 2000, 20000, 86400
 OVERLAP = timedelta(minutes=5)
@@ -93,10 +93,12 @@ def base(spec):
         if not isinstance(host, str) or not re.fullmatch(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}", host):
             raise ValueError("Use a plain GitLab host name")
         return host, f"/api/v4/projects/{quote(str(spec['project']), safe='')}"
-    if provider == "github":
+    if provider in ("github", "bitbucket"):
         for k in ("owner", "repo"):
             if not re.fullmatch(r"(?!\.+$)[\w.-]{1,100}", str(spec[k])):
-                raise ValueError("Invalid GitHub repository")
+                raise ValueError("Invalid repository")
+        if provider == "bitbucket":
+            return "api.bitbucket.org", f"/2.0/repositories/{spec['owner']}/{spec['repo']}"
         return "api.github.com", f"/repos/{spec['owner']}/{spec['repo']}"
     return "api.getguru.com", "/api/v1"
 
@@ -114,7 +116,8 @@ class Source:
     """One connected collection. Every request goes to a fixed host and a path built here."""
     def __init__(self, spec, getter):
         self.spec, self.host, self.path = spec, *base(spec)
-        self.headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5"}
+        self.headers = {"Accept": "application/json", "User-Agent": "AgentNet-Context/1.5",
+                        **connectors.VERSION.get(spec["provider"], {})}
         if spec.get("auth_env"):
             if not os.environ.get(spec["auth_env"], "").strip():
                 raise ValueError(f"Set {spec['auth_env']} before syncing {spec['id']}")
@@ -141,7 +144,8 @@ class Source:
     def keyset(self, path, build, begin, clock, **params):
         """Page by time. Numbered pages shift when items change during a long read."""
         size, page, found, trips = 50, 1, {}, 0
-        begin = begin or datetime(1970, 1, 1, tzinfo=timezone.utc)
+        # GitHub answers with no items when this is earlier than 1970-01-01T08:00:00Z.
+        begin = begin or datetime(1980, 1, 1, tzinfo=timezone.utc)
         while True:
             trips += 1
             if trips > 3*self.limit/size + 20:
@@ -162,12 +166,7 @@ class Confluence(Source):
     delta = False
 
     def list(self, since):
-        space, cursor, found, seen = str(self.spec["space"]), None, {}, set()
-        if not space.isdigit():
-            spaces = self.get("/spaces", keys=space)["results"]
-            if len(spaces) != 1:
-                raise RemoteError(404)
-            space = str(spaces[0]["id"])
+        space, cursor, found, seen = self.space_id(), None, {}, set()
         self.space = space
         while True:
             reply = self.get(f"/spaces/{space}/pages", status="current", limit=250, **({"cursor": cursor} if cursor else {}))
@@ -182,6 +181,15 @@ class Confluence(Source):
             if not cursor or cursor in seen:
                 raise ValueError("Pagination did not finish")
             seen.add(cursor)
+
+    def space_id(self):
+        space = str(self.spec["space"])
+        if space.isdigit():
+            return space
+        spaces = self.get("/spaces", keys=space)["results"]
+        if len(spaces) != 1:
+            raise RemoteError(404)
+        return str(spaces[0]["id"])
 
     def page(self, p):
         link = (p.get("_links") or {}).get("webui", "")
@@ -213,19 +221,31 @@ class Jira(Source):
             jql += f" AND updated >= -{max(1, math.ceil((datetime.now(timezone.utc)-since).total_seconds()/60))}m"
         after, found, seen = None, {}, set()
         while True:
-            reply = self.get("/search/jql", jql=jql+" ORDER BY created ASC", maxResults=50, fields=self.FIELDS,
-                             **({"nextPageToken": after} if after else {}))
+            try:
+                reply = self.get("/search/jql", jql=jql+" ORDER BY created ASC", maxResults=50, fields=self.FIELDS,
+                                 **({"nextPageToken": after} if after else {}))
+            except RemoteError as error:
+                # A project that this token cannot see makes the query invalid instead of empty.
+                if error.status == 400:
+                    self.visible()
+                raise
             issues = reply.get("issues") or []
             for issue in issues:
                 item = self.issue(issue)
                 found[item["remote"]] = item
             self.bounded(len(found))
             after = reply.get("nextPageToken")
-            if not after or reply.get("isLast") is True or not issues:
+            if not after or reply.get("isLast") is True:
+                if not found:
+                    self.visible()
                 return found
             if after in seen:
                 raise ValueError("Pagination did not finish")
             seen.add(after)
+
+    def visible(self):
+        """Jira treats a bad token as an anonymous reader, so an empty answer proves nothing."""
+        self.get(f"/project/{quote(self.spec['project'], safe='')}")
 
     def issue(self, issue):
         fields, key = issue["fields"], issue["key"]
@@ -339,7 +359,44 @@ class Guru(Source):
         return str(self.spec["collection"]) in (str(group.get("id")), str(group.get("name")))
 
 
-TYPES = dict(confluence=Confluence, jira=Jira, github=GitHub, gitlab=GitLab, guru=Guru)
+class Bitbucket(Source):
+    """Pull requests. Bitbucket Cloud no longer has issues or wikis in its API."""
+    delta = True
+    FIELDS = ",".join("values."+k for k in ("id", "title", "description", "state", "updated_on", "links.html.href"))
+
+    def list(self, since):
+        begin, found, trips = since or datetime(1980, 1, 1, tzinfo=timezone.utc), {}, 0
+        while True:
+            trips += 1
+            if trips > 3*self.limit/50 + 20:
+                raise ValueError("Pagination did not finish")
+            page = 1
+            while True:
+                rows = self.get("/pullrequests", state=["OPEN", "MERGED", "DECLINED", "SUPERSEDED"], pagelen=50, page=page,
+                                sort="updated_on", q=f"updated_on >= {iso(begin)}", fields=self.FIELDS)["values"]
+                for row in rows:
+                    item = self.change(row)
+                    found[item["remote"]] = item
+                self.bounded(len(found))
+                if len(rows) < 50:
+                    return found
+                last = stamp(rows[-1]["updated_on"]) - timedelta(seconds=1)
+                if last > begin:
+                    begin = last
+                    break
+                page += 1
+
+    def change(self, row):
+        body = (row.get("description") or "").replace("\r\n", "\n").strip()
+        text = "\n".join(x for x in (row["title"], f"Status: {row['state']}", body) if x)
+        return self.entry(row["id"], f"{self.spec['id']}-pr-{row['id']}", row["updated_on"], row["title"], "change",
+                          ((row.get("links") or {}).get("html") or {}).get("href", ""), text)
+
+    def exists(self, item):
+        return str(self.get(f"/pullrequests/{item['remote']}")["id"]) == item["remote"]
+
+
+TYPES = dict(bitbucket=Bitbucket, confluence=Confluence, jira=Jira, github=GitHub, gitlab=GitLab, guru=Guru)
 GONE = (301, 302, 307, 308, 401, 403, 404, 410)
 
 
@@ -389,7 +446,7 @@ def pull(spec, prior, known, getter, now):
         try:
             present = source.exists(known[key])
         except RemoteError as error:
-            if error.limited or error.status not in GONE:
+            if error.limited or error.status not in GONE or error.status == 401:
                 raise
             present = False
         if present:

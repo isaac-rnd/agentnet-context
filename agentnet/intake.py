@@ -89,6 +89,12 @@ def listing(path, source):
                                    bindable=r["size"] <= 6000) for r in rows])
 
 
+def collect_only(path, spec):
+    """Check the settings of one connection against this project without reading or saving anything."""
+    cfg = config(path)
+    collect.validate(dict(cfg, collections=[*(s for s in cfg.get("collections", []) if s["id"] != spec["id"]), spec]))
+
+
 def connect_collection(path, spec, preview=False, getter=None):
     """Read the collection once before saving it, so that mistakes surface now and not at sync time."""
     path = Path(path).resolve()

@@ -36,7 +36,7 @@ class Remote:
     def __init__(self):
         self.pages, self.issues, self.pulls, self.cards, self.tickets = {}, {}, {}, {}, {}
         self.lab, self.merges, self.wikis = {}, {}, []
-        self.log, self.fail, self.page_size, self.cut = [], {}, 250, None
+        self.log, self.fail, self.page_size, self.cut, self.hidden = [], {}, 250, None, False
 
     def __call__(self, host, path, headers):
         assert headers["Authorization"] == "Bearer fixture" and "fixture" not in path
@@ -91,6 +91,8 @@ class Remote:
             at = int(q.get("nextPageToken", 0))
             size = min(int(q["maxResults"]), 2)
             return dict(issues=[shape(k) for k in keys[at:at+size]], **({"nextPageToken": str(at+size)} if at+size < len(keys) else {}))
+        if path.endswith("/project/OPS") and not self.hidden:
+            return dict(id="1", key="OPS")
         number = path.rsplit("/", 1)[1]
         for k in self.tickets:
             if "1"+k.split("-")[1] == number:
@@ -248,6 +250,25 @@ class TestProviders(Workspace):
         self.assertEqual(self.sync()["collections"]["TRACK"]["items"], 5)
         self.age(full_at=90000)
         self.assertEqual(self.sync()["collections"]["TRACK"]["removed"], 1)
+
+    def test_an_empty_jira_answer_is_checked(self):
+        """Jira Cloud gives an anonymous, empty 200 for a wrong or expired token."""
+        self.remote.tickets = {"OPS-1": dict(title="T", body="b", at=when())}
+        self.save(JIRA)
+        self.assertEqual(self.sync()["collections"]["TRACK"]["items"], 1)
+        self.remote.hidden, self.remote.tickets = True, {}
+        report = self.sync()["collections"]["TRACK"]
+        self.assertEqual((report["status"], report["items"]), ("lost", 0))
+        self.save()
+        with self.assertRaisesRegex(ValueError, "404"):
+            connect_collection(self.path, JIRA, getter=self.remote)
+
+    def test_github_first_read_starts_after_the_ignored_window(self):
+        """Measured on api.github.com: since earlier than 1970-01-01T08:00:00Z returns no items."""
+        self.remote.issues = {1: dict(title="T", body="b", at=when())}
+        self.save(GITHUB)
+        self.sync()
+        self.assertGreater(self.remote.calls("/issues")[0][2]["since"], "1970-01-02")
 
     def test_an_issue_that_leaves_the_filter_is_removed(self):
         self.remote.tickets = {f"OPS-{n}": dict(title="T", body="b", at=when(), label=True) for n in (1, 2)}
@@ -520,6 +541,9 @@ class TestUse(Workspace):
             self.assertEqual(main(["-c", str(self.path), "connect", "jira", "TRACK", "--tenant", "acme", "--project", "OPS", "--auth-env", "TEST_AUTH"]), 0)
             self.assertEqual(main(["-c", str(self.path), "connections"]), 0)
             self.assertEqual(main(["-c", str(self.path), "sync"]), 0)
+            self.assertEqual(main(["-c", str(self.path), "connect", "jira", "TRACK", "--tenant", "acme", "--project", "OPS", "--auth-env", "TEST_AUTH", "--check"]), 3)
+            self.assertEqual(main(["-c", str(self.path), "connect", "jira", "--tenant", "acme", "--project", "OPS", "--auth-env", "TEST_AUTH"]), 2)
+            self.assertEqual(main(["-c", str(self.path), "doctor", "NOPE"]), 2)
             self.assertEqual(main(["-c", str(self.path), "connections"]), 0)
         first, last = [json.loads(x)["collections"][0] for x in out.getvalue().splitlines() if '"ready"' in x]
         self.assertEqual((first["status"], last["status"], last["items"]), ("not synced", "ok", 2))
@@ -567,6 +591,23 @@ class TestTransport(unittest.TestCase):
             with self.subTest(args), self.assertRaises(RemoteError) as caught:
                 connectors.request("api.github.com", "/repos/a/b/issues", {})
             self.assertEqual((caught.exception.status, caught.exception.limited), (args["status"], limited))
+        answer(self.reply(403, '{"message":"You have exceeded a secondary rate limit."}', X_RateLimit_Remaining="4000"))
+        with self.assertRaises(RemoteError) as caught:
+            connectors.request("api.github.com", "/repos/a/b/issues", {})
+        self.assertEqual((caught.exception.limited, caught.exception.wait), (True, 60))
+        answer(self.reply(body='{"issues":[]}', X_Seraph_LoginReason="AUTHENTICATED_FAILED"))
+        with self.assertRaises(RemoteError) as caught:
+            connectors.request("acme.atlassian.net", "/rest/api/3/search/jql", {})
+        self.assertEqual(caught.exception.status, 401)
+        conn.return_value.getresponse.side_effect = [ConnectionResetError(), self.reply(body="{}")]
+        self.assertEqual(connectors.request("api.github.com", "/user", {}), {})
+        conn.return_value.getresponse.side_effect = None
+        with patch.dict(os.environ, {"https_proxy": "http://u:p@proxy.test:3128", "HTTPS_PROXY": "", "no_proxy": "", "NO_PROXY": ""}):
+            answer(self.reply(body="{}"))
+            connectors.request("api.github.com", "/user", {"Authorization": "Bearer x"})
+        self.assertEqual(conn.call_args.args, ("proxy.test", 3128))
+        host, _, sent = conn.return_value.set_tunnel.call_args.args
+        self.assertEqual((host, "x" in str(sent.get("Authorization"))), ("api.github.com", False))
         answer(self.reply(body="[1]"))
         with self.assertRaises((TypeError, ValueError)):
             connectors.request("api.github.com", "/user", {})

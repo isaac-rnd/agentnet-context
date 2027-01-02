@@ -135,16 +135,20 @@ def main(argv=None):
     add.add_argument("--id",help="Source ID. Defaults to the file name")
     add.add_argument("--kind",choices=["doc","policy","ticket","change","discussion"],default="doc")
     add.add_argument("--preview",action="store_true",help="Show what would be read without changing the manifest")
-    link=commands.add_parser("connect",help="Connect a Confluence space, Jira project, GitHub or GitLab repository, or Guru collection")
-    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru"])
-    link.add_argument("name",help="Short name used as the prefix of record IDs")
+    link=commands.add_parser("connect",help="Connect a Confluence space, a Jira project, a Guru collection, or a GitHub, GitLab or Bitbucket repository")
+    link.add_argument("provider",choices=["confluence","jira","github","gitlab","guru","bitbucket"])
+    link.add_argument("name",nargs="?",help="Short name used as the prefix of record IDs")
     for flag in ("tenant","cloud-id","space","project","jql","owner","repo","host","collection","auth-env"):
         # --project also names the onboarded checkout, so keep the two apart.
         link.add_argument("--"+flag,dest="at_"+flag.replace("-","_"))
     link.add_argument("--kind",choices=["doc","policy"])
     link.add_argument("--limit",type=int)
+    link.add_argument("--list",action="store_true",help="Show the spaces, projects, repositories or collections that your token can read")
+    link.add_argument("--check",action="store_true",help="Test this connection step by step without saving it")
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     commands.add_parser("connections",help="Show what is connected and how fresh it is")
+    doctor=commands.add_parser("doctor",help="Test every connected service. The report holds no tokens, names or text")
+    doctor.add_argument("names",nargs="*",help="Only these connections")
     agents=commands.add_parser("agents",help="Connect Claude Code, Codex and GitHub Copilot to this project")
     agents.add_argument("action",choices=["status","add","remove"],nargs="?",default="status")
     agents.add_argument("clients",nargs="*",choices=["claude","codex","copilot",[]],metavar="agent",help="claude, codex or copilot. Defaults to every one that is installed")
@@ -286,11 +290,32 @@ def main(argv=None):
             print(canonical(add(path,a.file,a.id,a.kind,a.preview)))
             return 0
         if a.op=="connect":
-            from .intake import connect_collection
+            from .intake import collect_only,connect_collection
             keys=("tenant","cloud_id","space","project","jql","owner","repo","host","collection","auth_env","kind","limit")
-            spec=dict(id=a.name,provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            spec=dict(id=a.name or a.provider.upper(),provider=a.provider,**{k:v for k in keys if (v:=getattr(a,"at_"+k,getattr(a,k,None))) is not None})
+            if a.list:
+                from .discover import choices
+                rows,complete=choices(spec)
+                print(json.dumps(dict(choices=rows,complete=complete),indent=2,ensure_ascii=False))
+                return 0
+            if a.check:
+                from .doctor import examine
+                collect_only(path,spec)
+                result=examine(spec)
+                print(json.dumps(result,indent=2))
+                return 0 if result["ok"] else 3
+            if not a.name:
+                raise ValueError("Add a short name after the service, such as DOCS")
             print(canonical(connect_collection(path,spec,a.preview)))
             return 0
+        if a.op=="doctor":
+            from .doctor import examine
+            found=[s for s in config(path).get("collections",[]) if not a.names or s["id"] in a.names]
+            if not found or set(a.names)-{s["id"] for s in found}:
+                raise ValueError("No connection with that name" if a.names else "Nothing is connected yet")
+            result=[dict(connection=n,**examine(s)) for n,s in enumerate(found,1)]
+            print(json.dumps(result,indent=2))
+            return 0 if all(r["ok"] for r in result) else 3
         if a.op=="connections":
             from .collect import status
             print(canonical(status(path)))
@@ -480,10 +505,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         return 130
     except (ValueError,FileExistsError,ModuleNotFoundError) as e:
-        hint={401:" The access token was not accepted. Check it, and how the variable was set.",
-              403:" The token works but may not read this. Check its permissions.",
-              404:" Nothing was found there, or the token may not see it. Check the name and permissions."}.get(getattr(e,"status",None),"")
-        print("AgentNet:",str(e)+("."+hint if hint else ""),file=sys.stderr)
+        print("AgentNet:",e,file=sys.stderr)
         return 2
     except (ConnectionError,TimeoutError,socket.gaierror):
         print("AgentNet: The service could not be reached. Check your internet connection and the tenant or host name.",file=sys.stderr)

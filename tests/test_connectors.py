@@ -51,6 +51,16 @@ class TestConnectors(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch(spec,lambda *_:{"ok":False})
 
+    @patch.dict(os.environ,{"TEST_AUTH":"Bearer fixture"})
+    def test_text_is_not_lost(self):
+        teams=dict(provider="teams",auth_env="TEST_AUTH",team="x",channel="c",message=7)
+        self.assertEqual(fetch(teams,lambda *_:{"body":{"contentType":"text","content":"if a<b then wait"}})[0],"if a<b then wait")
+        item=dict(provider="sharepoint",auth_env="TEST_AUTH",site="a",list="l",item=7,fields=["Title","Notes"])
+        self.assertEqual(fetch(item,lambda *_:{"fields":{"Title":"North"}})[0],"North")
+        slack=dict(provider="slack",auth_env="TEST_AUTH",channel="C1",ts="1")
+        with self.assertRaisesRegex(ValueError,"missing_scope"):
+            fetch(slack,lambda *_:{"ok":False,"error":"missing_scope"})
+
     def test_endpoint_control(self):
         with self.assertRaises(ValueError):
             endpoint(dict(provider="jira",tenant="bad.example",issue="RET-1"))
