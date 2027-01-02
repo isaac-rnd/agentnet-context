@@ -24,6 +24,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS section_path ON section(origin,path);
 CREATE TABLE IF NOT EXISTS fact(origin TEXT, ordinal INTEGER, id TEXT, kind TEXT, data TEXT);
 CREATE INDEX IF NOT EXISTS fact_origin ON fact(origin,ordinal);
 CREATE TABLE IF NOT EXISTS verdict(id TEXT PRIMARY KEY, who TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY, source TEXT, section TEXT, sha TEXT, quote TEXT, page REAL, at TEXT, line INTEGER, says TEXT, who TEXT, made TEXT, answer TEXT);
 CREATE TABLE IF NOT EXISTS full_unit(id TEXT PRIMARY KEY,body TEXT);
 CREATE TABLE IF NOT EXISTS outcomes(session TEXT PRIMARY KEY,task TEXT,item TEXT,vote INTEGER,day INTEGER);
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,binding TEXT,data TEXT,expires REAL);
@@ -114,6 +115,12 @@ def config(path):
                 and check["operator"] in (">=","<=","<",">","==","!=") and isinstance(check["variable"],str)
                 and isinstance(check["quote"],str) and check["quote"]):
             raise ValueError("A rule check needs one of its targets, a variable, operator, whole number and quote")
+        links = r.get("checks", [])
+        if not isinstance(links, list) or len(links) > 10 or not all(
+                isinstance(c, dict) and set(c) == {"at", "operator", "value", "unit", "code_unit", "quote"} and isinstance(c["at"], str)
+                and re.fullmatch(r"repo(?:@[a-z][a-z0-9_-]{0,47})?/[^#\n]{1,300}#[^\n]{1,300}", c["at"]) and type(c["value"]) in (int, float)
+                and c["operator"] in ("", ">=", "<=", "<", ">", "!=") and all(isinstance(c[k], str) and len(c[k]) <= 400 for k in ("unit", "code_unit", "quote")) for c in links):
+            raise ValueError("A linked number needs its place, sign, value, units and quote")
         if (r["source"] not in {x["id"] for x in cfg.get("sources", []) if x["kind"] in ("policy", "doc")}
                 and not collect.covers(cfg,r["source"],"policy")):
             raise ValueError("Unknown policy source")

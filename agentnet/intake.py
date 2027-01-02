@@ -29,7 +29,7 @@ def read(path):
 
 
 def outline(text):
-    return [dict(section=s["path"], line=s["line"], characters=s["size"], sha256=s["sha"])
+    return [dict(section=s["path"], level=s["level"], line=s["line"], characters=s["size"], sha256=s["sha"])
             for s in documents.sections(text)]
 
 

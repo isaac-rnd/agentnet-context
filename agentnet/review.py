@@ -15,12 +15,13 @@ import secrets
 import sqlite3
 import sys
 from threading import Lock, Thread
+from urllib.parse import parse_qs
 
 from .features import canonical
 from .intake import save
-from .proposals import build_rule, propose, slug
+from .proposals import bare, build_rule, propose, slug
 from .store import config, connect, require_fresh, sync
-from . import notes
+from . import linking, notes
 
 
 class Session:
@@ -43,13 +44,34 @@ class Session:
                 card["notes"] = [{k: n[k] for k in ("id", "text", "by", "at")} for n in held if card.get("changed") and
                                  (n["about"].get("source"), n["about"].get("section")) == (card["source"], card["section"])]
         self.cards = {c["id"]: c for c in found["proposals"]}
+        with closing(connect(self.path)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            for card in self.cards.values():
+                linking.guess(db, cfg, card["checks"], card["source"])
+            db.commit()
         self.waiting = found["waiting"]
         self.known = sorted({s["id"] for s in cfg.get("sources", []) if s["kind"] == "ticket"})
 
     def view(self):
         today = date.today()
-        return dict(reviewer=self.who, waiting=self.waiting, today=today.isoformat(), until=today.replace(year=today.year+1, day=min(today.day, 28)).isoformat(),
-                    tickets=self.known, proposals=[dict(c, field=slug(c["section"] or c.get("title") or c["source"])) for c in self.cards.values()])
+        with closing(connect(self.path)) as db:
+            db.execute("BEGIN")
+            cfg = config(self.path)
+            links = linking.waiting(db, cfg)
+            place = lambda x: (x["source"], x["section"])
+            rules = {(r["source"], r.get("section") or ""): r["field"] for r in cfg.get("rules", [])}
+            shown = {place(c) for c in self.cards.values()}
+            for x in links:
+                if place(x) not in rules and place(x) not in shown:
+                    card = bare(db, cfg, *place(x))
+                    self.cards[card["id"]] = card
+                    self.waiting += 1
+                    shown.add(place(x))
+            for card in self.cards.values():
+                card["numbered"] = linking.numbered(db, card["source"], card["section"])
+        return dict(reviewer=self.who, units=linking.UNITS, numbers=[dict(x, rule=rules[place(x)]) for x in links if place(x) in rules and place(x) not in shown],
+                    waiting=self.waiting, today=today.isoformat(), until=today.replace(year=today.year+1, day=min(today.day, 28)).isoformat(),
+                    tickets=self.known, proposals=[dict(c, links=[x for x in links if place(x) == (c["source"], c["section"])], field=slug(c["section"] or c.get("title") or c["source"])) for c in self.cards.values()])
 
     def decide(self, request):
         if not isinstance(request, dict) or request.get("action") not in ("approve", "dismiss"):
@@ -67,7 +89,7 @@ class Session:
                     db.execute("INSERT OR REPLACE INTO verdict VALUES(?,?,?)", (card["id"], self.who, datetime.now(timezone.utc).isoformat()))
                     db.commit()
                 else:
-                    rule = build_rule(card, request, self.who)
+                    rule = build_rule(card, request, self.who, links=linking.waiting(db, config(self.path), card["source"], card["section"]), db=db)
                     text, keep = request.get("note") or "", request.get("keep") or []
                     if text:
                         text, _ = notes.check(text, self.who)
@@ -86,6 +108,9 @@ class Session:
                         raise ValueError("Another rule with this name already covers the same code or ticket. Choose another name")
                     rules.append(rule)
                     save(self.path, raw, document)
+                    for x in request.get("links") or []:
+                        linking.answer(db, x["id"], "right")
+                    db.commit()
                     self.approved += 1
                     if text:
                         notes.write(self.path, config(self.path), text, self.who, dict(source=rule["source"], section=rule["section"], sha256=rule["sha256"]),
@@ -95,6 +120,63 @@ class Session:
             del self.cards[card["id"]]
             self.waiting -= 1
             return dict(done=request["action"], left=len(self.cards))
+
+
+    def link(self, request):
+        """Answer one suggested number. `right` adds it to the approved rule of that section."""
+        if not isinstance(request, dict) or request.get("answer") not in ("right", "wrong") or not isinstance(request.get("id"), str):
+            raise ValueError("Unknown answer")
+        with self.lock, closing(connect(self.path)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            cfg = config(self.path)
+            found = next((x for x in linking.waiting(db, cfg) if x["id"] == request["id"]), None)
+            if not found:
+                raise ValueError("This suggestion was already answered, or the page or code changed. Reload the page")
+            if request["answer"] == "right":
+                raw = self.path.read_bytes()
+                document = json.loads(raw)
+                rule = next((r for r in document.get("rules", []) if (r["source"], r.get("section")) == (found["source"], found["section"])), None)
+                if not rule:
+                    raise ValueError("Approve the rule first")
+                rule["checks"] = [*rule.get("checks", []), linking.approved_check(found, request.get("unit") or "")]
+                targets = [*rule.get("targets", []), *(t for t in linking.functions(db, found) if t not in rule.get("targets", []))]
+                if targets:
+                    rule["targets"] = targets[:20]
+                # The older check of the same sentence is replaced by the linked number.
+                if rule.get("check", {}).get("quote") == found["quote"]:
+                    del rule["check"]
+                save(self.path, raw, document)
+                self.approved += 1
+            linking.answer(db, request["id"], request["answer"])
+            db.commit()
+            return dict(done=request["answer"])
+
+    def number(self, request):
+        """A person points at the number in the code."""
+        done = linking.suggest(self.path, [request], self.who)[0]
+        if done["status"] == "refused":
+            raise ValueError(done["reason"])
+        return done
+
+    def withdraw(self, request):
+        return withdraw(self.path, request.get("source"), request.get("section"), request.get("name"))
+
+
+def withdraw(path, source, section, name):
+    """Take back one approved rule. Its page and its notes stay."""
+    raw = path.read_bytes()
+    document = json.loads(raw)
+    rules = document.get("rules", [])
+    hit = [r for r in rules if r["field"] == name and (source is None or (r["source"], r.get("section") or "") == (source, section or ""))]
+    if len(hit) != 1:
+        raise ValueError("No approved rule with this name" if not hit else "Several rules have this name. Withdraw it in agentnet app")
+    document["rules"] = [r for r in rules if r is not hit[0]]
+    save(path, raw, document)
+    with closing(connect(path)) as db:
+        # Its numbers wait for a person again, so that a later approval does not start from nothing.
+        db.execute("UPDATE inbox SET answer='' WHERE answer='right' AND source=? AND section=?", (hit[0]["source"], hit[0].get("section", "")))
+        db.commit()
+    return dict(withdrawn=name, source=hit[0]["source"], section=hit[0].get("section", ""))
 
 
 def serve(session, port=0):
@@ -131,11 +213,20 @@ def serve(session, port=0):
                 return self.reply(200, page, "text/html")
             if self.path == "/api/review" and self.trusted():
                 return self.reply(200, canonical(session.view()).encode())
+            if self.path.startswith("/api/numbers?") and self.trusted():
+                query = parse_qs(self.path.partition("?")[2])
+                one = lambda k: (query.get(k) or [""])[0]
+                try:
+                    found = linking.numbers(one("quote")[:linking.LONG])
+                    result = dict(numbers=sorted(set(found)), places=linking.likely(session.path, one("quote")[:linking.LONG], float(one("number") or found[0]), one("q")[:120]))
+                    return self.reply(200, canonical(result).encode())
+                except (ValueError, IndexError):
+                    return self.reply(400, b'{"error":"This sentence holds no number"}')
             self.reply(403, b'{"error":"Open the address printed in your terminal"}')
 
         def do_POST(self):
             size = self.headers.get("Content-Length", "")
-            if self.path not in ("/api/decide", "/api/finish") or not self.trusted():
+            if self.path not in ("/api/decide", "/api/link", "/api/number", "/api/finish") or not self.trusted():
                 return self.reply(403, b'{"error":"Open the address printed in your terminal"}')
             if not re.fullmatch(r"\d{1,5}", size) or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 return self.reply(400, b'{"error":"Unexpected request"}')
@@ -144,7 +235,7 @@ def serve(session, port=0):
                 self.reply(200, b'{"done":"finish"}')
                 return Thread(target=self.server.shutdown, daemon=True).start()
             try:
-                result, status = session.decide(json.loads(body)), 200
+                result, status = {"/api/decide": session.decide, "/api/link": session.link, "/api/number": session.number}[self.path](json.loads(body)), 200
             except (ValueError, TypeError, KeyError) as error:
                 result, status = dict(error=str(error) if isinstance(error, ValueError) else "Unexpected request"), 400
             except sqlite3.OperationalError:

@@ -129,7 +129,7 @@ def route(db,cfg,st,q,scope,day,budget):
                                          "lexical":"Term lookup"}[mode])
     if tickets and out.get("rules") and out.get("status") in ("inspect","unmapped"):
         from .governance import decisions, inspect, rule_checks
-        checks=list(rule_checks(db,out["rules"]))
+        checks=list(rule_checks(db,out["rules"],cfg))
         if checks:
             out["checks"]=checks
         notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))

@@ -6,9 +6,9 @@
 
 **Your coding agent can read your code. AgentNet tells it what the business approved.**
 
-Your policy says late express orders must trigger an alert at 45 minutes. The code says 60. An agent that only sees the code can't know that.
+Your policy says customers can return an order within 14 days. The code says 30. An agent that only sees the code can't know that.
 
-AgentNet connects your pages, tickets, pull requests, notes, code and tests on your computer, and your agent asks it over MCP. You ask in your own words: *"Customers hear about late express orders too late."* Your agent gets the approved rule, who owns it, the line of code that disagrees, and the tests that use it.
+AgentNet connects your pages, tickets, pull requests, notes, code and tests on your computer, and your agent asks it over MCP. You ask in your own words: *"Customers complain about our refunds."* Your agent gets the approved rule, who owns it, the line of code that disagrees, and the tests that use it.
 
 It works with **Claude Code, Codex and GitHub Copilot CLI**. It runs on your computer and is free and open source.
 
@@ -26,28 +26,53 @@ python install.py /path/to/your/project --agents
 
 On some computers the command is `python3`. The installer finds the agents you have and connects them. It then prints your next steps.
 
-**2. Connect what your team already wrote**
+**2. Start with one document**
 
-Go to your project and open AgentNet.
+Go to your project and give AgentNet a policy, a specification or any page that holds business rules.
 
 ```sh
 cd /path/to/your/project
+agentnet start path/to/policy.docx
+```
+
+**3. Let your agent find the numbers**
+
+Restart your agent in the project and say:
+
+> Link our rules to the code.
+
+Your agent looks for the line in the code that carries out each rule. AgentNet checks that the sentence and the number really exist. Then it waits for you.
+
+**4. Approve what is right**
+
+```sh
 agentnet app
 ```
 
-A page opens in your browser. Drop in a document, or choose a service and paste a read-only token. You see what will be read before anything is connected.
+Open **Rules**. You see the sentence, the line of code and both numbers. Nothing counts until you approve it. Without an agent, you can choose the number yourself.
 
-**3. Approve a rule**
+![The page says at most 14 days, the code says 30 days. You decide whether this is the right number.](docs/app-link.png)
 
-Open **Rules**. AgentNet shows the rules it found, in the document's own words, next to the code they may affect. Nothing counts as a rule until you approve it.
+**5. Keep them together**
 
-![The approval screen. The page says at least 45, the code says at least 60.](docs/review-screen.png)
+```sh
+agentnet check
+```
 
-**4. Ask your agent**
+```text
+DIFFERS      refund_window
+    Approved: 14 days   “Customers must request a refund within 14 days.”
+    Code:     30 days   shop/returns.py line 1
+    Owner:    Finance
+```
 
-Restart your agent in the project and describe the change as you would to a colleague. There is no special command to learn.
+This check uses no AI. It gives the same answer every time, and you can run it as often as you like.
 
-> Customers hear about late express orders too late. Please fix it.
+**Then work as usual**
+
+Describe a change to your agent as you would to a colleague. It gets the rules that belong to the request.
+
+> Customers complain about our refunds. Please look into it.
 
 To see what your agent would be told, run `agentnet assist "your question"`.
 
@@ -72,6 +97,8 @@ Something not working? See the [setup guide](docs/start.md#if-something-goes-wro
 ## Good to know
 
 - **You stay in control.** AgentNet only suggests rules. A person approves each one, and agents have no tool for it.
+- **Your agent suggests, you approve.** In a test with 60 rules for six business applications, two models found the right line for 48 and 44 of the 48 rules that exist in the code. One suggestion was wrong, so check what you approve. [How we measured](docs/evaluation.md#can-an-agent-find-the-number).
+- **The check compares numbers.** It does not understand everything around them, and it can be worked around. Keep your tests and reviews.
 - **Rules stay current.** If the approved text changes, the rule pauses until someone reviews it again.
 - **Check the suggestions.** In our test, about 3 in 10 suggestions were not rules, and some real rules were missed. [How we measured](docs/connectors.md#how-good-are-the-suggestions).
 - **It finds the right place more often, but not always.** For 867 real changes in four open-source projects, the answer named a function that the maintainers then edited in 364 cases. The version before did so in 158. [How we measured](docs/evaluation.md#real-change-requests).

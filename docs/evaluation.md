@@ -46,6 +46,28 @@ python tools/trials.py report ../copilot-trial/trial.json
 
 The report keeps the two arms separate. It divides total observed spend, including rejected patches, by the number accepted. Missing cost data or zero accepted patches gives null. The tool prepares checkouts and validates operator-entered measurements. It does not launch either client or attest to the measurements. No live client cost comparison is available for this preview.
 
+## Can an agent find the number?
+
+Another author, who did not see AgentNet, wrote 60 rules in plain language for six business applications: a clinic, fishing licences, event tickets, boat berths, accounting and staff holidays. In 24 cases the code had the same number, in 24 cases it had another one, and 12 rules had nothing in the code. An agent then used `agentnet link` to suggest the numbers.
+
+| | Mid-size model | Small model |
+|---|---:|---:|
+| Right line, of 48 rules that are in the code | 48 | 44 |
+| Wrong line | 0 | 1 |
+| Rules without code that it left alone, of 12 | 12 | 12 |
+| Right result (agrees or differs), of the right lines | 47 | 43 |
+
+In both runs, one more result said "choose the unit", because the code writes 31536000 without saying that it counts seconds.
+
+**What to know about these numbers**
+
+- Each column is one run. The applications are public, so a model may have seen them before.
+- **We improved AgentNet with this test.** In the first run, the agent found all 48 lines, but AgentNet refused 9 of them, such as `'3 month'` in SQL. The table shows what AgentNet does now with the same answers. So it is a blind test of the agents, but not of AgentNet.
+- **One run failed completely.** The small model misread a field name and sent nothing useful. We renamed the field, wrote clearer instructions in the tool, and started a new run. That is the run in the table.
+- The one wrong line is a second sign-in time in the same application, for administrators.
+
+Matching by similar words alone was much worse. On 24 other pairs by another author, it found 2 of 12 real differences and reported 3 false ones. That is why AgentNet does not claim a difference from words alone.
+
 ## Real change requests
 
 This asks for changes that really happened in four open-source projects. The question is the maintainers' own changelog entry in Flask and Werkzeug, and the title of the commit in Preact and Hono. AgentNet sees the code, documentation and past commits from **before** the change. An answer is right when it names a function that the maintainers then edited.

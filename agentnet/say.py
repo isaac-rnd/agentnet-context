@@ -72,6 +72,21 @@ def onboard(r):
     return [*out, "", "Next:", "  agentnet agents add    Connect Claude Code, Codex and Copilot", "  agentnet app           Connect your documents and approve rules"]
 
 
+def start(r):
+    p = r["project"]
+    out = ["This project is set up." if p["created"] else "This project was already set up.", f"Found {many(p['functions'], 'function')} and {many(p['tests'], 'test')}. Nothing in your project was changed."]
+    for f in r["files"]:
+        out.append(f"  {f['name']}: " + (f"added, {many(f['sections'], 'section')}" if "sections" in f else f["reason"]))
+    out += [f"  {a['agent']}: {a['status']}" + (f". {a['reason']}" if a.get("reason") else "") for a in r["agents"]]
+    out += ["", f"{many(r['sentences'], 'sentence')} in your documents {'holds' if r['sentences'] == 1 else 'hold'} a number."] if r["files"] or r["sentences"] else ["", "No document is connected yet. Add one with: agentnet start policy.docx"]
+    ready = any(a["status"] in ("connected", "already connected", "updated") for a in r["agents"])
+    if ready and r["sentences"]:
+        out += ["", "Next:", "  1. Restart your agent in this project and say:  Link our rules to the code", "  2. Run  agentnet app  and approve what is right", "  3. Run  agentnet check", "", "Your agent's model will read these sentences and parts of your code."]
+    else:
+        out += ["", "Next: run  agentnet app  to connect documents, approve rules and choose their numbers"]
+    return out
+
+
 def add(r):
     out = [f"{'Added' if r['added'] else 'This is what would be read from'} {r['id']}: {many(len(r['sections']), 'section')}"]
     out += ["  "+"  "*max(0, s["level"]-1)+(s["section"].split(" > ")[-1] or "(text before the first heading)") for s in r["sections"][:12]]
@@ -91,12 +106,42 @@ def connect(r):
     return [*out, "", "Next: agentnet sync, then agentnet app to approve rules" if r["added"] else "Nothing was connected. Run it again without --preview to connect it."]
 
 
+def check(r):
+    from .gate import place, plain
+    out = []
+    for x in sorted(r["results"], key=lambda x: ["differs", "not checked", "agrees"].index(x["result"])):
+        out.append({"differs": "DIFFERS      ", "not checked": "not checked  ", "agrees": "agrees       "}[x["result"]]+x["rule"])
+        if x["result"] == "differs":
+            out += [f"    Approved: {plain(x['required'] if not x.get('unit') or x['required'][0] == '==' else ['==', x['required'][1]], x.get('unit', ''))}   “{x['quote']}”",
+                    f"    Code:     {plain(['==', x['observed'][1]], x.get('code_unit', ''))}   {place(x)}", f"    Owner:    {x['owner']}"]
+        elif x.get("reason"):
+            out.append("    "+x["reason"])
+    if not r["results"] and not r["without_number"]:
+        return ["No rule is approved yet. Open agentnet app to approve one."]
+    out += ["", f"{r['differs']} {'differs' if r['differs'] == 1 else 'differ'}, {r['agrees']} {'agrees' if r['agrees'] == 1 else 'agree'}, {r['not_checked']} not checked."]
+    if r["without_number"]:
+        out += [f"{many(len(r['without_number']), 'approved rule has', 'approved rules have')} no linked number: {', '.join(r['without_number'][:8])}", "Tell your agent: Link our rules to the code. Or choose the number in agentnet app."]
+    return [*out, "This compares numbers. It does not replace your tests or a review."]
+
+
+def withdraw(r):
+    return [f"Withdrew the rule {r['withdrawn']}. Agents no longer get it. Its page stays connected."]
+
+
+def link(r):
+    if "sentences" in r:
+        return [*(f"  {x['source']}: {x['quote']}" for x in r["sentences"]), "", f"{many(len(r['sentences'])+r['more'], 'sentence')} with a number and no link yet. Tell your agent: Link our rules to the code."] if r["sentences"] else ["Every sentence with a number is linked, decided or waiting for you."]
+    return [f"  {x['status']}" + (f": {x['reason']}" if x.get("reason") else "") for x in r["links"]]
+
+
 def disconnect(r):
     return [f"Disconnected {r['id']}. Run agentnet sync to remove its pages."]
 
 
 def agents(r):
     out = [f"  {a['agent']:<16} {a['status']}" + (f". {a['reason']}" if a.get("reason") else "") + (f"\n{' '*19}{' '.join(a['command'])}" if a.get("command") else "") for a in r["agents"]] or ["No agent was found. Install Claude Code, Codex or GitHub Copilot CLI first."]
+    if r.get("edit_check"):
+        out.append(f"  Check after each edit: {r['edit_check']['status']}, in {r['edit_check']['file']}")
     return [*out, *(["", "Restart your agent in this project, then ask for a change in your own words.", "Its model can read what AgentNet returns: rules, pages and parts of your code."] if "tools" in r else [])]
 
 

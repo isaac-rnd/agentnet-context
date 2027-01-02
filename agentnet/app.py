@@ -21,7 +21,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlsplit
 import webbrowser
 
-from . import agents, collect, connectors, context, discover, documents, intake, notes, review
+from . import agents, collect, connectors, context, discover, documents, intake, linking, notes, review
 from .connectors import Notice
 from .features import canonical
 from .store import config, connect, state, sync
@@ -114,12 +114,13 @@ class App:
         try:
             st = state(db)
             count = lambda sql: db.execute(sql).fetchone()[0]
+            suggested = count("SELECT count(*) FROM inbox WHERE answer='' AND who='agent'")
             size = dict(functions=count("SELECT count(*) FROM unit WHERE kind='symbol'"), tests=count("SELECT count(*) FROM unit WHERE kind='test'"),
                         sections=count("SELECT count(*) FROM section"), links=count("SELECT count(*) FROM link"))
         finally:
             db.close()
         job = self.job
-        return dict(project=self.root.name, reviewer=self.who, ready=bool(st.get("ready")) and time.time() < st["expires"], size=size, last=self.last, skipped=st.get("skipped", 0),
+        return dict(project=self.root.name, reviewer=self.who, ready=bool(st.get("ready")) and time.time() < st["expires"], size=size, last=self.last, skipped=st.get("skipped", 0), suggested=suggested,
                     job=dict(kind=job["kind"], source=job["source"], requests=job["requests"], seconds=int(time.time()-job["began"])) if job else None)
 
     def sources(self, query=None, body=None):
@@ -256,6 +257,40 @@ class App:
             print(f"  Approved by {self.who}: {body.get('field')}", file=sys.stderr, flush=True)
         return done
 
+    def link(self, query, body):
+        self.idle()
+        if not self.review:
+            raise Notice("The list changed. Open Rules again")
+        done = self.review.link(body)
+        if done["done"] == "right":
+            self.changed = time.time()
+            self.approved += 1
+            print(f"  Linked by {self.who}", file=sys.stderr, flush=True)
+        return done
+
+    def number(self, query, body):
+        self.idle()
+        if not self.review:
+            raise Notice("The list changed. Open Rules again")
+        return self.review.number(body)
+
+    def numbers(self, query, body=None):
+        """Places in the code that a person may mean for one sentence."""
+        one = lambda k: (query.get(k) or [""])[0]
+        quote = one("quote")[:linking.LONG]
+        found = linking.numbers(quote)
+        if not found:
+            raise Notice("This sentence holds no number")
+        page = float(one("number") or found[0])
+        return dict(numbers=sorted(set(found)), places=linking.likely(self.path, quote, page, one("q")[:120]))
+
+    def withdraw(self, query, body):
+        self.idle()
+        done = review.withdraw(self.path, body.get("source"), body.get("section"), body["name"])
+        self.approved += 1
+        print(f"  Withdrawn by {self.who}: {done['withdrawn']}", file=sys.stderr, flush=True)
+        return dict(done, **self.read())
+
     def notes(self, query=None, body=None):
         return notes.listing(self.path)
 
@@ -268,9 +303,9 @@ class App:
         return agents.manage("add", [body["client"]], self.root)
 
 
-READ = {"state": App.status, "sources": App.sources, "context": App.picture, "record": App.record, "rules": App.rules, "notes": App.notes, "agents": App.agents}
+READ = {"state": App.status, "sources": App.sources, "context": App.picture, "record": App.record, "rules": App.rules, "numbers": App.numbers, "notes": App.notes, "agents": App.agents}
 WRITE = {"token": App.token, "choices": App.choices, "preview": App.preview, "connect": App.connect, "disconnect": App.disconnect, "sync": App.again,
-         "decide": App.decide, "agents": App.agents}
+         "decide": App.decide, "link": App.link, "number": App.number, "withdraw": App.withdraw, "agents": App.agents}
 
 
 def explain(error):

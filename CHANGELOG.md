@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 · Link a rule to its number
+
+- **Your agent suggests, you approve.** Say "Link our rules to the code". Your agent finds the line for each sentence, AgentNet checks that both exist, and you decide on one clear card. [See the steps](docs/start.md#3-let-your-agent-find-the-numbers).
+- **Or choose the number yourself** in `agentnet app`.
+- **`agentnet check`** compares every approved number with the code. It uses no AI, no network and no index of the code.
+- **`agentnet start policy.docx`** sets up a project with one document and connects your agents.
+- **`agentnet agents add claude --check-edits`** tells Claude Code right after an edit that leaves an approved number.
+- **Withdraw a rule** in the app or with `agentnet withdraw NAME`.
+- The check now reads far more numbers: constants, arguments, class fields, dictionary items, settings files, and numbers in text such as `'10 years'`. Units are converted.
+- A number check from an earlier version keeps working. Link the number again to get the new one.
+- A new MCP tool, `link_rules`, stores suggestions. It is the only tool that writes anything, and it cannot approve.
+- Fixed: `agentnet add` showed an error in the terminal although the file was added.
+- Fixed: one unusual assignment could hide a whole JavaScript file.
+
 ## 1.5.0 · Connected context
 
 **After you upgrade:** run the installer again with `--agents`, then restart your agents. The first sync reads the whole project again.

@@ -55,7 +55,7 @@ def focus(db,cfg,st,ticket,scope,day,budget):
     notes=list(decisions(db,cfg,st,ticket,scope,day,out["rules"]))
     if notes:
         out["decision_context"]=notes
-    checks=list(rule_checks(db,out["rules"]))
+    checks=list(rule_checks(db,out["rules"],cfg))
     if checks:
         out["checks"]=checks
     if cfg.get("guards"):

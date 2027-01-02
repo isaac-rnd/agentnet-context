@@ -15,7 +15,8 @@ AgentNet tells your coding agent what the business approved, and which code it a
 | Source | A document, page or ticket that AgentNet reads |
 | Rule | A section of a document that a person approved |
 | Link | A reason why two things belong together, such as a page that names a function. Links are found, suggested, or approved by a person |
-| Check | A comparison of the number in a rule with the number in the code |
+| Check | A comparison of the number in a rule with the number in the code. It uses no AI |
+| Linked number | The place in the code that a person approved for a rule |
 | Note | Background that a person wrote down. It never counts as a rule |
 | Sync | Reading what is new or changed |
 | Project file, or manifest | The private file that lists your sources and approved rules |

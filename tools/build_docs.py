@@ -73,12 +73,12 @@ def build():
     shutil.rmtree(OUTPUT)
     OUTPUT.mkdir()
     (OUTPUT / ".agentnet-docs").touch()
-    for asset in ("guide.css", "guide.js", "review-screen.png", "app-context.png", "app-sources.png"):
+    for asset in ("guide.css", "guide.js", "review-screen.png", "app-context.png", "app-sources.png", "app-link.png"):
         shutil.copy(ROOT / "docs" / asset, OUTPUT)
     from agentnet.savings import export as savings
     savings([ROOT/"examples/paired-usage.json"],OUTPUT/"savings.html")
     from tools.build_extension import package
-    package(OUTPUT / "agentnet-context-1.5.0.vsix")
+    package(OUTPUT / "agentnet-context-1.6.0.vsix")
     from agentnet.features import canonical
     sample=dict(checked=None,valid_until=None,status="Example",grant="required",
                 records=[dict(id=key,provider=provider,reader=reader,kind=kind) for key,provider,reader,kind in [

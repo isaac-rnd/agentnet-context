@@ -11,7 +11,9 @@ import re
 from . import collect, facts
 from .engine import node, walk
 from .features import COMMON, digest, identifier, keywords, terms
+from . import figures
 from .governance import CHECKED, comparisons, constants
+from .linking import approved_check, functions, rows
 from .inference import primary
 from .store import config, connect, state
 
@@ -74,7 +76,7 @@ def code_links(db, origin, path, text, quotes, index):
     return sorted(found.values(), key=lambda x: (-x["score"], x["target"]))[:6], sorted(set(tickets))
 
 
-def compare(db, rules, links):
+def compare(db, cfg, rules, links):
     """Line up a number on the page with a number the code compares against."""
     out = []
     for link in links:
@@ -99,7 +101,8 @@ def compare(db, rules, links):
             elif (wanted[0] != operator[0]) and operator in OPPOSITE:
                 # The code tests the opposite side of the same boundary.
                 wanted = OPPOSITE[wanted]
-            out.append(dict(target=link["target"], variable=chosen[0], operator=wanted, expected=amount["number"], quote=rule["quote"],
+            figure = figures.find(rows(cfg, link["target"].partition("#")[0]) or [], link["target"].partition("#")[2], chosen[0])
+            out.append(dict(**({"at": figure["address"]} if figure else {}), target=link["target"], variable=chosen[0], operator=wanted, expected=amount["number"], quote=rule["quote"],
                             observed=[operator, number], line=line,
                             status="match" if [operator, number] == [wanted, amount["number"]] else "different"))
     return out
@@ -159,7 +162,7 @@ def propose(db, cfg, limit=50, source=None):
         rules = [f for f in g["facts"] if f["kind"] == "rule"]
         text = text_of(db, g)
         links, tickets = code_links(db, g["origin"], g["section"], text, [f["quote"] for f in rules], index)
-        checks = [c for c in compare(db, rules, links) if text.count(c["quote"]) == 1]
+        checks = [c for c in compare(db, cfg, rules, links) if text.count(c["quote"]) == 1]
         others = []
         for f in rules:
             mine = pattern(f) if f.get("values") else set()
@@ -180,6 +183,15 @@ def propose(db, cfg, limit=50, source=None):
     return dict(proposals=cards[:limit], waiting=len(waiting), decided=done)
 
 
+def bare(db, cfg, source, section):
+    """A card for a section that the rule finder passed over, because someone linked a number of it."""
+    s = db.execute("SELECT origin,ordinal,path,sha,size,last FROM section WHERE origin=? AND path=? ORDER BY ordinal LIMIT 1", ("src/"+source, section)).fetchone()
+    group = dict(origin=s["origin"], ordinal=s["ordinal"], section=s["path"], sha256=s["sha"], size=s["size"], last=s["last"])
+    found = [json.loads(r[0]) for r in db.execute("SELECT data FROM fact WHERE origin=? AND ordinal=?", (s["origin"], s["ordinal"]))]
+    return dict(id=proposal_id(group), source=source, section=s["path"], sha256=s["sha"], text=text_of(db, group), bindable=s["size"] <= 6000, facts=[{k: v for k, v in f.items() if k not in ("offset", "id")} for f in found],
+                code=[], checks=[], tickets=[], disagrees=[], outdated=False, owner=next((f["value"] for f in found if f["kind"] == "owner"), ""), score=0, notes=[], **collect.details(db, source))
+
+
 def slug(text):
     words = [w for w in terms(text.split(" > ")[-1]) if w not in COMMON and not w.isdigit()]
     return "_".join(words)[:48] or "rule"
@@ -198,7 +210,7 @@ def listing(path, limit=20, source=None):
         disagrees=[x["id"] for x in c["disagrees"]]) for c in found["proposals"]])
 
 
-def build_rule(card, choice, who, today=None):
+def build_rule(card, choice, who, today=None, links=(), db=None):
     """Turn a reviewer's choices into one manifest rule. Everything is checked against the reviewed card."""
     today = today or date.today()
 
@@ -217,14 +229,25 @@ def build_rule(card, choice, who, today=None):
         raise ValueError("The end date must be in the future and after the start date")
     targets, tickets = choice.get("targets", []), choice.get("tickets", [])
     if not all(isinstance(x, list) and all(isinstance(v, str) for v in x) for x in (targets, tickets)) or (
-            not targets and not tickets and choice.get("anywhere") is not True):
+            not targets and not tickets and not choice.get("links") and choice.get("anywhere") is not True):
         raise ValueError("Choose the code or the ticket that this rule governs, or confirm that it has none")
     if not set(targets) <= {c["target"] for c in card["code"]}:
         raise ValueError("Choose code from the suggested list")
+    picked = choice.get("links") or []
+    if not isinstance(picked, list) or len(picked) > 10 or not all(isinstance(x, dict) and set(x) <= {"id", "unit"} for x in picked):
+        raise ValueError("Choose numbers from this page")
+    by_id = {x["id"]: x for x in links}
+    if not {x.get("id") for x in picked} <= by_id.keys():
+        raise ValueError("A suggested number changed. Reload the page")
+    chosen = [(by_id[x["id"]], x.get("unit") or "") for x in picked]
+    for link, _ in chosen:
+        targets = [*targets, *(t for t in functions(db, link) if t not in targets)][:20]
     rule = dict(source=card["source"], section=card["section"], sha256=card["sha256"], tickets=sorted(set(tickets)), field=field, owner=owner,
                 **{"from": start.isoformat(), "until": end.isoformat()}, approved_by=who, approved_at=today.isoformat())
     if targets:
         rule["targets"] = sorted(set(targets))
+    if chosen:
+        rule["checks"] = [approved_check(link, unit) for link, unit in chosen]
     if choice.get("check") is not None:
         index = choice["check"]
         if type(index) is not int or not 0 <= index < len(card["checks"]) or card["checks"][index]["target"] not in targets:

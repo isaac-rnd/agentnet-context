@@ -59,6 +59,30 @@ def onboard(root):
                 next="Run agentnet -p . route with the first query. Add approved sources to the private manifest.")
 
 
+def start(root,files=()):
+    """Set up, add documents and connect the agents that are installed. One failing part does not stop the others."""
+    from .agents import manage
+    from .intake import add
+    from .linking import sentences
+    missing=[str(f) for f in files if not Path(f).is_file()]
+    if missing:
+        raise ValueError("No file found at "+missing[0])
+    project=onboard(root)
+    path,done=Path(project["manifest"]),[]
+    for file in files:
+        try:
+            done.append(dict(name=Path(file).name,sections=len(add(path,Path(file))["sections"])))
+        except ValueError as error:
+            done.append(dict(name=Path(file).name,reason=str(error)))
+    sync(path)
+    try:
+        agents=manage("add",(),root)["agents"]
+    except ValueError as error:
+        agents=[dict(agent="Agents",status="not connected",reason=str(error))]
+    found=sentences(path)
+    return dict(project=project,files=done,agents=agents,sentences=len(found["sentences"])+found["more"])
+
+
 def hook(path,event,scope,focus=False,adaptive=False):
     # Never cache the developer prompt. Only a configured ticket can reach retrieval.
     if event.get("hook_event_name")!="UserPromptSubmit" or not isinstance(event.get("prompt"),str):
