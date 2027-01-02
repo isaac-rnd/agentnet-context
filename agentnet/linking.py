@@ -118,6 +118,9 @@ def governing_sections(db, cfg):
     """(source, section row) for every page that may hold a rule. Chat and tickets may not."""
     for r in db.execute("SELECT origin,ordinal,path,sha,body FROM section WHERE origin LIKE 'src/%' ORDER BY origin,ordinal"):
         name = r["origin"][4:]
+        if name.startswith("shared-"):
+            # A colleague approved this rule. Its file is changed in the repository.
+            continue
         if any(s["id"] == name and s["kind"] in ("policy", "doc") for s in cfg.get("sources", [])) or collect.covers(cfg, name, "policy"):
             yield name, r
 
@@ -224,14 +227,17 @@ def linked(cfg, source, section, at):
 def measure(cfg, check):
     """Compare one approved number with the code as it is now."""
     origin = check["at"].partition("#")[0]
-    want = [check["operator"] or "==", check["value"]]
-    out = dict(target=check["at"], required=want, unit=check.get("unit", ""), quote=check["quote"])
-    found = rows(cfg, origin)
+    return judge(check, rows(cfg, origin))
+
+
+def judge(check, found):
+    """Compare one approved number with the numbers of one file. `found` is None when there is no such file."""
+    out = dict(target=check["at"], required=[check["operator"] or "==", check["value"]], unit=check.get("unit", ""), quote=check["quote"])
     if found is None:
-        return dict(out, status="unknown", reason="The linked file is missing or cannot be read. Show AgentNet where the number is now")
+        return dict(out, status="unknown", lost=True, reason="The linked file is missing or cannot be read. Show AgentNet where the number is now")
     hit = [r for r in found if r["address"] == check["at"]]
     if len(hit) != 1:
-        return dict(out, status="unknown", reason="The linked number is no longer there. Show AgentNet where it is now")
+        return dict(out, status="unknown", lost=True, reason="The linked number is no longer there. Show AgentNet where it is now")
     return dict(out, **compare(check["value"], check.get("unit", ""), check["operator"], hit[0], check.get("code_unit", "")))
 
 
@@ -331,7 +337,8 @@ def sentences(path, limit=OPEN):
             rule = rules.get((name, r["path"]))
             if digest(["src/"+name, r["path"], r["sha"]])[:20] in dropped and not rule:
                 continue
-            done = {flat(c["quote"]) for c in ([*rule_checks(rule), *([rule["check"]] if rule.get("check") else [])] if rule else ())}
+            # A number that moved needs a new place, so its sentence is listed again.
+            done = {flat(c["quote"]) for c in ([*(c for c in rule_checks(rule) if not measure(cfg, c).get("lost")), *([rule["check"]] if rule.get("check") else [])] if rule else ())}
             for _, quote, lead, header in facts.units(r["body"]):
                 quote = flat(quote)
                 if not 8 <= len(quote) <= LONG or quote in done or (name, quote) in busy or not numbers(quote):
@@ -357,12 +364,16 @@ def stem(word):
     return word
 
 
+def bag(text):
+    """Telling words of a text, without their endings."""
+    return {stem(w) for w in terms(text) if w not in COMMON and len(w) > 1 and not w.isdigit()}
+
+
 def likely(path, quote, number, query="", limit=12):
     """Places a person may mean, best first. Words sort this list. They are never a claim."""
     from .store import config
     cfg = config(path)
     operator, unit = meaning(quote, number)
-    bag = lambda text: {stem(w) for w in terms(text) if w not in COMMON and len(w) > 1 and not w.isdigit()}
     every = [r for origin in allowed(cfg) for r in rows(cfg, origin) or () if r["role"] not in ("position", "other", "math")]
     held = [bag(r["near"]+" "+r["name"]) for r in every]
     seen, want = Counter(w for h in held for w in h), bag(quote)

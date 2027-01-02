@@ -74,6 +74,9 @@ def connect_all(db, python, batch):
     written_down = [*db.execute("SELECT origin,ordinal,path,body FROM section"), *(
         (o, s["ordinal"], s["path"], s["body"]) for o in first if not o.startswith("src/") and o in batch for s in documents.sections(batch[o][0]))]
     for origin, ordinal, path, body in written_down:
+        if origin.startswith("src/shared-") and path == "For AgentNet":
+            # The data block of a shared rule names code for the check, not for a reader.
+            continue
         for word in mentioned(path+"\n"+body):
             head, _, tail = word.rpartition(".")
             found = owned.get((head.rpartition(".")[2], tail), ()) if head else functions.get(tail, ())

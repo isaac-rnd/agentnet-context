@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Business rules of @NAME@</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<style>
+:root{--ink:#12303a;--dim:#5b6f6b;--line:#dfe3d5;--green:#08725f;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;background:#f7f7ef;color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:48px 24px 80px}h1{font-size:36px;letter-spacing:-.02em;margin:0 0 6px}.lead{color:var(--dim);margin:0 0 28px}
+input{width:100%;font:inherit;padding:12px 16px;border:1px solid #b9c4b5;border-radius:10px;background:#fff;color:inherit;margin-bottom:22px}input:focus{outline:3px solid #f2a65a;border-color:transparent}
+article{background:#fffffb;border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:16px}.top{display:flex;justify-content:space-between;gap:16px;align-items:start}h2{font-size:22px;margin:0;letter-spacing:-.01em}
+blockquote{margin:12px 0;padding:2px 0 2px 16px;border-left:3px solid var(--green)}.by{color:var(--dim);font-size:15px;margin:12px 0 0}
+table{border-collapse:collapse;margin:8px 0}th{font-size:14px;color:var(--dim);font-weight:400;text-align:left;padding:0 44px 0 0}td{font-size:26px;font-weight:700;letter-spacing:-.02em;padding:0 44px 4px 0}
+.tag{border-radius:6px;padding:2px 10px;font-size:14px;font-weight:600;white-space:nowrap}.ok{background:#d9f5c6}.warn{background:#ffe1c9;color:#8a3b12}.quiet{background:#e7ebdf}
+footer{color:var(--dim);font-size:15px;margin-top:30px}@media print{input{display:none}article{break-inside:avoid}}@media(max-width:600px){.top{display:block}.tag{display:inline-block;margin-top:8px}td{font-size:21px;padding-right:22px}}
+</style></head><body><main><h1>Business rules of @NAME@</h1><p class="lead">@LEAD@</p>
+<input type="search" placeholder="Search, for example refund" aria-label="Search the rules" id="q">
+<div id="all">@RULES@</div><p id="none" class="lead" hidden>No rule matches your search.</p>
+<footer>Compared on @DAY@ by AgentNet, without AI. It compares numbers, not everything around them.</footer></main>
+<script>const q=document.getElementById("q"),all=[...document.querySelectorAll("article")];q.oninput=()=>{const w=q.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;for(const a of all){const on=w.every(x=>a.textContent.toLowerCase().includes(x));a.hidden=!on;n+=on}document.getElementById("none").hidden=!!n}</script></body></html>

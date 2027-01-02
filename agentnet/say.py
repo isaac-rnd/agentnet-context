@@ -119,13 +119,37 @@ def check(r):
     if not r["results"] and not r["without_number"]:
         return ["No rule is approved yet. Open agentnet app to approve one."]
     out += ["", f"{r['differs']} {'differs' if r['differs'] == 1 else 'differ'}, {r['agrees']} {'agrees' if r['agrees'] == 1 else 'agree'}, {r['not_checked']} not checked."]
+    out += [f"Not used: {name}. {why}" for name, why in r.get("unreadable", {}).items()]
+    if r.get("not_committed"):
+        out.append("Not committed yet, so your team does not have it and the last commit counts: "+", ".join(r["not_committed"]))
     if r["without_number"]:
         out += [f"{many(len(r['without_number']), 'approved rule has', 'approved rules have')} no linked number: {', '.join(r['without_number'][:8])}", "Tell your agent: Link our rules to the code. Or choose the number in agentnet app."]
     return [*out, "This compares numbers. It does not replace your tests or a review."]
 
 
+def share(r):
+    if "unshared" in r:
+        return [f"Removed {r['file']}. Commit the change, so that your team stops using it."]
+    return [f"Wrote {r['file']}"+(" without the words of the page." if r["private"] else "."), "Everyone who can read this repository can read it. Commit it when you are ready.", "Ask the owner of the rule to review changes to this folder."]
+
+
+def whatif(r):
+    from .gate import plain
+    unit = r["unit"]
+    out = [f"{r['rule']}: from {plain(['==', r['old']], unit)} to {plain(['==', r['new']], unit)}", ""]
+    out += ["Linked code that has to change:" if any(p["change"] for p in r["places"]) else "No linked code has to change."]
+    out += [f"  {p['where']}  {p['name']} = {p['now']}" for p in r["places"] if p["change"]]
+    for title, rows in (("Functions that use it:", [f"  {x['name']}  {x['where']}" for x in r["functions"]]), ("Tests that reach them:", [f"  {x['name']}  {x['where']}" for x in r["tests"]]),
+                        ("Pages and tickets that still say the old number:", [f"  {x['title']}: {x['quote']}" for x in r["pages"]]), ("The same number elsewhere. Look whether it belongs to the rule:", [f"  {x['where']}  {x['text']}" for x in r["maybe"]])):
+        if rows:
+            out += ["", title, *rows]
+    if r["borders"]:
+        out += ["", "Values worth testing: "+", ".join(map(str, r["borders"]))+(f" {unit}s" if unit else "")]
+    return [*out, "", "This is what AgentNet found. There may be more. Nothing was changed."]
+
+
 def withdraw(r):
-    return [f"Withdrew the rule {r['withdrawn']}. Agents no longer get it. Its page stays connected."]
+    return [f"Withdrew the rule {r['withdrawn']}. Agents no longer get it. Its page stays connected.", *([f"Removed {r['file']}. Commit the change, so that your team stops using it."] if r.get("file") else [])]
 
 
 def link(r):

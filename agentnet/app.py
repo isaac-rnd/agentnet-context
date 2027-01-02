@@ -21,7 +21,7 @@ import time
 from urllib.parse import parse_qs, unquote, urlsplit
 import webbrowser
 
-from . import agents, collect, connectors, context, discover, documents, intake, linking, notes, review
+from . import agents, collect, connectors, context, discover, documents, intake, linking, notes, review, rulebook
 from .connectors import Notice
 from .features import canonical
 from .store import config, connect, state, sync
@@ -129,7 +129,7 @@ class App:
         place = {s["id"]: s for s in cfg.get("collections", [])}
         where = lambda s: " / ".join(str(s[k]) for k in ("owner", "repo", "space", "project", "collection") if s.get(k))
         return dict(connections=[dict(c, where=where(place[c["id"]])) for c in found["collections"]],
-                    files=[dict(id=s["id"], kind=s["kind"], name=Path(s["path"]).name, copy=Path(s["path"]).parts[:1] == ("documents",)) for s in cfg.get("sources", []) if "path" in s],
+                    files=[dict(id=s["id"], kind=s["kind"], name=Path(s["path"]).name, copy=Path(s["path"]).parts[:1] == ("documents",)) for s in cfg.get("sources", []) if "path" in s and not s["id"].startswith(rulebook.SOURCE)],
                     records=[dict(id=s["id"], provider=s["provider"]) for s in cfg.get("sources", []) if "provider" in s],
                     tokens=[dict(name=n, where=self.held(n)) for n in names])
 
@@ -291,6 +291,21 @@ class App:
         print(f"  Withdrawn by {self.who}: {done['withdrawn']}", file=sys.stderr, flush=True)
         return dict(done, **self.read())
 
+    def share(self, query, body):
+        """Write a rule into the repository, or remove it there. The page asks first, because every reader of the repository will see it."""
+        self.idle()
+        done = rulebook.unshare(self.path, body["name"]) if body.get("stop") is True else rulebook.share(self.path, body["name"], body.get("private") is True)
+        self.changed = time.time()
+        print(f"  {'Shared' if 'shared' in done else 'No longer shared'} by {self.who}: {body['name']}", file=sys.stderr, flush=True)
+        return done
+
+    def whatif(self, query, body=None):
+        value = float((query.get("value") or [""])[0])
+        return rulebook.whatif(self.path, (query.get("name") or [""])[0], int(value) if value.is_integer() else value)
+
+    def book(self, query=None, body=None):
+        return dict(name=f"{self.root.name}-rulebook.html", html=rulebook.page(self.path))
+
     def notes(self, query=None, body=None):
         return notes.listing(self.path)
 
@@ -303,9 +318,9 @@ class App:
         return agents.manage("add", [body["client"]], self.root)
 
 
-READ = {"state": App.status, "sources": App.sources, "context": App.picture, "record": App.record, "rules": App.rules, "numbers": App.numbers, "notes": App.notes, "agents": App.agents}
+READ = {"state": App.status, "sources": App.sources, "context": App.picture, "record": App.record, "rules": App.rules, "numbers": App.numbers, "whatif": App.whatif, "rulebook": App.book, "notes": App.notes, "agents": App.agents}
 WRITE = {"token": App.token, "choices": App.choices, "preview": App.preview, "connect": App.connect, "disconnect": App.disconnect, "sync": App.again,
-         "decide": App.decide, "link": App.link, "number": App.number, "withdraw": App.withdraw, "agents": App.agents}
+         "decide": App.decide, "link": App.link, "number": App.number, "withdraw": App.withdraw, "share": App.share, "agents": App.agents}
 
 
 def explain(error):

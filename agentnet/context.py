@@ -127,8 +127,8 @@ def rules(db, cfg, st):
         checks = []
         if mark == "active" and ("check" in rule or "checks" in rule):
             now, _ = resolve(db, cfg, st, None, rule.get("scope", {}), today, set(), {n})
-            checks = [dict({k: c[k] for k in ("status", "line", "target", "observed", "required", "unit", "code_unit", "reason", "variable") if k in c}) for c in rule_checks(db,now,cfg)]
+            checks = [dict({k: c[k] for k in ("status", "line", "target", "observed", "required", "unit", "code_unit", "reason", "variable", "lost") if k in c}) for c in rule_checks(db,now,cfg)]
         out.append(dict(name=rule["field"], title=rule.get("section", "").split(" > ")[-1] or known.get("title") or rule["source"], page=known.get("title") or rule["source"], owner=rule["owner"],
                         approved_by=rule.get("approved_by", ""), approved_at=rule.get("approved_at", ""), until=rule["until"], state=mark, quote=next((c["quote"] for c in [*rule.get("checks", []), *([rule["check"]] if "check" in rule else [])]), ""), source=rule["source"], section=rule.get("section", ""),
-                        numbered=linking.numbered(db, rule["source"], rule.get("section", "")), linked=len(rule.get("checks", []))+("check" in rule), code=[t.removeprefix("repo/") for t in rule.get("targets", [])], tickets=rule["tickets"], checks=checks))
+                        shared=rule["field"] in {*cfg.get("_shared", ()), *cfg.get("_waiting", ())}, waiting=rule["field"] in cfg.get("_waiting", ()), mine=not rule["source"].startswith("shared-"), numbered=linking.numbered(db, rule["source"], rule.get("section", "")), linked=len(rule.get("checks", []))+("check" in rule), code=[t.removeprefix("repo/") for t in rule.get("targets", [])], tickets=rule["tickets"], checks=checks))
     return out

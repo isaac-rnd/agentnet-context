@@ -60,7 +60,7 @@ def scan_root(cfg):
             paths.extend((Path(folder)/f).relative_to(root) for f in files)
     records = {}
     for item in cfg.get("sources", []):
-        if "path" in item:
+        if "path" in item and "_text" not in item:
             path = Path(cfg["_base"]) / item["path"]
             if path.is_symlink() or not path.is_file():
                 raise ValueError("Missing or symlinked local record")
@@ -97,7 +97,7 @@ def scan_root(cfg):
         key = "src/"+name
         files[key] = path
         stamps[key] = [st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
-    return head, files, digest([cfg, head, stamps])
+    return head, files, digest([{k: v for k, v in cfg.items() if k != "_waiting"}, head, stamps])
 
 
 def split_text(text, limit=1800):

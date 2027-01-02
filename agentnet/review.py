@@ -10,6 +10,7 @@ import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 import json
+from pathlib import Path
 import re
 import secrets
 import sqlite3
@@ -21,7 +22,7 @@ from .features import canonical
 from .intake import save
 from .proposals import bare, build_rule, propose, slug
 from .store import config, connect, require_fresh, sync
-from . import linking, notes
+from . import linking, notes, rulebook
 
 
 class Session:
@@ -111,6 +112,7 @@ class Session:
                     for x in request.get("links") or []:
                         linking.answer(db, x["id"], "right")
                     db.commit()
+                    rulebook.refresh(self.path, rule["field"])
                     self.approved += 1
                     if text:
                         notes.write(self.path, config(self.path), text, self.who, dict(source=rule["source"], section=rule["section"], sha256=rule["sha256"]),
@@ -138,7 +140,13 @@ class Session:
                 rule = next((r for r in document.get("rules", []) if (r["source"], r.get("section")) == (found["source"], found["section"])), None)
                 if not rule:
                     raise ValueError("Approve the rule first")
-                rule["checks"] = [*rule.get("checks", []), linking.approved_check(found, request.get("unit") or "")]
+                team = next((r for r in cfg["rules"] if r["field"] == rule["field"] and r["source"] == rule["source"]), None)
+                if team and rule["field"] in cfg["_shared"]:
+                    # A colleague may have changed the shared rule since. Start from that one.
+                    rule.update({k: team[k] for k in ("checks", "owner", "approved_by", "approved_at", "from", "until", "targets") if k in team})
+                # A place that no longer exists is replaced by the new one for the same sentence.
+                kept = [c for c in rule.get("checks", []) if c["quote"] != found["quote"] or not linking.measure(cfg, c).get("lost")]
+                rule["checks"] = [*kept, linking.approved_check(found, request.get("unit") or "")]
                 targets = [*rule.get("targets", []), *(t for t in linking.functions(db, found) if t not in rule.get("targets", []))]
                 if targets:
                     rule["targets"] = targets[:20]
@@ -146,6 +154,7 @@ class Session:
                 if rule.get("check", {}).get("quote") == found["quote"]:
                     del rule["check"]
                 save(self.path, raw, document)
+                rulebook.refresh(self.path, rule["field"])
                 self.approved += 1
             linking.answer(db, request["id"], request["answer"])
             db.commit()
@@ -167,6 +176,10 @@ def withdraw(path, source, section, name):
     raw = path.read_bytes()
     document = json.loads(raw)
     rules = document.get("rules", [])
+    shared = (Path(config(path)["_root"])/rulebook.FOLDER/f"{name}.md").is_file()
+    if shared and not any(r["field"] == name for r in rules):
+        # A colleague approved it. Taking it back means removing the file that the team shares.
+        return dict(withdrawn=name, **rulebook.unshare(path, name))
     hit = [r for r in rules if r["field"] == name and (source is None or (r["source"], r.get("section") or "") == (source, section or ""))]
     if len(hit) != 1:
         raise ValueError("No approved rule with this name" if not hit else "Several rules have this name. Withdraw it in agentnet app")
@@ -176,7 +189,7 @@ def withdraw(path, source, section, name):
         # Its numbers wait for a person again, so that a later approval does not start from nothing.
         db.execute("UPDATE inbox SET answer='' WHERE answer='right' AND source=? AND section=?", (hit[0]["source"], hit[0].get("section", "")))
         db.commit()
-    return dict(withdrawn=name, source=hit[0]["source"], section=hit[0].get("section", ""))
+    return dict(withdrawn=name, **(rulebook.unshare(path, name) if shared else {}), source=hit[0]["source"], section=hit[0].get("section", ""))
 
 
 def serve(session, port=0):

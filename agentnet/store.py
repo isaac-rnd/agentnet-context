@@ -12,7 +12,7 @@ from . import __version__
 from . import collect, connectors, documents, facts, syntax, temporal, assisted, feeds, memory
 from .jvm_ts import dependencies
 from .features import canonical, digest, quantize, terms, vectors, encoder_config
-from . import links, redact, retrieve, scan
+from . import links, redact, retrieve, rulebook, scan
 from .scan import inventory, parse, edges, SENSITIVE_PATTERN, split_text, history, touched
 
 SCHEMA = """
@@ -71,6 +71,7 @@ def config(path):
                 or r.is_relative_to(other) for r in roots)):
             raise ValueError("Use distinct non-overlapping roots and unique repository aliases")
         roots.append(other)
+    rulebook.merge(cfg)
     if cfg.get("parser", "builtin") not in ("builtin", "tree-sitter"):
         raise ValueError("Select builtin or tree-sitter")
     if cfg.get("parser") == "tree-sitter":
@@ -305,7 +306,10 @@ def gather(cfg, files, getter, db, old, validators, checkpoints, started, notes,
                 continue
         batch[origin] = (text, digest(raw))
     for s in cfg.get("sources", []):
-        if "provider" in s and local:
+        if "_text" in s:
+            # A rule that the team shares, as in the last commit.
+            batch["src/"+s["id"]] = (s["_text"], digest(s["_text"].encode()))
+        elif "provider" in s and local:
             key = "src/" + s["id"]
             if key in old["versions"]:
                 batch[key] = (retained(db, key, old["versions"][key]), old["versions"][key])
@@ -528,7 +532,7 @@ def sync(path, getter=None, local=False):
                           verified_records=sum("provider" in s for s in cfg["sources"]))
         if time.time() >= expires:
             raise ValueError("Remote freshness window expired before sync completed")
-        snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root")},
+        snapshot = digest([{k:v for k,v in cfg.items() if k not in ("_root","_base","root","_shared","_unreadable","_waiting")},
                            head, versions])[:24]
         if old.get("snapshot") != snapshot or "access_file" in cfg or connectors.remote(cfg):
             db.execute("DELETE FROM handoff")

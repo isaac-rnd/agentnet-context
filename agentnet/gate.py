@@ -1,10 +1,14 @@
 """Compare every approved number with the code. No model, no network, and no index of the code."""
+from collections import Counter
 from contextlib import closing
 from datetime import date
 import json
 from pathlib import Path
+import re
+import subprocess
 
-from . import linking
+from . import __version__, linking, rulebook
+from .features import digest
 from .store import config, connect, governing, state
 
 STATE = {"match": "agrees", "drift": "differs", "unknown": "not checked"}
@@ -53,8 +57,128 @@ def check(path, only=None, root=None):
                     continue
                 row = dict(status="unknown", reason=why, target=link["at"], required=[link["operator"] or "==", link["value"]], unit=link["unit"], quote=link["quote"]) if why else linking.measure(cfg, link)
                 out.append(dict(base, **row))
-    return dict(results=[dict({k: v for k, v in r.items() if k != "status"}, result=STATE[r["status"]]) for r in out], without_number=bare,
+    return dict(results=[dict({k: v for k, v in r.items() if k != "status"}, result=STATE[r["status"]]) for r in out], without_number=bare, unreadable=cfg.get("_unreadable", {}), not_committed=cfg.get("_waiting", []),
                 agrees=sum(r["status"] == "match" for r in out), differs=sum(r["status"] == "drift" for r in out), not_checked=sum(r["status"] == "unknown" for r in out))
+
+
+def show(root, ref, file):
+    """One file of a commit, or of the working folder when ref is None. None when it is not there."""
+    from .scan import git
+    if ref is None:
+        path = Path(root)/file
+        return path.read_text("utf8", "replace") if path.is_file() and not path.is_symlink() and path.stat().st_size <= 1_000_000 else None
+    try:
+        raw = git(root, "show", f"{ref}:{file}")
+    except subprocess.SubprocessError:
+        return None
+    return raw.decode("utf8", "replace") if len(raw) <= 1_000_000 else None
+
+
+def shared(root, ref):
+    """({name: rule}, {name: reason}) from the rules folder of one commit or of the working folder."""
+    from .scan import git
+    if ref is None:
+        return rulebook.load(root)
+    good, bad = {}, {}
+    for name in git(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", rulebook.FOLDER+"/").decode("utf8", "replace").split("\0")[:500]:
+        if name.endswith(".md") and name.count("/") == 2:
+            stem = name.rpartition("/")[2][:-3]
+            rule, reason = rulebook.read(stem, show(root, ref, name) or "")
+            if rule:
+                good[stem] = rule
+            else:
+                bad[stem] = reason
+    return good, bad
+
+
+def owners(root, ref):
+    """Whether CODEOWNERS names someone for the rules folder. Whether their review is required is a setting that is not visible here."""
+    for file in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+        text = show(root, ref, file)
+        if text is None:
+            continue
+        who = []
+        for entry in text.splitlines():
+            words = entry.split("#")[0].split()
+            if words and re.fullmatch(r"\*|\*\*|/?\.agentnet(/|/\*\*?|/rules(/|/\*\*?|/\*\.md)?)?", words[0]):
+                who = words[1:]
+        return bool(who)
+    return False
+
+
+def commit(root, ref):
+    from .scan import git
+    try:
+        return git(root, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}").decode().strip()
+    except subprocess.SubprocessError:
+        raise ValueError(f"Git does not know {ref[:80]}. Fetch the full history first") from None
+
+
+def change(root, base, head=None):
+    """Judge one change by the shared rules from before it. Reads Git only: no index, no model, and no project code runs."""
+    from .scan import git
+    root = Path(git(root, "rev-parse", "--show-toplevel").decode().strip())
+    base, head = commit(root, base), commit(root, head) if head else None
+    rules, bad = shared(root, base)
+    after, bad_after = shared(root, head)
+    span = [base, head] if head else [base]
+    fields = git(root, "diff", "--name-status", "-M", "-z", *span, "--").decode("utf8", "replace").split("\0")
+    touched, moved, i = set(), {}, 0
+    while i < len(fields)-1:
+        if fields[i][:1] in ("R", "C"):
+            touched.update(fields[i+1:i+3])
+            if fields[i][0] == "R":
+                moved[fields[i+1]] = fields[i+2]
+            i += 3
+        else:
+            touched.add(fields[i+1])
+            i += 2
+    if head is None:
+        touched.update(x for x in git(root, "ls-files", "-z", "--others", "--exclude-standard").decode("utf8", "replace").split("\0") if x)
+    held = {}
+
+    def numbers(ref, file):
+        if (ref, file) not in held:
+            text = show(root, ref, file)
+            held[ref, file] = None if text is None else linking.figures.read("repo/"+file, text)
+        return held[ref, file]
+    day, rows = date.today(), []
+    for name, rule in sorted(rules.items()):
+        ended = day >= date.fromisoformat(rule["until"])
+        for check in rule["checks"]:
+            file = check["at"][5:].partition("#")[0]
+            new = moved.get(file, file)
+            was = linking.judge(check, numbers(base, file))
+            now = was if file not in touched else linking.judge(dict(check, at=check["at"].replace("repo/"+file, "repo/"+new, 1)), numbers(head, new))
+            a, b = was["status"], now["status"]
+            same = was.get("observed") == now.get("observed")
+            kind = ("lost" if a != "unknown" else "not found") if b == "unknown" else ("breaks" if a != "drift" or not same else "still differs") if b == "drift" else "fixed" if a != "match" else "agrees"
+            rows.append(dict({k: v for k, v in now.items() if k not in ("status", "lost")}, rule=name, title=rule["title"], owner=rule["owner"], approved_by=rule["approved_by"], approved_at=rule["approved_at"],
+                             result=kind, touched=file in touched, **({"before": was["observed"]} if "observed" in was and not same else {}), **({"ended": rule["until"]} if ended else {}), **({"moved_from": file} if new != file else {})))
+    edited = []
+    for name in sorted(rules.keys() | after.keys() | bad_after.keys()):
+        old, new = rules.get(name), after.get(name)
+        if name in bad_after and name not in bad:
+            edited.append(dict(rule=name, change="cannot be read", reason=bad_after[name]))
+        elif old and not new and name not in bad_after:
+            edited.append(dict(rule=name, change="removed"))
+        elif new and not old:
+            edited.append(dict(rule=name, change="added", numbers=[plain(["==", c["value"]], c["unit"]) for c in new["checks"]]))
+        elif old and new and any(old[k] != new[k] for k in ("checks", "sha256", "owner", "approved_by", "from", "until", "targets")):
+            values = lambda r: [plain(["==", c["value"]], c["unit"]) for c in r["checks"]]
+            edited.append(dict(rule=name, change="edited", **({"before": values(old), "after": values(new)} if values(old) != values(new) else {})))
+    recent = []
+    for entry in git(root, "log", "--since=30.days", "--format=%h%x09%an%x09%ad%x09%s", "--date=short", "-20", base, "--", rulebook.FOLDER+"/").decode("utf8", "replace").splitlines():
+        sha, who, when, what = (entry.split("\t", 3)+["", "", ""])[:4]
+        recent.append(dict(commit=sha, author=who[:60], date=when, subject=what[:120]))
+    tree = lambda ref, place="": git(root, "rev-parse", f"{ref}^{{tree}}" if not place else f"{ref}:{place}").decode().strip()
+    try:
+        folder = tree(base, rulebook.FOLDER)
+    except subprocess.SubprocessError:
+        folder = ""
+    out = dict(format=1, version=__version__, base=base, head=head or "working folder", **({"tree": tree(head)} if head else {}), rules_tree=folder, day=day.isoformat(), results=rows, edited_rules=edited, recent_rule_edits=recent,
+               unreadable_rules=bad, rules_have_owner=owners(root, base), counts=dict(sorted(Counter(r["result"] for r in rows).items())), files=len(touched))
+    return dict(out, digest=digest({k: v for k, v in out.items() if k != "recent_rule_edits"}))
 
 
 def place(row):

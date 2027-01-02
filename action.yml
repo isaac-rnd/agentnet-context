@@ -1,0 +1,46 @@
+name: AgentNet business rules
+description: Shows in a pull request which approved business rules a change touches, and whether the numbers still match. No AI, no network, no token.
+branding:
+  icon: check-square
+  color: green
+inputs:
+  base:
+    description: Commit before the change
+    default: ${{ github.event.pull_request.base.sha || github.event.before }}
+  head:
+    description: Commit after the change
+    default: HEAD
+  block:
+    description: Set to true to fail when a change leaves an approved number
+    default: 'false'
+  folder:
+    description: Folder of the repository, if it is not the workspace
+    default: .
+outputs:
+  receipt:
+    description: File with the full result
+    value: ${{ steps.check.outputs.receipt }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - id: check
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+        BLOCK: ${{ inputs.block }}
+        FOLDER: ${{ inputs.folder }}
+        ACTION: ${{ github.action_path }}
+      run: |
+        # Only Git is read. No code of the project runs.
+        if ! git -C "$FOLDER" cat-file -e "$BASE^{commit}" 2>/dev/null; then
+          git -C "$FOLDER" fetch --quiet --no-tags --depth=1 origin "$BASE"
+        fi
+        receipt="$RUNNER_TEMP/agentnet-receipt.json"
+        echo "receipt=$receipt" >> "$GITHUB_OUTPUT"
+        options=()
+        if [ "$BLOCK" = "true" ]; then options+=(--block); fi
+        python -I "$ACTION/agentnet/stdio.py" -p "$FOLDER" check --base "$BASE" --head "$HEAD" --github --markdown "$GITHUB_STEP_SUMMARY" --receipt "$receipt" "${options[@]}"

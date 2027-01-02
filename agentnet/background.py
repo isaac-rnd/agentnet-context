@@ -71,7 +71,7 @@ def file_signals(path, cfg, wake, stopped, ready):
     base = Path(cfg["_base"])
     roots = [Path(cfg["_root"]), *((base / v).resolve() for v in cfg.get("repositories", {}).values())]
     records = {path.resolve()}
-    records.update((base / s["path"]).resolve() for s in cfg.get("sources", []) if "path" in s)
+    records.update((base / s["path"]).resolve() for s in cfg.get("sources", []) if "path" in s and "_text" not in s)
     records.update((base / cfg[k]).resolve() for k in ("encoder_file", "access_file") if k in cfg)
 
     def selected(change, name):

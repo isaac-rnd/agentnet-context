@@ -27,6 +27,7 @@ the same, step by step in the terminal:
   agentnet review             Approve rules on a local screen
   agentnet doctor             Test every connected service
   agentnet check              Compare every approved number with the code
+  agentnet share NAME         Write an approved rule into the repository for your team
   agentnet notes add TEXT     Write down a reason for your team
   agentnet assist "QUESTION"  See what your agent would be told"""
 
@@ -157,6 +158,21 @@ def main(argv=None):
     link.add_argument("--preview",action="store_true",help="Read and count without changing the manifest")
     gate=commands.add_parser("check",help="Compare the number in every approved rule with the code. Needs no model")
     gate.add_argument("--hook",action="store_true",help="Answer one edit event of Claude Code on standard input")
+    gate.add_argument("--base",metavar="COMMIT",help="Judge a change by the shared rules of this commit. Needs no set-up, so a build server can run it")
+    gate.add_argument("--head",metavar="COMMIT",help="End of the change. Defaults to the files on disk")
+    gate.add_argument("--block",action="store_true",help="With --base: fail when the change leaves an approved number")
+    gate.add_argument("--markdown",type=Path,help="With --base: add a summary to this file")
+    gate.add_argument("--receipt",type=Path,help="With --base: write the full result to this file")
+    gate.add_argument("--github",action="store_true",help="With --base: also mark the lines in a GitHub pull request")
+    out=commands.add_parser("share",help="Write an approved rule into the repository, so that your team and the pull request check use it")
+    out.add_argument("name",help="Short name of the rule")
+    out.add_argument("--only-number",action="store_true",help="Leave the words of the page out")
+    out.add_argument("--stop",action="store_true",help="Remove the shared file again")
+    idea=commands.add_parser("whatif",help="See what a new number for an approved rule would touch. Changes nothing")
+    idea.add_argument("name",help="Short name of the rule")
+    idea.add_argument("value",type=float,help="The new number, in the unit of the rule")
+    book=commands.add_parser("rulebook",help="Write one page with every approved rule: what the page says and what the code does")
+    book.add_argument("file",type=Path,nargs="?",default=Path("rulebook.html"))
     commands.add_parser("withdraw",help="Take back an approved rule").add_argument("name",help="Short name of the rule")
     pairs=commands.add_parser("link",help="List sentences with a number, or suggest which number in the code belongs to them")
     pairs.add_argument("file",nargs="?",help="JSON list of suggestions, or - for standard input. A person still approves each one")
@@ -278,6 +294,22 @@ def main(argv=None):
             except Exception:
                 pass
             return 0
+        if a.op=="check" and a.base:
+            from .gate import change
+            from .note import annotations,markdown,words
+            found=change(a.project or ".",a.base,a.head)
+            if a.markdown:
+                with a.markdown.open("a",encoding="utf8") as f:
+                    f.write(markdown(found))
+            if a.receipt:
+                a.receipt.write_text(json.dumps(found,indent=2,ensure_ascii=False)+"\n",encoding="utf8")
+            if a.github:
+                print("\n".join([*annotations(found),*words(found)]))
+            elif sys.stdout.isatty():
+                print("\n".join(words(found)))
+            else:
+                print(json.dumps(found,indent=2,ensure_ascii=False))
+            return 1 if a.block and found["counts"].get("breaks") else 0
         if a.op=="start":
             from .onboard import start
             show("start",start(a.project or ".",a.files),2)
@@ -355,6 +387,23 @@ def main(argv=None):
             result=check(path)
             show("check",result,2)
             return 1 if result["differs"] else 0
+        if a.op=="whatif":
+            from .live import ensure
+            from .rulebook import whatif
+            ensure(path)
+            show("whatif",whatif(path,a.name,int(a.value) if a.value==int(a.value) else a.value),2)
+            return 0
+        if a.op=="rulebook":
+            from .rulebook import page
+            a.file.write_text(page(path),encoding="utf8")
+            print("Wrote",a.file)
+            return 0
+        if a.op=="share":
+            from .app import person
+            from .rulebook import share,unshare
+            person()
+            show("share",unshare(path,a.name) if a.stop else share(path,a.name,a.only_number))
+            return 0
         if a.op=="withdraw":
             from .app import person
             from .review import withdraw
@@ -364,6 +413,9 @@ def main(argv=None):
             return 0
         if a.op=="link":
             from .linking import sentences,suggest
+            from .live import ensure
+            # Local edits since the last sync are read first.
+            ensure(path)
             if a.file:
                 text=sys.stdin.read(200_000) if a.file=="-" else Path(a.file).read_text(encoding="utf8")
                 show("link",dict(links=suggest(path,json.loads(text))),2)
