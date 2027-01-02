@@ -74,11 +74,11 @@ The [raw results](context.json) compare three retrieval strategies on the [Java 
 
 | Strategy at a 3,000-unit discovery limit | Symbols found | Calls | Response bytes | AgentNet units |
 |---|---:|---:|---:|---:|
-| One graph search for the whole ticket | 4/4 | 5 | 3,580 | 2,538 |
-| One graph search per clause | 4/4 | 6 | 4,648 | 3,258 |
+| One graph search for the whole ticket | 4/4 | 5 | 3,337 | 2,334 |
+| One graph search per clause | 4/4 | 6 | 4,278 | 2,954 |
 | Map the ticket | 4/4 | 5 | 2,617 | 1,871 |
 
-Against the single search, mapping returned 26.3% fewer local units at the same call count. At an 800-unit discovery limit, both search strategies found two IDs and mapping found four. Search returns excerpts, while mapping returns compact proposed links. The fixture uses known training terminology. This regression test has a fixed answer key. It cannot establish client costs. It excludes request framing, model reasoning, tool selection, retries and generated patches.
+Against the single search, mapping returned 19.8% fewer local units at the same call count. At an 800-unit discovery limit, the single search found three IDs, the search per clause found two and mapping found four. Search returns excerpts, while mapping returns compact proposed links. The fixture uses known training terminology. This regression test has a fixed answer key. It cannot establish client costs. It excludes request framing, model reasoning, tool selection, retries and generated patches.
 
 ## Separate patch review from billing
 
